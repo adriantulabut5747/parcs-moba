@@ -51,6 +51,7 @@ export function newMatch({ seed = 1, map = 0, heroes }) {
       at: 0, att: 0, atw: 0, atid: 0, atn: 0, ac: 0, cast: null, dash: null, buf: null, rec: 0, dead: 0, ld: 9999, lf: 9999,
       kk: 0, kd: 0, ka: 0, lh: 0, dmg: 0, tdm: 0, tak: 0, str: 0, src: 0, srt: 0, p: {}, ip: {}, vis: 3, br: 0, mv: 0, hgt: 0, ag: 0, ko: 0, z: 0,
     };
+    mods(u);
     D.init?.(S, u);
     S.u.push(u);
     refresh(S, u);
@@ -68,9 +69,9 @@ export function newMatch({ seed = 1, map = 0, heroes }) {
   return S;
 }
 function building(S, k, t, x, y, n) {
-  const hp = [3400, 4400, 5600][n];
+  const hp = [2900, 3600, 4600][n];
   return {
-    id: S.next++, k, t, n, x, y, r: n === 2 ? 1.5 : 1.0, f: 0, hp, mhp: hp, sh: n === 0 ? 1200 : 0, s: { ar: 40, mr: 40 }, m: { dr: 0, da: 0 }, st: [],
+    id: S.next++, k, t, n, x, y, r: n === 2 ? 1.5 : 1.0, f: 0, hp, mhp: hp, sh: n === 0 ? 900 : 0, s: { ar: 40, mr: 40 }, m: { dr: 0, da: 0 }, st: [],
     tgt: 0, tt: 0, hot: 0, ac: 0, vis: 3, ld: 9999, dead: 0, z: 0, br: 0,
   };
 }
@@ -271,7 +272,7 @@ export function hurt(S, src, u, amount, type = 0, f = {}) {
     if (owner.k === K.HERO || owner.k === K.PET) {
       let near = 0;
       for (const o of S.u) if (o.k === K.CREEP && o.t === owner.t && !o.dead && dist(o, u) < 8.5) near = 1;
-      a *= near ? 0.85 : 0.3;
+      a *= near ? 1 : 0.3;
     }
     if (type === 1) a *= 0.7;
   }
@@ -650,7 +651,7 @@ export const power = (u, sk, key, lv) => {
 // ---------- Creeps ----------
 function creep(S, t, n) {
   const m = mins(S);
-  const g = 1 + m * 0.1 + Math.max(0, m - 9) * 0.12;
+  const g = 1 + m * 0.11 + Math.max(0, m - 7) * 0.14;
   const B = [
     { hp: 640, ad: 28, as: 0.8, range: 1.1, ar: 8, gold: 42, xp: 34, r: 0.42, ms: 3.3 },
     { hp: 410, ad: 46, as: 0.8, range: 4.6, ar: 2, gold: 36, xp: 30, r: 0.4, ms: 3.3 },
@@ -686,7 +687,7 @@ function waves(S) {
     const up = lost[1 - team] === 3;
     const list = [up ? 3 : 0, 0, 1, 1];
     if (w % 3 === 2) list.splice(2, 0, 2);
-    if (mins(S) > 12) list.push(3);
+    if (mins(S) > 9) list.push(3);
     if (i < list.length) {
       const c = creep(S, team, list[i]);
       c.lane = (i % 2 ? 1 : -1) * (0.7 + (i % 3) * 0.35) * (team ? -1 : 1);
@@ -1348,8 +1349,8 @@ function towerStep(S, u) {
   if (u.hot > 0) u.hot--;
   if (u.ac > 0) u.ac--;
   if (u.dead) return;
-  if (mins(S) > 15 && S.tick % 30 === 0) {
-    u.hp -= u.mhp * 0.004 * (1 + (mins(S) - 15) * 0.5);
+  if (mins(S) > 13 && S.tick % 30 === 0) {
+    u.hp -= u.mhp * 0.004 * (1 + (mins(S) - 13) * 0.5);
     if (u.hp <= 0 && !shut(S, u)) {
       fall(S, u, S.u[S.kills[0] === S.kills[1] ? 1 - u.t : S.kills[0] > S.kills[1] ? 0 : 1].t !== u.t ? S.u[1 - u.t] : null);
       return;
@@ -1653,12 +1654,15 @@ export function step(S, cmds) {
       mods(u);
     }
   }
-  for (let i = 0; i < 2; i++) {
-    const u = S.u[i];
-    if (!u.m) mods(u);
-    heroStep(S, u, cmds[i] || IDLE);
+  // Nobody gets to go first every time: the order is thrown fresh each step.
+  const flip = rand(S) < 0.5 ? 1 : 0;
+  for (let k = 0; k < 2; k++) {
+    const i = k ^ flip;
+    heroStep(S, S.u[i], cmds[i] || IDLE);
   }
-  for (const u of S.u.slice()) {
+  const all = S.u.slice();
+  if (flip) all.reverse();
+  for (const u of all) {
     if (u.dead && u.k !== K.TOWER) continue;
     if (u.k === K.CREEP) creepStep(S, u);
     else if (u.k === K.TOWER || u.k === K.CORE) towerStep(S, u);

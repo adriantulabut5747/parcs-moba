@@ -274,6 +274,6 @@ export function path(m, x0, y0, x1, y1) {
   if (out.length) {
     const e = landing(m, x1, y1, 0.6);
     out[out.length - 1] = [e.x, e.y];
-  }
+  } else out.push([x1, y1]);
   return out;
 }
