@@ -396,7 +396,9 @@ def done(name, extra, tip, **k):
         size = 0
     else:
         size = int(os.environ.get('SIZE', 2048))
-    finish('heroes/' + name, extra, size=size, meta=dict(tips=tip, **k))
+    q = {a: k.pop(a) for a in ('tris', 'low') if a in k}
+    q.setdefault('low', 15000)
+    finish('heroes/' + name, extra, size=size, meta=dict(tips=tip, **k), **q)
 
 
 def face_mask(mat, th0=0.612, wrap=0.55, nose=0.05, solid=0.014, wr=0.007, seed=0):

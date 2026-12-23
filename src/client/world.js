@@ -1,0 +1,284 @@
+// The ground, the cliffs, everything standing on them and what lies beyond. Light from the sky and the sun's shadows were
+// traced in the workshop and are only read here; the moving things add their own shadow and up to four lights on top.
+import * as THREE from 'three';
+import { parse } from './figure.js';
+
+const V3 = THREE.Vector3;
+export const LOOK = [
+  {
+    key: 'crownfall', sun: [1.0, 0.80, 0.56], sunK: 1.55, ind: 1.0, fog: [0.93, 0.78, 0.76], fogY: [-1.2, -6.8], exposure: 0.92,
+    sky: [[-1, 0.98, 0.80, 0.72], [-0.05, 1.05, 0.84, 0.70], [0.12, 0.92, 0.80, 0.84], [1, 0.36, 0.52, 0.92]], disc: 9, env: 0.75,
+    inlay: [0.95, 0.60, 0.20], below: 'cloud', tint: [1, 0.985, 0.96], lift: [0.012, 0.008, 0.02], sat: 1.10, rim: [1.0, 0.82, 0.62],
+  },
+  {
+    key: 'lanterndeep', sun: [0.50, 0.66, 1.0], sunK: 0.95, ind: 1.0, fog: [0.035, 0.07, 0.10], fogY: [-0.7, -3.4], exposure: 1.15,
+    sky: [[-1, 0.02, 0.05, 0.08], [0, 0.10, 0.18, 0.26], [0.2, 0.06, 0.11, 0.20], [1, 0.02, 0.035, 0.09]], disc: 2.5, env: 1.0,
+    inlay: [0.72, 0.47, 0.19], below: 'water', tint: [0.96, 1.0, 1.05], lift: [0.0, 0.008, 0.02], sat: 1.12, rim: [0.5, 0.78, 1.0],
+  },
+  {
+    key: 'rootwild', sun: [1.0, 0.95, 0.72], sunK: 1.15, ind: 1.0, fog: [0.16, 0.24, 0.17], fogY: [-1.0, -5.5], exposure: 1.08,
+    sky: [[-1, 0.10, 0.16, 0.08], [0, 0.50, 0.62, 0.48], [0.3, 0.62, 0.74, 0.66], [1, 0.42, 0.58, 0.56]], disc: 3, env: 0.7,
+    inlay: [0.62, 0.50, 0.28], below: 'deep', tint: [0.98, 1.02, 0.97], lift: [0.005, 0.012, 0.008], sat: 1.10, rim: [0.8, 1.0, 0.75],
+  },
+];
+
+export const MAXL = 4;
+// Light every drawn thing shares.
+export function sharedUniforms() {
+  const L = [];
+  for (let i = 0; i < MAXL; i++) L.push(new THREE.Vector4(0, -50, 0, 1));
+  const C = L.map(() => new V3());
+  return {
+    uTime: { value: 0 }, uSun: { value: new V3(0, 1, 0) }, uSunC: { value: new V3(1, 1, 1) }, uIk: { value: 1 }, uEnv: { value: null }, uEnvK: { value: 1 },
+    uFogC: { value: new V3() }, uFogY: { value: new THREE.Vector2(-1, -6) }, uLP: { value: L }, uLC: { value: C }, uNoise: { value: null },
+    uFow: { value: null }, uFowK: { value: 0 }, uTeamA: { value: new THREE.Color('#3f8cff') }, uTeamB: { value: new THREE.Color('#ff4a3d') },
+  };
+}
+
+const COMMON = /* glsl */`
+  uniform vec3 uSun, uSunC, uFogC; uniform float uIk, uEnvK, uTime, uFowK; uniform vec2 uFogY; uniform samplerCube uEnv; uniform sampler2D uNoise, uFow;
+  uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}];
+  float D(float nh, float a){ float a2=a*a; float d=nh*nh*(a2-1.)+1.; return a2/(3.14159*d*d+1e-5); }
+  vec3 shade(vec3 alb, vec3 N, vec3 V, float rough, float metal, vec3 ind, float vis, float ao, vec3 P){
+    float ndl=saturate(dot(N,uSun)), ndv=saturate(dot(N,V))+1e-3;
+    vec3 H=normalize(uSun+V); float nh=saturate(dot(N,H)), vh=saturate(dot(V,H));
+    float a=max(.045,rough*rough);
+    vec3 f0=mix(vec3(.04),alb,metal), dif=alb*(1.-metal);
+    float k=a*.5; float vis1=.25/((ndl*(1.-k)+k)*(ndv*(1.-k)+k));
+    vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
+    vec3 sun=uSunC*ndl*vis;
+    vec3 col=dif*(ind*ao+sun)+F*min(D(nh,a)*vis1,24.)*sun*3.14159*.32;
+    vec3 R=reflect(-V,N);
+    vec3 Fe=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-ndv,5.);
+    float oc=saturate(dot(ind,vec3(.5))*1.6)*(.35+.65*ao);
+    col+=textureLod(uEnv,R,sqrt(rough)*5.5).rgb*uEnvK*Fe*oc*(1.-.45*rough);
+    for(int i=0;i<${MAXL};i++){ vec3 d=uLP[i].xyz-P; float l2=dot(d,d), r=uLP[i].w; float f=saturate(1.-l2/(r*r)); if(f>0.){ vec3 l=d*inversesqrt(l2+.01);
+      float n=saturate(dot(N,l)*.8+.2); vec3 h=normalize(l+V); col+=uLC[i]*f*f*(dif*n+F*pow(saturate(dot(N,h)),40.)*(1.-rough)*1.5); } }
+    return col; }
+  float clouds(vec3 P){ return smoothstep(.30,.62,texture2D(uNoise,P.xz*.011+vec2(uTime*.0042,uTime*.0021)).r); }
+  float fow(vec3 P){ return uFowK<=0.?1.:mix(1.,texture2D(uFow,vec2((P.x+52.)/104.,(P.z+23.)/46.)).r,uFowK); }
+`;
+const TAIL = /* glsl */`
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>`;
+
+const SHV = `#include <common>
+  #include <shadowmap_pars_vertex>`;
+const SHF = `#include <common>
+  #include <packing>
+  #include <lights_pars_begin>
+  #include <shadowmap_pars_fragment>
+  #include <shadowmask_pars_fragment>`;
+
+function mat(o) {
+  const m = new THREE.ShaderMaterial({
+    vertexShader: o.v, fragmentShader: o.f, lights: !!o.shadow, defines: o.defines || {}, side: o.side ?? THREE.FrontSide,
+    transparent: !!o.transparent, depthWrite: o.depthWrite ?? true, blending: o.blending ?? THREE.NormalBlending,
+    uniforms: o.shadow ? THREE.UniformsUtils.clone(THREE.UniformsLib.lights) : {},
+  });
+  Object.assign(m.uniforms, o.u); // shared by reference on purpose
+  return m;
+}
+
+export function groundMaterial(U, t, meta, q) {
+  return mat({
+    shadow: true, defines: { HIGH: q.high ? 1 : 0 },
+    u: { ...U, tA: { value: t.a }, tB: { value: t.b }, tL: { value: t.l }, c0: { value: t.c[0] }, c1: { value: t.c[1] }, c2: { value: t.c[2] }, c3: { value: t.c[3] }, n0: { value: t.n[0] }, n1: { value: t.n[1] }, n2: { value: t.n[2] }, n3: { value: t.n[3] }, uInlay: { value: new V3(...meta.look.inlay) }, uPx: { value: new THREE.Vector2(meta.w, meta.h) } },
+    v: `${SHV}
+      varying vec3 vP; varying vec2 vUv;
+      void main(){ vUv=uv; vec4 worldPosition=modelMatrix*vec4(position,1.); vP=worldPosition.xyz; vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);
+        #include <shadowmap_vertex>
+        gl_Position=projectionMatrix*viewMatrix*worldPosition; }`,
+    f: `${SHF}
+      ${COMMON}
+      uniform sampler2D tA,tB,tL,c0,c1,c2,c3,n0,n1,n2,n3; uniform vec3 uInlay; uniform vec2 uPx; varying vec3 vP; varying vec2 vUv;
+      void main(){
+        vec3 A=texture2D(tA,vUv).rgb, B=texture2D(tB,vUv).rgb, L=texture2D(tL,vUv).rgb; vec3 ind=L*L*uIk;
+        vec2 t=vP.xz/8., dx=dFdx(t), dy=dFdy(t);
+        float w0=saturate(1.-A.r-A.g-A.b); vec4 w=vec4(w0,A);
+        // the finer ground creeps along the joints of the coarser instead of fading over it
+        vec3 q0=textureGrad(c0,t,dx,dy).rgb; float hh=dot(q0,vec3(.4));
+        w=max(w-vec4(0.,hh*(1.-w.yzw)*.55),0.); w=pow(w,vec4(1.6)); w/=dot(w,vec4(1.));
+        vec3 c=vec3(0.), n=vec3(0.);
+        if(w.x>.02){ c+=w.x*q0; n+=w.x*textureGrad(n0,t,dx,dy).rgb; }
+        if(w.y>.02){ c+=w.y*textureGrad(c1,t,dx,dy).rgb; n+=w.y*textureGrad(n1,t,dx,dy).rgb; }
+        if(w.z>.02){ c+=w.z*textureGrad(c2,t,dx,dy).rgb; n+=w.z*textureGrad(n2,t,dx,dy).rgb; }
+        if(w.w>.02){ c+=w.w*textureGrad(c3,t,dx,dy).rgb; n+=w.w*textureGrad(n3,t,dx,dy).rgb; }
+        float sum=w.x*step(.02,w.x)+w.y*step(.02,w.y)+w.z*step(.02,w.z)+w.w*step(.02,w.w); c/=sum; n/=sum;
+        float rough=n.b, metal=0.; vec2 nx=n.rg*2.-1.;
+        float ma=texture2D(uNoise,vP.xz*.021).g; c*=mix(.86,1.12,ma);
+        float s=B.r-.5, aa=max(fwidth(s),.012);
+        if(s>-.12){
+          vec2 e=1./vec2(textureSize(tB,0));
+          vec2 g=vec2(texture2D(tB,vUv+vec2(e.x*1.5,0.)).r-texture2D(tB,vUv-vec2(e.x*1.5,0.)).r, texture2D(tB,vUv+vec2(0.,e.y*1.5)).r-texture2D(tB,vUv-vec2(0.,e.y*1.5)).r);
+          float k=smoothstep(-aa,aa,s-.004), edge=smoothstep(.05,.0,s)*k, rimo=smoothstep(-.06,0.,s)*(1.-k);
+          float w1=texture2D(uNoise,vP.xz*.31).r;
+          c=mix(c*(1.-.45*rimo),uInlay*mix(.62,1.12,w1),k); metal=k; rough=mix(rough,mix(.24,.44,w1),k);
+          nx=mix(nx,nx*.35,k)-vec2(g.x,-g.y)*edge*2.6; }
+        vec3 N=normalize(vec3(nx.x,sqrt(max(.05,1.-dot(nx,nx))),-nx.y));
+        float sh=getShadowMask(); float cl=clouds(vP);
+        vec3 V=normalize(cameraPosition-vP);
+        vec3 col=shade(c,N,V,rough,metal,ind,B.g*sh*cl,mix(1.,.72+.28*sh,.5)*1.,vP);
+        float fw=fow(vP); col=mix(col*vec3(.34,.40,.52),col,fw);
+        gl_FragColor=vec4(col,1.); ${TAIL} }`,
+  });
+}
+
+export function propMaterial(U, t, o = {}) {
+  return mat({
+    shadow: true, side: THREE.DoubleSide, defines: { CLIFF: o.cliff ? 1 : 0 },
+    u: { ...U, tC: { value: t.c }, tN: { value: t.n }, tR: { value: t.r || t.c } },
+    v: `${SHV}
+      attribute vec4 lit; attribute float sway; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL; uniform float uTime;
+      void main(){ vUv=uv; vL=vec4(lit.rgb*lit.rgb,lit.a); vec3 p=position;
+        #if CLIFF
+          vUv=vec2(uv.x*64.,uv.y);
+        #endif
+        if(sway>0.){ float h=max(0.,p.y-.6)*.35; float g=sin(uTime*1.3+p.x*.35+p.z*.25)*.6+sin(uTime*2.9+p.x*1.7+p.z*1.3)*.25; p.xz+=vec2(.075,.035)*g*h*sway; p.y+=sin(uTime*5.1+p.x*9.+p.z*7.)*.008*sway*h; }
+        vec4 worldPosition=modelMatrix*vec4(p,1.); vP=worldPosition.xyz; vN=normal; vec3 transformedNormal=normalMatrix*normal;
+        #include <shadowmap_vertex>
+        gl_Position=projectionMatrix*viewMatrix*worldPosition; }`,
+    f: `${SHF}
+      ${COMMON}
+      uniform sampler2D tC,tN,tR; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL;
+      void main(){
+        vec3 c=texture2D(tC,vUv).rgb; vec3 V=normalize(cameraPosition-vP);
+        vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
+        vec3 m=texture2D(tN,vUv).rgb; vec2 nx=m.rg*2.-1.; float rough,metal=0.,glow=0.;
+        #if CLIFF
+          rough=m.b; vec3 nm=vec3(nx.x,nx.y,sqrt(max(.05,1.-dot(nx,nx))));
+        #else
+          vec3 r=texture2D(tR,vUv).rgb; rough=r.g; metal=r.b; glow=r.r; vec3 nm=vec3(nx.x,-nx.y,max(.1,m.b*2.-1.)); nm.y=-nm.y;
+        #endif
+        vec3 p1=dFdx(vP),p2=dFdy(vP); vec2 u1=dFdx(vUv),u2=dFdy(vUv);
+        vec3 q=cross(p2,N0),q2=cross(N0,p1); vec3 T=q*u1.x+q2*u2.x, Bt=q*u1.y+q2*u2.y; float im=inversesqrt(max(dot(T,T),dot(Bt,Bt))+1e-20);
+        vec3 N=normalize(T*im*nm.x-Bt*im*nm.y+N0*nm.z);
+        vec3 ind=vL.rgb*uIk; float cl=clouds(vP);
+        float sh=getShadowMask();
+        vec3 col=shade(c,N,V,rough,metal,ind,vL.a*sh*cl,1.,vP);
+        col+=c*glow*3.4*(.85+.15*sin(uTime*9.+vP.x*3.)*sin(uTime*13.+vP.z*2.));
+        float fg=smoothstep(uFogY.x,uFogY.y,vP.y); col=mix(col,uFogC,fg*.96);
+        float fw=fow(vP); col=mix(col*vec3(.36,.42,.54),col,fw);
+        gl_FragColor=vec4(col,1.); ${TAIL} }`,
+  });
+}
+
+// The sea of cloud: a height field walked through a few steps, lit from the side.
+export function cloudMaterial(U, q) {
+  return mat({
+    defines: { STEPS: q.high ? 7 : 3 }, u: { ...U },
+    v: `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    f: `#include <common>
+      ${COMMON}
+      varying vec3 vP;
+      float hgt(vec2 p){ vec2 d=vec2(uTime*.10,uTime*.045); vec4 a=texture2D(uNoise,(p+d)*.0105), b=texture2D(uNoise,(p-d*.6)*.031+a.rg*.05), c=texture2D(uNoise,(p+d*1.7)*.10+b.rg*.04); return a.r*.62+b.r*.30+c.r*.10; }
+      void main(){ vec3 V=normalize(vP-cameraPosition); vec3 P=vP; float top=3.4; float st=top/float(STEPS);
+        float h=0.; vec3 s=V/(-V.y)*st; vec3 Q=P-s*float(STEPS);
+        for(int i=0;i<STEPS;i++){ h=hgt(Q.xz); if(Q.y-P.y<h*top) break; Q+=s; }
+        vec2 e=vec2(.55,0.); float hx=hgt(Q.xz+e.xy)-h, hz=hgt(Q.xz+e.yx)-h; vec3 N=normalize(vec3(-hx*4.6,1.,-hz*4.6));
+        float l=saturate(dot(N,normalize(uSun*vec3(1.,.55,1.)))*.62+.38);
+        vec3 dark=uFogC*vec3(.60,.62,.80), lit=uFogC*vec3(1.16,1.05,.98);
+        vec3 col=mix(dark,lit,smoothstep(.15,.95,l*.75+h*.42)); col+=uSunC*pow(l,6.)*.16;
+        gl_FragColor=vec4(col,1.); ${TAIL} }`,
+  });
+}
+
+// Soft tiling noise, two kinds in one picture. Made once, small.
+export function noiseTexture(n = 256) {
+  const f = (seed, oct, base) => {
+    const o = new Float32Array(n * n); let amp = 1, tot = 0;
+    for (let k = 0; k < oct; k++) {
+      const g = base << k, v = new Float32Array(g * g); let s = seed + k * 7919;
+      for (let i = 0; i < v.length; i++) { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; v[i] = ((s ^ (s >>> 13)) >>> 0) / 4294967296; }
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const u = (x / n) * g, w = (y / n) * g, i = u | 0, j = w | 0; let a = u - i, b = w - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+        const p = v[j * g + i], q = v[j * g + ((i + 1) % g)], r = v[((j + 1) % g) * g + i], t = v[((j + 1) % g) * g + ((i + 1) % g)];
+        o[y * n + x] += amp * (p + (q - p) * a + (r - p) * b + (p - q - r + t) * a * b);
+      }
+      tot += amp; amp *= 0.5;
+    }
+    let lo = 9, hi = -9; for (const q of o) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    return o.map((q) => (q - lo) / (hi - lo));
+  };
+  const a = f(11, 5, 4), b = f(71, 6, 3 + 1), c = f(131, 4, 16), d = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { d[i * 4] = a[i] * 255; d[i * 4 + 1] = b[i] * 255; d[i * 4 + 2] = c[i] * 255; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+function skyScene(L, sun) {
+  const s = new THREE.Scene();
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { k: { value: L.sky.map((q) => new THREE.Vector4(...q)) }, d: { value: sun }, c: { value: new V3(...L.sun) }, p: { value: L.disc } },
+    vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform vec4 k[4]; uniform vec3 d,c; uniform float p; varying vec3 v; void main(){ vec3 n=normalize(v); vec3 q=k[0].yzw; for(int i=1;i<4;i++) q=mix(q,k[i].yzw,smoothstep(k[i-1].x,k[i].x,n.y));
+      float s=max(0.,dot(n,d)); q+=c*(pow(s,220.)*p+pow(s,14.)*.55); gl_FragColor=vec4(q,1.); }`,
+  });
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), m));
+  return s;
+}
+
+export class World {
+  // q: { high, shadow (map size), tile ('' or '_m') }; A: { bin(path), tex(path, srgb) } both giving promises
+  static async load(n, R, A, q) {
+    const w = new World(); const L = LOOK[n], k = 'maps/' + L.key;
+    const t4 = [0, 1, 2, 3, 4], sfx = q.tile || '';
+    const [buf, a, b, l, pc, pn, pr, ...rest] = await Promise.all([
+      A.bin(k + '.bin'), A.tex(k + '_a.webp', false, 'clamp'), A.tex(k + '_b.webp', false, 'clamp'), A.tex(k + '_l.webp', false, 'clamp'), A.tex(k + '_p_c' + sfx + '.webp', true), A.tex(k + '_p_n' + sfx + '.webp'), A.tex(k + '_p_r' + sfx + '.webp'),
+      ...t4.map((i) => A.tex(k + `_t${i}_c${sfx}.webp`, true)), ...t4.map((i) => A.tex(k + `_t${i}_n${sfx}.webp`)),
+    ]);
+    w.build(n, R, parse(buf), { a, b, l, c: rest.slice(0, 5), n: rest.slice(5), p: { c: pc, n: pn, r: pr } }, q);
+    return w;
+  }
+  build(n, R, { meta, A }, t, q) {
+    const L = this.look = LOOK[n], U = this.U = sharedUniforms();
+    meta.look = L; this.meta = meta; this.n = n;
+    const sun = new V3(...meta.sun);
+    U.uSun.value.copy(sun); U.uSunC.value.set(...L.sun).multiplyScalar(L.sunK); U.uIk.value = meta.ik * L.ind; U.uEnvK.value = L.env; U.uFogC.value.set(...L.fog); U.uFogY.value.set(...L.fogY);
+    U.uNoise.value = noiseTexture(); U.uNoise.value.anisotropy = 1;
+    const S = this.scene = new THREE.Scene();
+    // what shiny things see
+    const sk = skyScene(L, sun);
+    const cr = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cc = new THREE.CubeCamera(0.1, 100, cr); const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; cc.update(R, sk); U.uEnv.value = cr.texture;
+    const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromScene(sk, 0.02).texture; pm.dispose(); R.toneMapping = tm;
+    S.environmentIntensity = L.env;
+    // one buffer for the whole place, cut in slices so what is off screen is skipped
+    const s = meta.scale / 32767, pos = A.pos.a, N = A.pos.n;
+    const P = new Float32Array(N * 3), sw = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { P[i * 3] = pos[i * 4] * s; P[i * 3 + 1] = pos[i * 4 + 1] * s; P[i * 3 + 2] = pos[i * 4 + 2] * s; sw[i] = pos[i * 4 + 3] >> 7; }
+    const at = {
+      position: new THREE.BufferAttribute(P, 3), normal: new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(A.nor.a, 4), 3, 0, true),
+      uv: new THREE.BufferAttribute(A.uv.a, 2, true), lit: new THREE.BufferAttribute(A.col.a, 4, true), sway: new THREE.BufferAttribute(sw, 1, true),
+    };
+    const idx = new THREE.BufferAttribute(A.idx.a, 1);
+    const pm_ = propMaterial(U, t.p), cm = propMaterial(U, { c: t.c[4], n: t.n[4] }, { cliff: true }), gm = groundMaterial(U, { ...t }, meta, q);
+    this.mats = [pm_, cm, gm];
+    for (const p of meta.parts) {
+      const g = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(at)) g.setAttribute(k, v);
+      g.setIndex(idx); g.setDrawRange(p.start, p.count);
+      if (p.lo) { g.boundingBox = new THREE.Box3(new V3(...p.lo), new V3(...p.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); } else g.boundingSphere = new THREE.Sphere(new V3(), 90);
+      const m = new THREE.Mesh(g, p.n === 'ground' ? gm : p.n === 'cliff' ? cm : pm_);
+      m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = p.n === 'ground' ? 1 : 0; m.name = p.n;
+      S.add(m);
+    }
+    if (L.below === 'cloud') {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 300).rotateX(-Math.PI / 2), cloudMaterial(U, q)); m.position.y = -10.5; m.renderOrder = 2; m.frustumCulled = false; S.add(m); this.mats.push(m.material);
+    }
+    // the sun for everything that moves
+    const d = this.sun = new THREE.DirectionalLight(new THREE.Color(...L.sun), L.sunK * Math.PI * 0.92);
+    d.castShadow = q.shadow > 0; if (q.shadow) { d.shadow.mapSize.set(q.shadow, q.shadow); const c = d.shadow.camera; c.left = -21; c.right = 21; c.top = 17; c.bottom = -17; c.near = 1; c.far = 70; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.025; d.shadow.radius = 2; }
+    S.add(d, d.target);
+    S.background = new THREE.Color(...L.fog);
+    this.q = q;
+  }
+  // Keeps the shadow over what is seen, moving in whole texels so edges don't crawl.
+  aim(x, z) {
+    const d = this.sun, s = this.U.uSun.value, tx = 42 / (this.q.shadow || 1024);
+    const r = new V3(0, 1, 0).cross(s).normalize(), u = s.clone().cross(r);
+    const c = new V3(x, 0, z), a = Math.round(c.dot(r) / tx) * tx, b = Math.round(c.dot(u) / tx) * tx, e = c.dot(s);
+    c.copy(r).multiplyScalar(a).addScaledVector(u, b).addScaledVector(s, e);
+    d.target.position.copy(c); d.position.copy(c).addScaledVector(s, 34);
+  }
+}

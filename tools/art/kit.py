@@ -269,7 +269,8 @@ def ball(c, r, mat, n=20, m=12, bone='head', fn=None, M=None, cut=None, **k):
             a = TAU * j / n
             d = Vector((math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), -math.cos(th)))
             s = fn(d) if fn else 1
-            V.append(Vector(c) + Vector((d.x * r[0] * s, d.y * r[1] * s, d.z * r[2] * s)))
+            s = s if isinstance(s, Vector) else (s, s, s)
+            V.append(Vector(c) + Vector((d.x * r[0] * s[0], d.y * r[1] * s[1], d.z * r[2] * s[2])))
     mr = (r[0] + r[1] + r[2]) / 3
     for i in range(m):
         for j in range(n):
@@ -1141,6 +1142,8 @@ def bake(ob, size, name, samples=(10, 6, 4), rma=None, margin=6, quality=(88, 90
         if key == 'r' and size > 512:
             im = im.resize((size // 2, size // 2), Image.LANCZOS)
         im.save(f'{OUT}/{name}_{key}.webp', quality=quality[k], method=6)
+        # half size for phones
+        im.resize((max(256, im.size[0] // 2), max(256, im.size[1] // 2)), Image.LANCZOS).save(f'{OUT}/{name}_{key}_m.webp', quality=quality[k] - 4, method=6)
         bpy.data.images.remove(img)
     for m in mats:
         t = m.node_tree
@@ -1232,7 +1235,7 @@ def gather(ob, bones=None, grps=None):
     seq = np.array(seq)
     I = order[inv].reshape(-1, 3)
     src = src[seq]
-    return dict(P=P[src], N=Nn[src], UV=uv[src], J=J[lv[src]], W=Wt[lv[src]], T=tm[lv[src]], I=I, G=grp)
+    return dict(P=P[src], N=Nn[src], UV=uv[src], J=J[lv[src]], W=Wt[lv[src]], T=tm[lv[src]], I=I, G=grp, src=src)
 
 
 def write(path, chunks, meta):
@@ -1280,7 +1283,24 @@ def pack_mesh(q, skinned=True):
     return c, dict(scale=sc, lo=lo.tolist(), hi=hi.tolist(), parts=parts, tris=len(idx), verts=len(q['P']))
 
 
-def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False, skinned=True, angle=62):
+def thin(ob, tris):
+    """Fewer triangles, the same picture on them."""
+    me = ob.data
+    me.calc_loop_triangles()
+    n = len(me.loop_triangles)
+    if n <= tris * 1.05:
+        return
+    m = ob.modifiers.new('d', 'DECIMATE')
+    m.ratio = tris / n
+    m.use_collapse_triangulate = True
+    dg = bpy.context.evaluated_depsgraph_get()
+    me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    ob.modifiers.clear()
+    ob.data = me2
+    me2.set_sharp_from_angle(angle=math.radians(50))
+
+
+def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False, skinned=True, angle=62, tris=None, low=None):
     """The whole last mile for one figure."""
     bones = bone_table(extra) if skinned else None
     names = []
@@ -1294,6 +1314,8 @@ def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False,
     ob = join(list(PARTS))
     PARTS.clear()
     ob.name = 'figure'
+    if tris:
+        thin(ob, tris)
     unwrap(ob, angle=angle)
     if size:
         bake(ob, size, name, samples)
@@ -1306,4 +1328,11 @@ def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False,
     m.update(meta or {})
     write(f'{OUT}/{name}.bin', c, m)
     print(name, 'tris', m['tris'], 'verts', m['verts'], 'groups', names, flush=True)
+    if low:
+        k = {a: b for a, b in m.items() if a not in ('tris', 'verts')}
+        thin(ob, low)
+        c, m2 = pack_mesh(gather(ob, bones, names), skinned)
+        m2.update({a: b for a, b in k.items() if a not in m2})
+        write(f'{OUT}/{name}_l.bin', c, m2)
+        print(name, 'low', m2['tris'], flush=True)
     return ob
