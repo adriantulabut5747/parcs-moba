@@ -35,7 +35,7 @@ export class View {
     this.map = map; this.M = getMap(map); const L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
     for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
     const [w, bits, fx, lit, amb] = await Promise.all([
-      World.load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
+      World.load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
     ]);
     this.w = w; this.U = w.U; this.bit = bits; this.lit = lit; this.amb = amb; this.scene = w.scene;
@@ -181,7 +181,16 @@ export class View {
     this.vfx.frame(dt, al); this.blob.flush();
     fx.step(dt * hs, this.cam);
     this.w.aim(cx + 0, cz - 1.5);
+    this.part(dt);
     this.fowStep(dt);
+  }
+  // Grass parts around whoever walks in it, and closes again a moment later
+  part(dt) {
+    const G = this.U.uGP.value; let i = 0;
+    const put = (e, r) => { const v = G[i++], k = Math.min(1, dt * 11), far = v.y > 9 || Math.hypot(v.x - e.sx, v.z - e.sy) > 3; v.x = far ? e.sx : v.x + (e.sx - v.x) * k; v.z = far ? e.sy : v.z + (e.sy - v.z) * k; v.y = 0; v.w = far ? r * 0.3 : v.w + (r - v.w) * Math.min(1, dt * 7); };
+    for (const e of this.ents.values()) { if (i > 3) break; if (e.on && e.k === K.HERO && !e.dead) put(e, 1.05); }
+    for (const e of this.ents.values()) { if (i > 3) break; if (e.on && e.un.br && e.k !== K.HERO && !e.dead) put(e, 0.9); }
+    for (; i < 4; i++) G[i].y = 99;
   }
   // Colour, flash, ghosting, contact shadow
   look1(e, u, dt, x, y, h, s) {

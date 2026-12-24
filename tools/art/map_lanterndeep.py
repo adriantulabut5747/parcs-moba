@@ -476,10 +476,8 @@ def ground(X, Y, rm, ld, n1, n2, n3, cap, M):
         moss = np.maximum(moss, ss(0.75, 0.25, cap(X, Y, b) + n2 * 0.18))
     mos = np.zeros_like(X); s = np.full_like(X, -9)
     on = (AX > 3.9) & (AX < 31.0)
-    s = np.where(on, mx(line(np.abs(Y) - 4.72, 0.05), line(np.abs(Y) - 4.50, 0.02)), -9)
     # a wave runs along each side of the lane
-    wv = np.abs(np.abs(Y) - 4.05 - 0.16 * np.sin(X * 2.4))
-    s = mx(s, np.where((AX > 5.2) & (AX < 30.6), 0.028 - wv, -9))
+    s = mx(s, border(X, Y, 4.2, 30.8, 4.86, 0.58, 0.92, WAVE))
     # ripples down the middle
     u = (AX - 7.0) % 6.6 - 3.3
     q = np.sqrt(u * u + Y * Y)
@@ -488,26 +486,26 @@ def ground(X, Y, rm, ld, n1, n2, n3, cap, M):
         q = np.sqrt((AX - tx) ** 2 + Y ** 2)
         mos = np.maximum(mos, ss(3.05, 2.95, q))
         a = np.arctan2(Y, AX - tx)
-        s = np.where(q < 3.95, mx(np.where(q < 2.98, -9, 0), 0.07 - np.abs(q - 3.05), 0.03 - np.abs(q - 3.38 - 0.10 * np.sin(a * 18)), 0.03 - np.abs(q - 3.72), 0.05 - np.abs(q - 1.75)), s)
+        s = np.where(q < 3.95, mx(np.full_like(q, -9), 0.07 - np.abs(q - 3.05), 0.028 - np.abs(q - 3.30), ringrow(AX - tx, Y, 3.58, 24, 0.065), 0.05 - np.abs(q - 1.75)), s)
         s = np.where((q < 2.98) & (q > 1.82), -9, s)
     # the river: three moons in a row, one inside the other
     q = np.sqrt(X * X + Y * Y); a = np.arctan2(Y, X)
     mos = np.maximum(mos, ss(3.62, 3.52, q) * ss(1.55, 1.65, q))
     cres = np.minimum(1.42 - q, np.sqrt((X - 0.52) ** 2 + (Y + 0.20) ** 2) - 1.12)
-    s = np.where(q < 3.95, mx(0.075 - np.abs(q - 3.55), 0.05 - np.abs(q - 1.58), cres, 0.03 - np.abs(q - 3.80), 0.03 - np.abs(q - 2.6 - 0.20 * np.sin(a * 10))), s)
+    s = np.where(q < 3.95, mx(0.075 - np.abs(q - 3.55), 0.05 - np.abs(q - 1.58), cres, 0.028 - np.abs(q - 3.82), 0.022 - np.abs(q - 1.80)), s)
     q = np.sqrt((AX - 40) ** 2 + Y ** 2); a = np.arctan2(Y, AX - 40)
     mos = np.maximum(mos, ss(5.55, 5.45, q) * ss(3.35, 3.45, q))
-    s = np.where(q < 8.2, mx(0.075 - np.abs(q - 5.52), 0.05 - np.abs(q - 3.4), 0.035 - np.abs(q - 6.0 - 0.13 * np.sin(a * 26)), 0.035 - np.abs(q - 6.45 - 0.13 * np.sin(a * 26 + 1.6)), ringrow(AX - 40, Y, 7.05, 30, 0.09), 0.03 - np.abs(q - 7.5)), s)
+    s = np.where(q < 8.2, mx(0.075 - np.abs(q - 5.52), 0.05 - np.abs(q - 3.4), 0.032 - np.abs(q - 5.85), 0.035 - np.abs(q - 6.40 - 0.16 * np.sin(a * 26)), ringrow(AX - 40, Y, 7.05, 30, 0.09), 0.03 - np.abs(q - 7.5)), s)
     q = np.sqrt((AX - 45.6) ** 2 + Y ** 2)
     cres = np.minimum(1.9 - q, np.sqrt((AX - 45.6 - 0.75) ** 2 + (Y + 0.25) ** 2) - 1.5)
     s = np.where(q < 2.9, mx(cres, 0.05 - np.abs(q - 2.5)), s); mos = np.where(q < 2.7, 0, mos)
     for py in (-15, 15):
         q = r(0, py); a = np.arctan2(Y - py, X)
         mos = np.maximum(mos, ss(3.4, 3.3, q) * ss(1.55, 1.65, q)); w1 = w1 * ss(4.0, 4.4, q); moss = moss * ss(3.4, 4.1, q)
-        s = np.where(q < 4.2, mx(0.06 - np.abs(q - 3.38), 0.05 - np.abs(q - 1.6), 0.03 - np.abs(q - 3.78 - 0.09 * np.sin(a * 20)), 0.05 - np.abs(q - 0.9), 0.30 - q), s)
+        s = np.where(q < 4.2, mx(0.06 - np.abs(q - 3.38), 0.05 - np.abs(q - 1.6), 0.028 - np.abs(q - 3.66), ringrow(X, Y - py, 3.92, 24, 0.065), 0.05 - np.abs(q - 0.9), 0.30 - q), s)
     for cx, cy, k in M['camps']:
         q = r(cx, cy); s = np.where(q < 2.6, mx(0.045 - np.abs(q - 2.1), 0.025 - np.abs(q - 1.85), ringrow(X - cx, Y - cy, 2.36, 12, 0.07)), s); moss = moss * ss(1.7, 2.5, q); w1 = w1 * ss(2.3, 2.7, q)
-    s = s - ss(0.9, 2.0, n1 * 0.7 + n3 * 0.7) * 0.09
+    s = s - ss(0.9, 2.1, n1 * 0.7 + n3 * 0.7) * 0.030
     s = np.where((rm < -0.1) | (w1 > 0.5), -9, s)
     mos = mos * (1 - ss(1.4, 2.0, n1))
     w3 = mos; w2 = moss * (1 - w3); w1 = w1 * (1 - w2) * (1 - w3)

@@ -247,7 +247,10 @@ def lay(ob, names):
         b = len(pts); n = len(p)
         pts += [Vector((x, -y)) for x, y in p]
         edges += [(b + i, b + (i + 1) % n) for i in range(n)]
-    v, e, f, *_ = mathutils.geometry.delaunay_2d_cdt(pts, edges, [], 2, 1e-4)
+    # a few points inside keep the triangles well shaped
+    gx, gy = np.meshgrid(np.arange(-56, 57, 4.0) + 0.13, np.arange(-28, 29, 4.0) + 0.17); d = land(gx.astype(np.float32), gy.astype(np.float32))
+    pts += [Vector((float(x), -float(y))) for x, y, q in zip(gx.ravel(), gy.ravel(), d.ravel()) if q > 0.6]
+    v, e, f, *_ = mathutils.geometry.delaunay_2d_cdt(pts, edges, [], 0, 1e-4)
     F = [t for t in f if land(*np.array([[(v[t[0]][0] + v[t[1]][0] + v[t[2]][0]) / 3], [-(v[t[0]][1] + v[t[1]][1] + v[t[2]][1]) / 3]], np.float32))[0] > 0]
     gme = bpy.data.meshes.new('ground')
     gme.from_pydata([(p[0], p[1], 0) for p in v], [], F)

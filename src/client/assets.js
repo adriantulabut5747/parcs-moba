@@ -19,7 +19,7 @@ export class Assets {
     return this.once('t' + p + (srgb ? 1 : 0), async () => {
       const im = await createImageBitmap(await this.raw(p), { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       const t = new THREE.Texture(im); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = clamp ? 1 : 4;
-      t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (clamp === 'grey') { t.format = THREE.RedFormat; t.unpackAlignment = 1; t.anisotropy = 4; } t.needsUpdate = true;
       t.onUpdate = () => { im.close?.(); t.onUpdate = null; }; // the phone needs that memory back
       return t;
     });

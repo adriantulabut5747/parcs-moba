@@ -23,8 +23,8 @@ for lx, h, lz, r, g, bl, e in meta['lamps']:
     c = np.array([r, g, bl], np.float32) * (e / 60) ** 0.6
     dx, dz = X - lx, Y - zc
     core = np.exp(-(dx / 0.20) ** 2 - (dz / 0.42) ** 2) * 0.95
-    glow = np.exp(-np.sqrt((dx / 0.42) ** 2 + (np.where(dz > 0, dz / 1.7, dz / 0.8)) ** 2)) * 0.34
-    pool = np.exp(-((X - lx) ** 2 + (Y - lz) ** 2) / 14.0) * 0.045
+    glow = np.exp(-np.sqrt((dx / 0.42) ** 2 + (np.where(dz > 0, dz / 1.7, dz / 0.8)) ** 2)) * 0.16
+    pool = np.exp(-((X - lx) ** 2 + (Y - lz) ** 2) / 10.0) * 0.012
     out += (core + glow + pool)[..., None] * c
 out = 1 - np.exp(-out * 1.5)
 Image.fromarray((np.sqrt(np.clip(out, 0, 1)) * 255 + 0.5).astype(np.uint8)).save(f'{D}/{NAME}_w.webp', quality=92, method=6)

@@ -104,3 +104,42 @@ def mx(*a):
 def lanefield(X, Y, half=5.6, base=8.9):
     """How far inside the lane or either base."""
     return mx(np.where(np.abs(X) < 40, half - np.abs(Y), -9), base - np.sqrt((np.abs(X) - 39) ** 2 + Y ** 2))
+
+
+def poly(u, v, pts, period=None, closed=False):
+    """Distance to a drawn line; with a period it repeats along u."""
+    if period:
+        u = np.mod(u, period)
+    best = np.full(np.shape(u), 99.0, np.float32)
+    P_ = list(pts) + ([pts[0]] if closed else [])
+    for o in ((-period, 0, period) if period else (0,)):
+        for (x1, y1), (x2, y2) in zip(P_[:-1], P_[1:]):
+            dx, dy = x2 - x1, y2 - y1; l = dx * dx + dy * dy + 1e-12
+            t = np.clip(((u - o - x1) * dx + (v - y1) * dy) / l, 0, 1)
+            best = np.minimum(best, np.hypot(u - o - x1 - dx * t, v - y1 - dy * t))
+    return best
+
+
+def border(X, Y, x0, x1, v0, h, period, lines, stroke=0.045, rail=0.05):
+    """A band of repeated drawing along both sides of the lane, between two rails. v runs from the lane's edge inward."""
+    AX = np.abs(X); v = v0 - np.abs(Y); on = (AX > x0) & (AX < x1) & (v > -0.3) & (v < h + 0.3)
+    s = np.full(X.shape, -9, np.float32)
+    if on.any():
+        a, b = (AX[on] - x0) * np.where(Y[on] > 0, 1, 1), v[on]
+        k = np.maximum(rail - np.abs(b), rail * 0.7 - np.abs(b - h))
+        for pts, st in lines:
+            k = np.maximum(k, st - poly(a, b, pts, period))
+        s[on] = np.maximum(k, -0.4)
+        # both ends are closed
+        s[on] = np.maximum(s[on], np.where((b > -rail) & (b < h + rail * 0.7), 0.05 - np.minimum(np.abs(AX[on] - x0 - 0.06), np.abs(AX[on] - x1 + 0.06)), -9))
+    return s
+
+
+KEY = [([(0.10, 0.0), (0.10, 0.50), (0.74, 0.50), (0.74, 0.17), (0.34, 0.17), (0.34, 0.33), (0.54, 0.33)], 0.036)]
+
+
+def curl(cx, cy, r, turns=1.35, n=22, a0=-1.2, s=1):
+    return [(cx + math.cos(a0 + s * turns * TAU * i / n) * r * (1 - 0.86 * i / n), cy + math.sin(a0 + s * turns * TAU * i / n) * r * (1 - 0.86 * i / n)) for i in range(n + 1)]
+
+
+WAVE = [([(0.0, 0.05), (0.18, 0.10), (0.34, 0.24)] + curl(0.56, 0.29, 0.20, 1.2, 20, 2.9, -1), 0.034), ([(0.50, 0.02), (0.70, 0.06), (0.92, 0.05)], 0.026)]

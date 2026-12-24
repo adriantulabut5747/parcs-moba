@@ -1,0 +1,295 @@
+{
+"s_onyx_fade": {
+"p": "heroes/onyx",
+"h": 0,
+"sk": 1,
+"at": 0.5,
+"ry": 1.0
+},
+"s_onyx_long": {
+"p": "heroes/onyx",
+"h": 0,
+"sk": 2,
+"at": 0.6,
+"ry": 1.1
+},
+"s_emman_drive": {
+"p": "heroes/emman",
+"h": 2,
+"sk": 1,
+"at": 0.55,
+"ry": 1.0
+},
+"s_emman_p": {
+"p": "heroes/emman",
+"h": 2,
+"sk": -1,
+"at": 0.42,
+"ry": 0.6
+},
+"s_bourbon_lash": {
+"p": "heroes/bourbon",
+"h": 3,
+"sk": 0,
+"at": 0.42,
+"ry": 0.7
+},
+"s_bourbon_last": {
+"p": "heroes/bourbon",
+"h": 3,
+"sk": 2,
+"at": 0.52,
+"ry": 0.45
+},
+"s_shade_behind": {
+"p": "heroes/shade",
+"h": 5,
+"sk": 1,
+"at": 0.34,
+"ry": 0.5
+},
+"s_shade_vanish": {
+"p": "heroes/shade",
+"h": 5,
+"sk": 2,
+"at": 0.5,
+"ry": 0.5
+},
+"s_william_fetch": {
+"p": "heroes/william",
+"h": 6,
+"sk": 1,
+"at": 0.45,
+"ry": 0.6
+},
+"s_mae_step": {
+"p": "heroes/mae",
+"h": 7,
+"sk": 1,
+"at": 0.5,
+"ry": 0.6
+},
+"s_mae_fall": {
+"p": "heroes/mae",
+"h": 7,
+"sk": 2,
+"at": 0.5,
+"ry": 0.5
+},
+"s_kalpe_p": {
+"p": "heroes/kalpe",
+"h": 8,
+"sk": -1,
+"at": 0.44,
+"ry": 0.9
+},
+"s_kalpe_hawk": {
+"p": "heroes/kalpe",
+"h": 8,
+"sk": 2,
+"at": 0.42,
+"ry": 0.7
+},
+"s_kalpe_log": {
+"p": "heroes/kalpe",
+"h": 8,
+"sk": 1,
+"at": 0.25,
+"ry": 0.5
+},
+"s_calli_stroke": {
+"p": "heroes/calli",
+"h": 9,
+"sk": 0,
+"at": 0.42,
+"ry": 0.7
+},
+"s_calli_tide": {
+"p": "heroes/calli",
+"h": 9,
+"sk": 2,
+"at": 0.5,
+"ry": 0.6
+},
+"s_henry_fall": {
+"p": "heroes/henry",
+"h": 10,
+"sk": 2,
+"at": 0.5,
+"ry": 0.5
+},
+"s_henry_gate": {
+"p": "heroes/henry",
+"h": 10,
+"sk": 0,
+"at": 0.3,
+"ry": 0.7
+},
+"s_ken_net": {
+"p": "heroes/ken",
+"h": 1,
+"sk": 0,
+"at": 0.42,
+"ry": 0.7
+},
+"s_harry_reel": {
+"p": "heroes/harry",
+"h": 4,
+"sk": 0,
+"at": 0.42,
+"ry": 0.8
+},
+"a_bear": {
+"p": "beasts/bear",
+"ry": 0.75,
+"el": 0.12,
+"beast": "bite",
+"at": 0.45
+},
+"a_boss": {
+"p": "beasts/boss",
+"ry": 0.75,
+"el": 0.12
+},
+"a_coil": {
+"p": "beasts/coil",
+"ry": 0.75,
+"el": 0.12
+},
+"a_ember": {
+"p": "beasts/ember",
+"ry": 0.75,
+"el": 0.12
+},
+"a_greg": {
+"p": "beasts/greg",
+"ry": 0.75,
+"el": 0.12,
+"run": 1
+},
+"a_little": {
+"p": "beasts/little",
+"ry": 0.75,
+"el": 0.12,
+"run": 1
+},
+"a_lurk": {
+"p": "beasts/lurk",
+"ry": 0.75,
+"el": 0.12
+},
+"a_pack": {
+"p": "beasts/pack",
+"ry": 0.75,
+"el": 0.12
+},
+"a_tide": {
+"p": "beasts/tide",
+"ry": 0.75,
+"el": 0.12
+},
+"a_melee": {
+"p": "creeps/melee",
+"ry": 0.6
+},
+"a_ranged": {
+"p": "creeps/ranged",
+"ry": 0.6
+},
+"a_siege": {
+"p": "creeps/siege",
+"ry": 0.6
+},
+"a_super": {
+"p": "creeps/super",
+"ry": 0.6
+},
+"c_onyx": {
+"p": "heroes/onyx",
+"h": 0,
+"sk": 1,
+"at": 0.55,
+"ry": 0.75,
+"el": 0.03
+},
+"c_ken": {
+"p": "heroes/ken",
+"h": 1,
+"sk": null,
+"at": 0,
+"ry": 0.45,
+"el": 0.03
+},
+"c_emman": {
+"p": "heroes/emman",
+"h": 2,
+"sk": null,
+"at": 0,
+"ry": 0.45,
+"el": 0.03
+},
+"c_shade": {
+"p": "heroes/shade",
+"h": 5,
+"sk": null,
+"at": 0,
+"ry": 0.35,
+"el": 0.03
+},
+"c_william": {
+"p": "heroes/william",
+"h": 6,
+"sk": null,
+"at": 0,
+"ry": 0.5,
+"el": 0.03
+},
+"c_kalpe": {
+"p": "heroes/kalpe",
+"h": 8,
+"sk": 1,
+"at": 0.25,
+"ry": 0.4,
+"el": 0.03
+},
+"c_mae": {
+"p": "heroes/mae",
+"h": 7,
+"sk": 2,
+"at": 0.5,
+"ry": 0.45,
+"el": 0.03
+},
+"c_calli": {
+"p": "heroes/calli",
+"h": 9,
+"sk": 2,
+"at": 0.5,
+"ry": 0.5,
+"el": 0.03
+},
+"c_henry": {
+"p": "heroes/henry",
+"h": 10,
+"sk": null,
+"at": 0,
+"ry": 0.45,
+"el": 0.03
+},
+"c_harry": {
+"p": "heroes/harry",
+"h": 4,
+"sk": null,
+"at": 0,
+"ry": 0.5,
+"el": 0.03
+},
+"c_bourbon": {
+"p": "heroes/bourbon",
+"h": 3,
+"sk": 1,
+"at": 0.2,
+"ry": 0.45,
+"el": 0.03
+}
+}

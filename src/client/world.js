@@ -1,6 +1,7 @@
 // The ground, the cliffs, everything standing on them and what lies beyond. Light from the sky and the sun's shadows were
 // traced in the workshop and are only read here; the moving things add their own shadow and up to four lights on top.
 import * as THREE from 'three';
+import { growGrass } from './grass.js';
 import { parse } from './figure.js';
 
 const V3 = THREE.Vector3;
@@ -11,7 +12,7 @@ export const LOOK = [
     inlay: [0.95, 0.60, 0.20], below: 'cloud', tint: [1, 0.985, 0.96], lift: [0.012, 0.008, 0.02], sat: 1.10, rim: [1.0, 0.82, 0.62],
   },
   {
-    key: 'lanterndeep', sun: [0.50, 0.66, 1.0], sunK: 0.95, ind: 1.0, fog: [0.035, 0.07, 0.10], fogY: [-0.7, -3.4], exposure: 1.15,
+    key: 'lanterndeep', sun: [0.56, 0.72, 1.0], sunK: 1.25, ind: 2.1, cl: 0.45, warm: 5.0, fog: [0.035, 0.07, 0.10], fogY: [-0.7, -3.4], exposure: 1.15,
     sky: [[-1, 0.02, 0.05, 0.08], [0, 0.10, 0.18, 0.26], [0.2, 0.06, 0.11, 0.20], [1, 0.02, 0.035, 0.09]], disc: 2.5, env: 1.0,
     inlay: [0.72, 0.47, 0.19], below: 'water', wet: 1, tint: [0.96, 1.0, 1.05], lift: [0.0, 0.008, 0.02], sat: 1.12, rim: [0.5, 0.78, 1.0],
   },
@@ -31,12 +32,12 @@ export function sharedUniforms() {
   return {
     uTime: { value: 0 }, uSun: { value: new V3(0, 1, 0) }, uSunC: { value: new V3(1, 1, 1) }, uIk: { value: 1 }, uEnv: { value: null }, uEnvK: { value: 1 },
     uFogC: { value: new V3() }, uFogY: { value: new THREE.Vector2(-1, -6) }, uLP: { value: L }, uLC: { value: C }, uNoise: { value: null },
-    uFow: { value: null }, uFowK: { value: 0 }, uTeamA: { value: new THREE.Color('#3f8cff') }, uTeamB: { value: new THREE.Color('#ff4a3d') },
+    uFow: { value: null }, uFowK: { value: 0 }, uCl: { value: 1 }, uWarm: { value: 0 }, uGP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uTeamA: { value: new THREE.Color('#3f8cff') }, uTeamB: { value: new THREE.Color('#ff4a3d') },
   };
 }
 
 const COMMON = /* glsl */`
-  uniform vec3 uSun, uSunC, uFogC; uniform float uIk, uEnvK, uTime, uFowK; uniform vec2 uFogY; uniform samplerCube uEnv; uniform sampler2D uNoise, uFow;
+  uniform vec3 uSun, uSunC, uFogC; uniform float uIk, uEnvK, uTime, uFowK, uCl, uWarm; uniform vec2 uFogY; uniform samplerCube uEnv; uniform sampler2D uNoise, uFow;
   uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}];
   float D(float nh, float a){ float a2=a*a; float d=nh*nh*(a2-1.)+1.; return a2/(3.14159*d*d+1e-5); }
   vec3 shade(vec3 alb, vec3 N, vec3 V, float rough, float metal, vec3 ind, float vis, float ao, vec3 P){
@@ -55,7 +56,8 @@ const COMMON = /* glsl */`
     for(int i=0;i<${MAXL};i++){ vec3 d=uLP[i].xyz-P; float l2=dot(d,d), r=uLP[i].w; float f=saturate(1.-l2/(r*r)); if(f>0.){ vec3 l=d*inversesqrt(l2+.01);
       float n=saturate(dot(N,l)*.8+.2); vec3 h=normalize(l+V); col+=uLC[i]*f*f*(dif*n+F*pow(saturate(dot(N,h)),40.)*(1.-rough)*1.5); } }
     return col; }
-  float clouds(vec3 P){ return smoothstep(.30,.62,texture2D(uNoise,P.xz*.011+vec2(uTime*.0042,uTime*.0021)).r); }
+  vec3 amb(vec3 i){ float w=max(0.,i.r-i.b*.66); return i*uIk+vec3(1.,.50,.17)*w*uWarm; }
+  float clouds(vec3 P){ return mix(1.,smoothstep(.30,.62,texture2D(uNoise,P.xz*.011+vec2(uTime*.0042,uTime*.0021)).r),uCl); }
   float fow(vec3 P){ return uFowK<=0.?1.:mix(1.,texture2D(uFow,vec2((P.x+52.)/104.,(P.z+23.)/46.)).r,uFowK); }
 `;
 const TAIL = /* glsl */`
@@ -83,7 +85,7 @@ function mat(o) {
 export function groundMaterial(U, t, meta, q) {
   return mat({
     shadow: true, defines: { HIGH: q.high ? 1 : 0, WET: meta.look.wet ? 1 : 0 },
-    u: { ...U, tA: { value: t.a }, tB: { value: t.b }, tL: { value: t.l }, c0: { value: t.c[0] }, c1: { value: t.c[1] }, c2: { value: t.c[2] }, c3: { value: t.c[3] }, n0: { value: t.n[0] }, n1: { value: t.n[1] }, n2: { value: t.n[2] }, n3: { value: t.n[3] }, uInlay: { value: new V3(...meta.look.inlay) }, uPx: { value: new THREE.Vector2(meta.w, meta.h) } },
+    u: { ...U, tA: { value: t.a }, tB: { value: t.b }, tL: { value: t.l }, tI: { value: t.i }, c0: { value: t.c[0] }, c1: { value: t.c[1] }, c2: { value: t.c[2] }, c3: { value: t.c[3] }, n0: { value: t.n[0] }, n1: { value: t.n[1] }, n2: { value: t.n[2] }, n3: { value: t.n[3] }, uInlay: { value: new V3(...meta.look.inlay) }, uPx: { value: new THREE.Vector2(meta.w, meta.h) } },
     v: `${SHV}
       varying vec3 vP; varying vec2 vUv;
       void main(){ vUv=uv; vec4 worldPosition=modelMatrix*vec4(position,1.); vP=worldPosition.xyz; vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);
@@ -91,9 +93,9 @@ export function groundMaterial(U, t, meta, q) {
         gl_Position=projectionMatrix*viewMatrix*worldPosition; }`,
     f: `${SHF}
       ${COMMON}
-      uniform sampler2D tA,tB,tL,c0,c1,c2,c3,n0,n1,n2,n3; uniform vec3 uInlay; uniform vec2 uPx; varying vec3 vP; varying vec2 vUv;
+      uniform sampler2D tA,tB,tL,tI,c0,c1,c2,c3,n0,n1,n2,n3; uniform vec3 uInlay; uniform vec2 uPx; varying vec3 vP; varying vec2 vUv;
       void main(){
-        vec3 A=texture2D(tA,vUv).rgb, B=texture2D(tB,vUv).rgb, L=texture2D(tL,vUv).rgb; vec3 ind=L*L*uIk;
+        vec3 A=texture2D(tA,vUv).rgb, B=texture2D(tB,vUv).rgb, L=texture2D(tL,vUv).rgb; vec3 ind=amb(L*L);
         vec2 t=vP.xz/8., dx=dFdx(t), dy=dFdy(t);
         float w0=saturate(1.-A.r-A.g-A.b); vec4 w=vec4(w0,A);
         // the finer ground creeps along the joints of the coarser instead of fading over it
@@ -110,10 +112,10 @@ export function groundMaterial(U, t, meta, q) {
         #if WET
           float pud=smoothstep(.30,.62,B.b+(.5-hh)*.55); rough=mix(rough*.78,.05,pud); nx=mix(nx,nx*.10+(texture2D(uNoise,vP.xz*.9+uTime*.05).rg-.5)*.05,pud); c*=mix(.88,.42,pud);
         #endif
-        float s=B.r-.5, aa=max(fwidth(s),.012);
+        float s=texture2D(tI,vUv).r-.5, aa=max(fwidth(s),.008);
         if(s>-.12){
-          vec2 e=1./vec2(textureSize(tB,0));
-          vec2 g=vec2(texture2D(tB,vUv+vec2(e.x*1.5,0.)).r-texture2D(tB,vUv-vec2(e.x*1.5,0.)).r, texture2D(tB,vUv+vec2(0.,e.y*1.5)).r-texture2D(tB,vUv-vec2(0.,e.y*1.5)).r);
+          vec2 e=vec2(.045)/vec2(116.,60.);
+          vec2 g=vec2(texture2D(tI,vUv+vec2(e.x,0.)).r-texture2D(tI,vUv-vec2(e.x,0.)).r, texture2D(tI,vUv+vec2(0.,e.y)).r-texture2D(tI,vUv-vec2(0.,e.y)).r);
           float k=smoothstep(-aa,aa,s-.004), edge=smoothstep(.05,.0,s)*k, rimo=smoothstep(-.06,0.,s)*(1.-k);
           float w1=texture2D(uNoise,vP.xz*.31).r;
           c=mix(c*(1.-.45*rimo),uInlay*mix(.62,1.12,w1),k); metal=k; rough=mix(rough,mix(.24,.44,w1),k);
@@ -156,7 +158,7 @@ export function propMaterial(U, t, o = {}) {
         vec3 p1=dFdx(vP),p2=dFdy(vP); vec2 u1=dFdx(vUv),u2=dFdy(vUv);
         vec3 q=cross(p2,N0),q2=cross(N0,p1); vec3 T=q*u1.x+q2*u2.x, Bt=q*u1.y+q2*u2.y; float im=inversesqrt(max(dot(T,T),dot(Bt,Bt))+1e-20);
         vec3 N=normalize(T*im*nm.x-Bt*im*nm.y+N0*nm.z);
-        vec3 ind=vL.rgb*uIk; float cl=clouds(vP);
+        vec3 ind=amb(vL.rgb); float cl=clouds(vP);
         float sh=getShadowMask();
         vec3 col=shade(c,N,V,rough,metal,ind,vL.a*sh*cl,1.,vP);
         col+=c*glow*3.4*(.85+.15*sin(uTime*9.+vP.x*3.)*sin(uTime*13.+vP.z*2.));
@@ -204,7 +206,7 @@ export function cloudMaterial(U, q) {
         for(int i=0;i<STEPS;i++){ hp=h; h=hgt(Q.xz)*top; if(z<h) break; Q+=s; z-=st; }
         h/=top; vec2 e=vec2(.42,0.); float hx=hgt(Q.xz+e.xy)-hgt(Q.xz-e.xy), hz=hgt(Q.xz+e.yx)-hgt(Q.xz-e.yx); vec3 N=normalize(vec3(-hx*3.4,1.,-hz*3.4));
         vec3 S=normalize(uSun*vec3(1.,.50,1.)); float l=saturate(dot(N,S)*.70+.30); float far=hgt(Q.xz+S.xz*2.2)-h; l*=1.-saturate(far*2.6)*.60;
-        vec3 deep=vec3(.52,.44,.62), sh=vec3(.70,.60,.74), li=vec3(1.10,.86,.70), hi=vec3(1.26,1.10,.92);
+        vec3 deep=vec3(.17,.24,.42), sh=vec3(.46,.45,.60), li=vec3(1.02,.70,.52), hi=vec3(1.45,1.16,.84);
         vec3 col=mix(deep,mix(sh,li,smoothstep(.16,.62,l)),smoothstep(.06,.46,h)); col=mix(col,hi,smoothstep(.60,.98,l)*smoothstep(.25,.7,h)*.8);
         float r=pow(1.-saturate(N.y),1.5); col+=uSunC*r*l*.10; float dst=length(vP-cameraPosition); col=mix(col,uFogC,smoothstep(38.,120.,dst)*.6);
         gl_FragColor=vec4(col,1.); ${TAIL} }`,
@@ -229,11 +231,11 @@ export function waterMaterial(U, q, t) {
         vec3 col=mix(vec3(.004,.016,.024),vec3(.012,.080,.086),sh); col+=vec3(.03,.13,.12)*ca*sh*.55;
         float fr=.055+.94*pow(1.-saturate(dot(N,V)),4.);
         vec3 R=reflect(-V,normalize(vec3(N.x*1.6,1.,N.z*1.6))); col+=textureLod(uEnv,R,1.6).rgb*(fr*2.4+.10);
-        vec3 r1=texture2D(tRef,uv+g*vec2(.0056,.0120)).rgb; r1*=r1; col+=r1*4.2;
-        vec3 r2=textureLod(tRef,uv,3.5).rgb; col+=r2*r2*(.16+.9*ca)*.8;
-        vec3 H=normalize(uSun+V); float gl=pow(saturate(dot(normalize(vec3(N.x*1.4,1.,N.z*1.4)),H)),420.); col+=uSunC*gl*2.2;
+        vec3 r1=texture2D(tRef,uv+g*vec2(.0056,.0120)).rgb; r1*=r1; col+=r1*sqrt(r1)*7.;
+        vec3 r2=textureLod(tRef,uv,3.5).rgb; r2*=r2; col+=r2*r2*(.5+6.*ca)*.8;
+        vec3 H=normalize(uSun+V); vec3 sp=texture2D(uWave,p*.83+vec2(-.05,.04)*uTime).rgb-.5; float gl=pow(saturate(dot(normalize(vec3(N.x*.9+sp.x*.30,1.,N.z*.9+sp.y*.30)),H)),700.); col+=uSunC*gl*1.6;
         float w=texture2D(uNoise,p*.05+uTime*.004).r; float ring=smoothstep(.80,1.,sin(d*8.5-uTime*1.05+w*9.))*smoothstep(1.5,.15,d)*(.35+.65*texture2D(uNoise,p*.21).g); float lip=smoothstep(.17,.03,abs(d-.06+a.z*.10));
-        vec3 foam=vec3(.20,.36,.42)+r2*r2*3.; col+=foam*(ring*.32+lip*.55);
+        vec3 foam=vec3(.16,.30,.36)+r2*1.6; col+=foam*(ring*.32+lip*.55);
         for(int i=0;i<${MAXL};i++){ vec3 q=uLP[i].xyz-vP; float l2=dot(q,q), rr=uLP[i].w; float f=saturate(1.-l2/(rr*rr)); if(f>0.) col+=uLC[i]*f*f*(.06+pow(saturate(dot(N,normalize(normalize(q)+V))),90.)*1.6); }
         col=mix(col,uFogC,smoothstep(34.,95.,length(vP-cameraPosition))*.85);
         gl_FragColor=vec4(mix(col*.5,col,fow(vP)),1.); ${TAIL} }`,
@@ -303,18 +305,18 @@ export class World {
   static async load(n, R, A, q) {
     const w = new World(); const L = LOOK[n], k = 'maps/' + L.key;
     const t4 = [0, 1, 2, 3, 4], sfx = q.tile || '';
-    const wet = L.below === 'water'; const [buf, a, b, l, pc, pn, pr, wr, ws, ...rest] = await Promise.all([
-      A.bin(k + '.bin'), A.tex(k + '_a.webp', false, 'clamp'), A.tex(k + '_b.webp', false, 'clamp'), A.tex(k + '_l.webp', false, 'clamp'), A.tex(k + '_p_c' + sfx + '.webp', true), A.tex(k + '_p_n' + sfx + '.webp'), A.tex(k + '_p_r' + sfx + '.webp'), wet ? A.tex(k + '_w.webp', false, 'clamp') : null, wet ? A.tex(k + '_s.webp', false, 'clamp') : null,
+    const wet = L.below === 'water'; const [buf, gr, inl, a, b, l, pc, pn, pr, wr, ws, ...rest] = await Promise.all([
+      A.bin(k + '.bin'), A.bin(k + '_g.bin'), A.tex(k + '_i' + sfx + '.webp', false, 'grey'), A.tex(k + '_a.webp', false, 'clamp'), A.tex(k + '_b.webp', false, 'clamp'), A.tex(k + '_l.webp', false, 'clamp'), A.tex(k + '_p_c' + sfx + '.webp', true), A.tex(k + '_p_n' + sfx + '.webp'), A.tex(k + '_p_r' + sfx + '.webp'), wet ? A.tex(k + '_w.webp', false, 'clamp') : null, wet ? A.tex(k + '_s.webp', false, 'clamp') : null,
       ...t4.map((i) => A.tex(k + `_t${i}_c${sfx}.webp`, true)), ...t4.map((i) => A.tex(k + `_t${i}_n${sfx}.webp`)),
     ]);
-    w.build(n, R, parse(buf), { a, b, l, c: rest.slice(0, 5), n: rest.slice(5), p: { c: pc, n: pn, r: pr }, w: wr, s: ws }, q);
+    w.build(n, R, parse(buf), { a, b, l, c: rest.slice(0, 5), n: rest.slice(5), p: { c: pc, n: pn, r: pr }, w: wr, s: ws, g: parse(gr), i: inl }, q);
     return w;
   }
   build(n, R, { meta, A }, t, q) {
     const L = this.look = LOOK[n], U = this.U = sharedUniforms();
     meta.look = L; this.meta = meta; this.n = n;
     const sun = new V3(...meta.sun);
-    U.uSun.value.copy(sun); U.uSunC.value.set(...L.sun).multiplyScalar(L.sunK); U.uIk.value = meta.ik * L.ind; U.uEnvK.value = L.env; U.uFogC.value.set(...L.fog); U.uFogY.value.set(...L.fogY);
+    U.uSun.value.copy(sun); U.uSunC.value.set(...L.sun).multiplyScalar(L.sunK); U.uIk.value = meta.ik * L.ind; U.uEnvK.value = L.env; U.uFogC.value.set(...L.fog); U.uFogY.value.set(...L.fogY); U.uCl.value = L.cl ?? 1; U.uWarm.value = (L.warm ?? 0) * meta.ik;
     U.uNoise.value = noiseTexture(); U.uNoise.value.anisotropy = 1;
     const S = this.scene = new THREE.Scene();
     // what shiny things see
@@ -344,6 +346,7 @@ export class World {
     }
     { const under = { cloud: [cloudMaterial, -10.5], water: [waterMaterial, meta.water ?? -1.05], deep: [forestMaterial, -9] }[L.below];
       const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 300).rotateX(-Math.PI / 2), under[0](U, q, t)); m.position.y = under[1]; m.renderOrder = 2; m.frustumCulled = false; S.add(m); this.mats.push(m.material); }
+    if (t.g) for (const o of growGrass(U, COMMON, TAIL, t.g, t, meta, L, q)) { S.add(o); this.mats[4] = o.material; }
     // the sun for everything that moves
     const d = this.sun = new THREE.DirectionalLight(new THREE.Color(...L.sun), L.sunK * Math.PI * 0.92);
     d.castShadow = q.shadow > 0; if (q.shadow) { d.shadow.mapSize.set(q.shadow, q.shadow); const c = d.shadow.camera; c.left = -21; c.right = 21; c.top = 17; c.bottom = -17; c.near = 1; c.far = 70; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.025; d.shadow.radius = 2; }

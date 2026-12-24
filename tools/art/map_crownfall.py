@@ -19,13 +19,14 @@ def mats():
     G['g'] = gold('gold', '#e2a93c')
     G['gd'] = gold('goldd', '#b27a22')
     G['r'] = stone('rock', '#c0ad8d', '#75674f', moss=('#6f8434', 0.72), rgh=0.85, scale=0.5, crack=1.0)
-    G['lf'] = plain('leaf', '#5f7a2c', rgh=0.62, wear=0.5, wearcol='#a8bb52', ao=0.8, top=0.3)
-    G['ld'] = plain('leafd', '#2f431c', rgh=0.8, ao=0.9, top=0.2)
-    G['cy'] = plain('cyp', '#3f5d34', rgh=0.66, wear=0.4, wearcol='#7f9a4a', ao=0.8, top=0.3)
-    G['bl'] = plain('bloom', '#f2b7a0', rgh=0.62, wear=0.5, wearcol='#fff0dc', ao=0.7, top=0.3)
+    G['lf'] = plain('leaf', '#84a53a', rgh=0.62, wear=0.5, wearcol='#d2de78', ao=0.8, top=0.3)
+    G['ld'] = plain('leafd', '#46632a', rgh=0.8, ao=0.9, top=0.2)
+    G['cy'] = plain('cyp', '#5f8a48', rgh=0.66, wear=0.4, wearcol='#a9c565', ao=0.8, top=0.3)
+    G['bl'] = plain('bloom', '#f7a9ae', rgh=0.62, wear=0.6, wearcol='#fff2ea', ao=0.45, top=0.35)
+    G['bc'] = plain('bloomc', '#d9767f', rgh=0.8, ao=0.5, top=0.3)
     G['bw'] = plain('bloomw', '#ffe9c8', rgh=0.62, ao=0.6, top=0.2)
     G['bk'] = wood('bark', '#7a5c43', '#3d2a1d', scale=1.4)
-    G['cl'] = cloth('banner', '#f1e6cf', None, folds=0.6, wear=0.2, stain=0.3)
+    G['cl'] = cloth('banner', '#2c4a7c', None, folds=0.6, wear=0.2, stain=0.3)
     G['fi'] = plain('fire', '#ffb04a', rgh=0.4, emi=1.0)
     G['wa'] = plain('water', '#8fd8e8', rgh=0.06, emi=0.25)
     return G
@@ -208,11 +209,14 @@ def cyp():
 
 
 def tree():
-    tube([(0, 0, -0.05), (0.06, 0, 0.6), (-0.10, 0.02, 1.2), (0.12, 0.0, 1.9)], lambda t: 0.19 * (1 - 0.55 * t) + 0.10 * max(0, 0.15 - t) / 0.15, g['bk'], n=9, steps=9, bone='hips')
-    tube([(-0.05, 0, 1.15), (-0.5, 0.05, 1.7), (-0.85, 0.0, 2.1)], lambda t: 0.09 * (1 - 0.5 * t), g['bk'], n=7, steps=6, bone='hips')
-    tube([(0.05, 0, 1.4), (0.55, -0.1, 1.8), (0.85, -0.1, 2.3)], lambda t: 0.08 * (1 - 0.5 * t), g['bk'], n=7, steps=6, bone='hips')
-    for i, (c, r, n) in enumerate((((0.10, 0, 2.75), (0.95, 0.90, 0.62), 170), ((-0.85, 0.05, 2.35), (0.66, 0.62, 0.46), 100), ((0.92, -0.12, 2.45), (0.64, 0.60, 0.46), 100), ((0.2, -0.55, 2.25), (0.55, 0.5, 0.38), 70))):
-        leafage(c, r, n, 0.27, g['bl'] if i != 3 else g['bw'], 31 + i, core=g['bl'], low=-0.65, wide=0.8)
+    """An old cherry in full flower: crooked trunk, clouds of small petals with the light coming through."""
+    tube([(0, 0, -0.05), (0.10, 0, 0.45), (-0.06, 0.02, 0.95), (0.16, 0.0, 1.55), (0.06, 0, 2.2)], lambda t: 0.21 * (1 - 0.6 * t) + 0.16 * max(0, 0.15 - t) / 0.15, g['bk'], n=11, steps=14, bone='hips')
+    for a, l, z in ((2.9, 0.95, 0.95), (-0.15, 1.0, 1.35), (4.4, 0.75, 1.5), (1.5, 0.7, 1.6)):
+        tube([(0.02, 0, z), (math.cos(a) * l * 0.55, math.sin(a) * l * 0.55, z + 0.42), (math.cos(a) * l, math.sin(a) * l * 0.9, z + 0.95)], lambda t: 0.095 * (1 - 0.65 * t), g['bk'], n=7, steps=7, bone='hips')
+    cl = (((0.08, 0.0, 2.72), (0.72, 0.68, 0.40), 190), ((-0.92, 0.10, 2.10), (0.58, 0.54, 0.32), 130), ((1.00, -0.10, 2.40), (0.56, 0.54, 0.32), 130), ((-0.25, -0.72, 2.22), (0.52, 0.48, 0.28), 110), ((0.10, 0.72, 2.45), (0.50, 0.46, 0.28), 80), ((-0.55, 0.05, 2.62), (0.44, 0.42, 0.26), 80), ((0.62, -0.42, 2.72), (0.42, 0.40, 0.25), 80))
+    for i, (c, r, n) in enumerate(cl):
+        leafage(c, r, n, 0.175, g['bl'], 31 + i, core=g['bc'], low=-0.75, wide=0.78, up=0.25)
+        leafage((c[0], c[1], c[2] + 0.03), tuple(q * 1.05 for q in r), max(18, n // 5), 0.13, g['bw'], 61 + i, low=0.05, wide=0.85, up=0.5)
 
 
 def rub():
@@ -239,12 +243,17 @@ def ban():
         z = 3.52 - v * 2.0 - (0.30 * (1 - abs(u - 0.5) * 2) if v > 0.95 else 0)
         return Vector((x, y, z))
     sheet(f, 12, 8, g['cl'], bone='hips', su=1.1, sv=2.1, solid=0.012, team=1)
-    q = Vector((0, -0.16, 2.62))
-    band((0, 0, 0), (0.25, 0.25), 0.05, 0.02, g['g'], bone='hips', n=22, M=Matrix.Translation(q) @ Matrix.Rotation(PI / 2, 4, 'X'), team=1)
-    for i in range(8):
-        a = TAU * i / 8
-        d = Vector((math.cos(a), 0, math.sin(a)))
-        spike(tuple(q + d * 0.27), tuple(d), 0.13, 0.07, 0.02, g['g'], bone='hips', steps=3, team=1) if False else None
+    q = Vector((0, -0.17, 2.58))
+    band((0, 0, 0), (0.27, 0.27), 0.04, 0.022, g['g'], bone='hips', n=24, M=Matrix.Translation(q) @ Matrix.Rotation(PI / 2, 4, 'X'), team=1)
+    for i in range(12):
+        a = TAU * i / 12; d = Vector((math.cos(a), 0, math.sin(a))); L = 0.15 if i % 2 else 0.09
+        tube([tuple(q + d * 0.29), tuple(q + d * (0.29 + L))], lambda t: 0.030 * (1 - t) + 0.002, g['g'], n=5, steps=2, bone='hips', team=1)
+    for i in range(3):
+        tube([tuple(q + Vector(((i - 1) * 0.10, 0, -0.06))), tuple(q + Vector(((i - 1) * 0.15, 0, 0.13 if i == 1 else 0.09)))], lambda t: 0.045 * (1 - t) + 0.002, g['g'], n=6, steps=2, bone='hips', team=1)
+    tube([tuple(q + Vector((-0.14, 0, -0.085))), tuple(q + Vector((0.14, 0, -0.085)))], 0.028, g['g'], n=6, steps=2, bone='hips', team=1)
+    for s in (-1, 1):
+        tube([(s * 0.50, -0.10, 3.50), (s * 0.505, -0.13, 2.8), (s * 0.50, -0.09, 2.1), (s * 0.505, -0.12, 1.55)], 0.016, g['g'], n=5, steps=8, bone='hips', team=1)
+        tube([(s * 0.52, -0.02, 3.52), (s * 0.60, -0.05, 3.2), (s * 0.58, -0.05, 2.9)], 0.014, g['g'], n=5, steps=5, bone='hips', team=1); ball((s * 0.58, -0.05, 2.84), (0.035, 0.035, 0.06), g['g'], n=8, m=6, bone='hips', team=1)
 
 
 def crown():
@@ -333,8 +342,7 @@ def ground(X, Y, rm, ld, n1, n2, n3, cap, M):
     mos = np.zeros_like(X)
     s = np.full_like(X, -9)
     # the lane's gold borders
-    on = np.where((AX > 4.0) & (AX < 31.0), 1, 0)
-    s = mx(s, np.where(on, mx(line(np.abs(Y) - 4.72, 0.055), line(np.abs(Y) - 4.45, 0.022)), -9))
+    s = mx(s, border(X, Y, 4.2, 30.8, 4.86, 0.62, 0.86, KEY))
     # diamonds down the middle, every four steps
     u = (AX - 7.0) % 6.6 - 3.3
     dia = 0.42 - (np.abs(u) * 0.62 + np.abs(Y)) / 1.18
@@ -367,7 +375,7 @@ def ground(X, Y, rm, ld, n1, n2, n3, cap, M):
     for cx, cy, k in M['camps']:
         q = r(cx, cy); s = np.where(q < 2.6, mx(0.045 - np.abs(q - 2.1), ringrow(X - cx, Y - cy, 2.32, 14, 0.06)), s); grass = grass * ss(1.7, 2.5, q)
     # worn away in places
-    s = s - ss(0.7, 1.9, n1 * 0.7 + n3 * 0.7) * 0.10
+    s = s - ss(0.9, 2.1, n1 * 0.7 + n3 * 0.7) * 0.030
     s = np.where(rm < -0.1, -9, s)
     mos = mos * (1 - ss(1.3, 1.9, n1))
     w3 = mos; w2 = grass * (1 - w3); w1 = w1 * (1 - w2) * (1 - w3)
@@ -468,4 +476,4 @@ def layout(E):
         put('isle', x, y, R.uniform(0, 6), k, z=z)
 
 
-BUDGET = dict(bal=330, balb=360, post=300, col=1200, colb=900, colf=1000, arch=2400, sun=1700, urn=800, brazier=560, hedge=460, bush=760, cyp=1200, rub=420, rubs=120, ban=700, crown=5200, isle=700, dais=700, throne=1500, tree=1900)
+BUDGET = dict(bal=330, balb=360, post=300, col=1200, colb=900, colf=1000, arch=2400, sun=1700, urn=800, brazier=560, hedge=460, bush=760, cyp=1200, rub=420, rubs=120, ban=1300, crown=5200, isle=700, dais=700, throne=1500, tree=4200)
