@@ -36,18 +36,18 @@ export class App {
   async full(on) { const d = document, is = d.fullscreenElement || d.webkitFullscreenElement; try { if (is && on !== true) await (d.exitFullscreen || d.webkitExitFullscreen).call(d); else if (!is) { await (this.el.requestFullscreen || this.el.webkitRequestFullscreen).call(this.el, { navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape').catch(() => {}); } } catch {} }
 
   // ---------------------------------------------------------------- matches
-  get friends() { return false; }
+  get friends() { return true; }
   maps() { return MAP_INFO.map((m) => m.n).filter((n) => this.A.has(`maps/${MAP_INFO[n].key}.bin`)); }
   async play(o = {}) {
     if (this.busy) return; this.busy = 1; if (this.touch && this.canFull()) this.full(true); const p = this.set.pick, L = this.last; let m; if (o.online) m = o.online; else if (o.again && L) m = { ...L, seed: (Math.random() * 1e9) | 0 }; else { const any = ROSTER.filter((h) => h !== p.me), foe = p.foe >= 0 ? p.foe : any[(Math.random() * any.length) | 0]; const ms = this.maps(); m = { map: ms.includes(p.map) ? p.map : ms[(Math.random() * ms.length) | 0], me: 0, heroes: [{ h: p.me, spell: p.spell }, { h: foe, spell: HERO[foe].spell }], seed: (Math.random() * 1e9) | 0, level: p.level }; } if (o.demo) m.demo = 1; this.last = m;
     this.leaveMatch(true); this.tier(); const A = this.A, g0 = A.got, w0 = A.want; let warm = 0; m.part = () => (A.want > w0 ? ((A.got - g0) / (A.want - w0)) * 0.85 : 0.1) + warm * 0.15; m.fail = null; this.state = 'load'; this.menu.bar = 0; this.menu.tip = null; this.menu.go('loading', m); this.audio.scene?.('load'); const t0 = performance.now();
     for (let i = 0; ; i++) try { const M = new Match(this, m); this.R.shadowMap.enabled = this.q.shadow > 0; await M.load(); warm = 1; this.match = M; break; } catch (e) { console.error(e); if (i > 1) { m.fail = 'This could not load. Check your connection and try again.'; this.busy = 0; await new Promise((r) => setTimeout(r, 2600)); this.menu.go('select', { online: 0 }); this.state = 'menu'; return; } m.fail = 'Trying again'; await new Promise((r) => setTimeout(r, 1200)); m.fail = null; }
-    if (m.net) await m.net.begin?.(this.match); const left = 1500 - (performance.now() - t0); if (left > 0 && !o.fast) await new Promise((r) => setTimeout(r, left)); this.begin();
+    if (m.net && (await m.net.begin(this.match)) === false) { this.busy = 0; const w = m.net.err; this.leaveMatch(); m.net.leave(); m.net.err = w || 'Your friend left.'; m.net.was = 'join'; this.menu.go('online'); return; } const left = 1500 - (performance.now() - t0); if (left > 0 && !o.fast) await new Promise((r) => setTimeout(r, left)); this.begin();
   }
   begin() { const U = this.ui; this.busy = 0; this.menu.name = ''; this.state = 'match'; this.show.f && (this.show.want = -1); this.size(this.w, this.h, this.dpr); U.z = []; U.press = null; U.g.setTransform(U.k, 0, 0, U.k, 0, 0); U.g.clearRect(0, 0, U.w, U.h + 40); this.match.hud.redo(); this.audio.scene?.('match', this.match.o.map); this.warmT = 2.5; this.fr.length = 0; this.R.toneMappingExposure = LOOK[this.match.o.map].exposure; }
   ended(m) { this.state = 'end'; this.menu.go('end', m); this.audio.scene?.('end', m.S.win === m.me); }
   leaveMatch(keep) { const m = this.match; if (m) { this.match = null; m.dispose(); this.R.renderLists?.dispose?.(); } this.R.toneMappingExposure = 1.05; if (!keep) { this.state = 'menu'; this.audio.scene?.('menu'); this.R.shadowMap.enabled = true; } }
-  quit() { this.leaveMatch(); this.menu.go('home'); }
+  quit() { this.net?.leave(); this.leaveMatch(); this.menu.go('home'); }
 
   // ---------------------------------------------------------------- the loop
   frame(dt) {
@@ -82,6 +82,8 @@ export class App {
 
   // ---------------------------------------------------------------- friends
   async makeRoom() { await this.netReady?.(); this.net?.make(); this.ui.dirty = true; }
+  // a match the page was closed on, still waiting on the other side
+  async backIn() { if (!this.store || !(() => { try { return sessionStorage.getItem('parcadia.match'); } catch { return 0; } })()) return; await this.netReady?.(); if (this.net?.resume()) this.menu.go('online'); }
   async joinRoom(c) { await this.netReady?.(); this.net?.join(c); this.ui.dirty = true; }
   toRoom() { const n = this.net; this.leaveMatch(); if (n?.their) { n.again?.(); this.menu.go('select', { online: 1 }); } else this.menu.go('online'); }
   async share(c) { const url = `${location.origin}${location.pathname}?room=${c}`; try { if (navigator.share && this.touch) await navigator.share({ title: 'Parcadia', text: `Play me in Parcadia. Room ${c}`, url }); else await navigator.clipboard.writeText(url); } catch {} }

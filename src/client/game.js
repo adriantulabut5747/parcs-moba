@@ -23,6 +23,7 @@ export class Match {
   }
   get u() { return this.S.u[this.me]; }
   get e() { return this.S.u[1 - this.me]; }
+  get over() { return this.net ? this.net.over : !!this.S.over; } // online, only once both sides agree
   xpNeed(lv) { return xpNeed(lv); }
   touch() { return this.app.touch; }
   saveSet(s, k) { this.app.saveSet(s, k); if (s.btn != null || s.tips != null) this.hud.lw = 0; if (s.cam != null) this.view.zoom = s.cam; }
@@ -55,14 +56,14 @@ export class Match {
   size() { const { ui, R } = this.app, w = this.app.w, h = this.app.h; this.view.size(w, h); const px = R.domElement.height || h; this.ov.size(R.domElement.width || w, px, px / ui.h * 0.93); this.hud.lw = 0; }
 
   // ---------------------------------------------------------------- panels
-  open(n) { this.hud.drop(); this.hud.hide = true; this.panels.open(n); this.paused = !this.online && !this.S.over && n === 'settings'; }
+  open(n) { this.hud.drop(); this.hud.hide = true; this.panels.open(n); this.paused = !this.online && !this.over && n === 'settings'; }
   closed() { this.paused = false; this.hud.hide = false; const U = this.app.ui; U.z = []; U.g.setTransform(U.k, 0, 0, U.k, 0, 0); U.g.clearRect(0, 0, U.w, U.h); this.hud.redo(); }
   order(x) { this.hud.q.push(x); this.app.ui.dirty = true; }
   peek(x, y, on) { this.view.look = on ? [x, y] : null; }
 
   // ---------------------------------------------------------------- one picture
   frame(dt) {
-    const S = this.S; this.t += dt; const end = this.S.over; if (end) this.endT += dt;
+    this.t += dt; const end = this.over; if (end) this.endT += dt;
     const slow = end && this.endT < 1.3 ? 0.35 : 1;
     if (!this.paused) {
       this.acc += Math.min(dt, 0.25) * slow; let n = 0;
@@ -106,7 +107,7 @@ export class Match {
       case 'win': { const my = e.t === me; H.drop(); this.app.audio.mood(-1); this.snd(my ? 'victory' : 'defeat'); if (this.panels.name) this.panels.close(); break; }
       case 'halt': break;
     }
-    if (S.over && !this.saidEnd) { this.saidEnd = 1; const c = S.u.find((q) => q.k === K.CORE && q.t !== S.win); if (c) this.view.look = [c.x, c.y]; H.drop(); H.hide = true; const U = this.app.ui; U.g.setTransform(U.k, 0, 0, U.k, 0, 0); U.g.clearRect(0, 0, U.w, U.h); }
+    if (this.over && !this.saidEnd) { this.saidEnd = 1; const c = S.u.find((q) => q.k === K.CORE && q.t !== S.win); if (c) this.view.look = [c.x, c.y]; H.drop(); H.hide = true; const U = this.app.ui; U.g.setTransform(U.k, 0, 0, U.k, 0, 0); U.g.clearRect(0, 0, U.w, U.h); }
   }
   draw() {
     const { R, post } = this.app; const v = this.view; if (post) post.render(v.scene, v.cam, LOOK[this.o.map], this.ov, v); else { R.render(v.scene, v.cam); this.ov.draw(R); }

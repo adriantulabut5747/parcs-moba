@@ -163,9 +163,9 @@ export class Hud {
     g.globalAlpha = a; U.text(n.s, cx + x, cy + 0.5 - (n.sub ? 6 : 0), n.big ? 17 : 14, { al: 'center', c: n.tc || '#fff3d6', w: 800, ls: n.big ? 0.6 : 0.2, max: 330, a }); if (n.sub) U.text(n.sub, cx, cy + 9.5, 10.5, { al: 'center', c: P.dim, a }); g.globalAlpha = 1;
   }
   // ---- the middle: waiting to come back, going home, why a button won't work
-  sMid() { const u = this.u; if (u.dead) return 'd' + (u.dead / 3 | 0); if (u.rec > 0) return 'r' + (u.rec / 3 | 0); return this.err ? this.err.s : ''; }
+  sMid() { const u = this.u, w = this.G.net?.wait; if (w) return w + this.G.net.left60; if (u.dead) return 'd' + (u.dead / 3 | 0); if (u.rec > 0) return 'r' + (u.rec / 3 | 0); return this.err ? this.err.s : ''; }
   dMid(cx, y) {
-    const u = this.u, U = this.ui, g = U.g; if (u.dead) { U.panel(cx - 110, y + 4, 220, 52, { cut: 9 }); U.text('Back in', cx - 94, y + 21, 12, { c: P.dim }); U.text((u.dead / 30).toFixed(1) + ' s', cx + 94, y + 21, 18, { f: 'num', al: 'right', c: P.goldL }); this.dead0 = Math.max(this.dead0 || 0, u.dead); g.fillStyle = 'rgba(245,236,220,.15)'; g.fillRect(cx - 94, y + 34, 188, 3); g.fillStyle = P.gold; g.fillRect(cx - 94, y + 34, 188 * (1 - u.dead / this.dead0), 3); U.text(this.by || 'Spend your gold while you wait', cx, y + 46, 10, { al: 'center', c: P.dim, max: 200 }); return; }
+    const u = this.u, U = this.ui, g = U.g, N = this.G.net, w = N?.wait; if (w) { U.panel(cx - 118, y + 4, 236, 44, { cut: 9 }); U.text(w, cx, y + 19, 12.5, { al: 'center', w: 800, max: 220 }); U.text(N.lost > 0 ? `The match is yours in ${N.left60} s` : 'Hold on', cx, y + 36, 10.5, { al: 'center', c: P.dim }); return; } if (u.dead) { U.panel(cx - 110, y + 4, 220, 52, { cut: 9 }); U.text('Back in', cx - 94, y + 21, 12, { c: P.dim }); U.text((u.dead / 30).toFixed(1) + ' s', cx + 94, y + 21, 18, { f: 'num', al: 'right', c: P.goldL }); this.dead0 = Math.max(this.dead0 || 0, u.dead); g.fillStyle = 'rgba(245,236,220,.15)'; g.fillRect(cx - 94, y + 34, 188, 3); g.fillStyle = P.gold; g.fillRect(cx - 94, y + 34, 188 * (1 - u.dead / this.dead0), 3); U.text(this.by || 'Spend your gold while you wait', cx, y + 46, 10, { al: 'center', c: P.dim, max: 200 }); return; }
     this.dead0 = 0; if (u.rec > 0) { const k = 1 - u.rec / RECALL; U.panel(cx - 90, y + 8, 180, 34, { cut: 8, trim: 0 }); U.text('Going home', cx - 78, y + 20, 11.5); U.text((u.rec / 30).toFixed(1), cx + 78, y + 20, 14, { f: 'num', al: 'right', c: P.goldL }); g.fillStyle = 'rgba(245,236,220,.15)'; g.fillRect(cx - 78, y + 31, 156, 3); g.fillStyle = '#9fd4ff'; g.fillRect(cx - 78, y + 31, 156 * k, 3); return; }
     if (this.err) U.text(this.err.s, cx, y + 24, 13, { al: 'center', ol: 3, c: '#ffb3a6' });
   }
@@ -177,7 +177,7 @@ export class Hud {
       ['Tap the + to learn your first skill', () => u.sk[0] + u.sk[1] + u.sk[2] > 0], [t ? 'Tap the glowing item to buy it' : 'Press P for the shop, or click the glowing item', () => u.inv.some((n) => n)],
       [t ? 'Hold the gold button to attack. The last hit on a creep gives the gold' : 'Hold the left mouse button to attack. The last hit on a creep gives the gold', () => u.lh > 2],
       [t ? 'Drag a skill to aim it, let go to use it' : 'Hold a skill key to aim with the mouse, let go to use it', () => this.used > 1], ['Let your creeps walk under the tower first: it shoots them before you', () => S.tick > 30 * 100]];
-    if (st >= T.length) { this.tip = ''; if (!this.tipEnd) { this.tipEnd = 1; this.G.saveSet({ tips: false }); } return; } this.tip = u.dead ? '' : T[st][0]; if (T[st][1]()) { this.tipN = st + 1; }
+    if (st >= T.length) { this.tip = ''; if (!this.tipEnd) { this.tipEnd = 1; this.G.saveSet({ tips: false }); } return; } this.tip = u.dead || u.rec > 0 || this.G.net?.wait || this.err ? '' : T[st][0]; if (T[st][1]()) { this.tipN = st + 1; }
   }
   dTip([x, y, w, h]) { const U = this.ui, L = U.lines(this.tip, w - 36, 12, 'ui', 600), hh = 14 + L.length * 15; U.panel(x + 4, y + h - hh - 2, w - 8, hh, { cut: 8, top: 'rgba(34,27,18,.9)' }); L.forEach((l, i) => U.text(l, x + w / 2, y + h - hh - 2 + 14 + i * 15, 12, { al: 'center', c: P.goldL })); }
 

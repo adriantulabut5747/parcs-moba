@@ -81,7 +81,7 @@ export class View {
     }
     e.id = u.id; e.k = u.k; e.n = u.n; e.h = u.h; e.t = u.t; e.team = this.team(u.t); e.u.uTeam.value.set(e.team); e.u.uGone.value = 0; e.u.uCut.value = 99; e.u.uFlash.value.w = 0; e.u.uTint.value.w = 0; e.u.uFade.value = 1;
     e.scale = u.k === K.HERO ? HS : u.k === K.MON ? MONS[MONF[u.n]] : u.k === K.CREEP ? [0.84, 0.82, 1.15, 1.12, 1.0][u.n] : u.k === K.PET ? { bear: 1.15, little: 0.9, coil: 1, greg: 0.95 }[u.n] || 1 : 1;
-    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0;
+    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0; e.ox = e.oy = 0;
     if (e.body) { e.body.dead = 0; e.body.a = null; e.body.act = null; e.body.flinch = 0; e.body.sp?.reset(); }
     e.o.visible = true; e.o.castShadow = this.q.shadow > 0; e.o.rotation.set(0, e.a, 0); this.ents.set(u.id, e); return e;
   }
@@ -98,19 +98,23 @@ export class View {
     this.S = S; const seen = new Set();
     for (const u of S.u) {
       if (u.k === K.HERO && u.dead && !this.ents.has(u.id)) continue;
-      seen.add(u.id); let e = this.ents.get(u.id); if (!e) { e = this.spawn(u); if (!this.first) this.born(e, u); }
+      seen.add(u.id); let e = this.ents.get(u.id); if (e && (e.k !== u.k || (e.n !== u.n && u.k !== K.HERO))) { this.release(e); this.ents.delete(u.id); e = null; } if (!e) { e = this.spawn(u); if (!this.first) this.born(e, u); }
       const x = u.x, y = u.y; const d = Math.hypot(x - e.x, y - e.y);
       e.px = d > 2.6 ? x : e.x; e.py = d > 2.6 ? y : e.y; if (d > 2.6) e.body?.sp?.reset(); e.x = x; e.y = y; e.h0 = e.h1; e.h1 = this.height(u); e.un = u;
       e.spd = lerp(e.spd, d > 2.6 ? 0 : d * 30, 0.35);
     }
     for (const [id, e] of this.ents) if (!seen.has(id)) { this.ents.delete(id); e.un = null; if (!e.dead) this.kill(e); this.gone.push(e); }
     // shots
-    const pr = this.pr; for (const p of S.pr) { let q = pr.get(p.id); if (!q) { q = { px: p.x, py: p.y, x: p.x, y: p.y, n: p, new: 1 }; pr.set(p.id, q); } else { q.px = q.x; q.py = q.y; q.x = p.x; q.y = p.y; q.n = p; } q.tick = S.tick; }
+    const pr = this.pr; for (const p of S.pr) { let q = pr.get(p.id); if (!q || q.n.h !== p.h) { q = { px: p.x, py: p.y, x: p.x, y: p.y, n: p, new: 1 }; pr.set(p.id, q); } else { q.px = q.x; q.py = q.y; q.x = p.x; q.y = p.y; q.n = p; } q.tick = S.tick; }
     for (const [id, q] of pr) if (q.tick !== S.tick) { pr.delete(id); this.vfx.shotEnd(q); }
     for (const e of ev) this.vfx.on(e);
     if (S.tick % 6 === 0 || this.first) this.seeFow(S);
     if (S.over && !this.win) { this.win = 1; }
     this.first = 0;
+  }
+  // Online, a friend's late orders can move someone after the fact: they slide to the right place instead of jumping.
+  shift(A, B) {
+    const at = new Map(A.u.map((u) => [u.id, u])); for (const u of B.u) { const a = at.get(u.id), e = this.ents.get(u.id); if (!a || !e) continue; const dx = u.x - a.x, dy = u.y - a.y, d = Math.hypot(dx, dy); if (d < 0.002) continue; if (d > 3.5) { e.x = e.px = u.x; e.y = e.py = u.y; e.ox = e.oy = 0; continue; } e.x += dx; e.px += dx; e.y += dy; e.py += dy; e.ox = (e.ox || 0) - dx; e.oy = (e.oy || 0) - dy; }
   }
   height(u) {
     if (u.dash && u.dash.hop) { const t = 1 - u.dash.t / u.dash.T; return u.dash.hop * Math.sin(PI * Math.min(1, t)) ** (u.dash.hop > 3 ? 0.8 : 1); }
@@ -153,7 +157,7 @@ export class View {
   frame(dt, al) {
     const S = this.S, fx = this.fx, U = this.U, hs = this.stop > 0 ? 0.12 : 1; this.stop = Math.max(0, this.stop - dt); this.time += dt; U.uTime.value = this.time;
     const me = this.me >= 0 ? S.u[this.me] : null;
-    for (const e of this.ents.values()) { e.sx = lerp(e.px, e.x, al); e.sy = lerp(e.py, e.y, al); }
+    for (const e of this.ents.values()) { e.sx = lerp(e.px, e.x, al); e.sy = lerp(e.py, e.y, al); if (e.ox || e.oy) { const k = Math.exp(-dt * 11); e.sx += e.ox *= k; e.sy += e.oy *= k; if (Math.abs(e.ox) + Math.abs(e.oy) < 0.004) e.ox = e.oy = 0; } }
     this.cam3(dt);
     const [cx, cz, hw, hh] = this.cull;
     for (const e of this.ents.values()) {

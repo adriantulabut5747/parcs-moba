@@ -238,7 +238,7 @@ export function shield(S, src, u, amount, secs, tag = 'a') {
   S.ev.push({ k: 'shield', u: u.id, v: amount });
 }
 export function heal(S, u, amount, quiet) {
-  if (!alive(u) || amount <= 0) return 0;
+  if (S.over || !alive(u) || amount <= 0) return 0;
   const v = Math.min(u.mhp - u.hp, amount * (1 - (u.m ? u.m.cut : 0)));
   u.hp += v;
   if (!quiet && v >= 1) S.ev.push({ k: 'heal', u: u.id, v });
@@ -252,7 +252,7 @@ function credit(S, src, u) {
 }
 // type 0 physical, 1 magic, 2 true. f: { basic, skill, dot, crit, proc, aoe }
 export function hurt(S, src, u, amount, type = 0, f = {}) {
-  if (!alive(u) || amount <= 0) return 0;
+  if (S.over || !alive(u) || amount <= 0) return 0;
   if (u.m && u.m.ut) return 0;
   if (isBuild(u) && shut(S, u)) return 0;
   const owner = src && src.k === K.PET ? byId(S, src.own) || src : src;
@@ -546,7 +546,7 @@ function fall(S, u, by) {
     const h = S.u[1 - u.t];
     pay(S, h, [250, 300, 0][u.n]);
     gain(S, h, 90);
-    if (u.k === K.CORE) {
+    if (u.k === K.CORE && !S.over) {
       S.over = S.tick;
       S.win = 1 - u.t;
       S.ev.push({ k: 'win', t: S.win });
