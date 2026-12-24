@@ -18,6 +18,7 @@ export class DiskAssets {
   pix(p, w, h) { return this.once('p' + p, async () => { const im = await loadImage(fs.readFileSync(root + p)); const c = createCanvas(w, h), g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; }); }
   async img(p) { return loadImage(fs.readFileSync(root + p)); }
   drop() {}
+  has(p) { return fs.existsSync(root + p); }
 }
 export const PHONE = { high: false, low: true, tex: '_m', shadow: 1024, parts: 800, dens: 0.7 }, DESK = { high: true, low: false, tex: '', shadow: 2048, parts: 1500, dens: 1 };
 export async function stage({ map = 0, heroes = [8, 7], W = 1280, H = 592, q = PHONE, seed = 5 }) {

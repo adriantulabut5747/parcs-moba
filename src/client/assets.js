@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { unpack } from './pack.js';
 
 const M = typeof __FILES__ === 'undefined' ? {} : __FILES__; // path → [short hash, bytes]
+const HAS = Object.keys(M).length > 0;
 export class Assets {
   constructor(base = 'assets/') { this.base = base; this.c = new Map(); this.got = 0; this.want = 0; this.on = null; }
+  has(p) { return !HAS || p in M || p + '.z' in M; } // was it shipped with this build?
   url(p) { const m = M[p]; return this.base + p + (m ? '?v=' + m[0] : ''); }
   once(k, f) { let p = this.c.get(k); if (!p) { p = f().catch((e) => { this.c.delete(k); throw e; }); this.c.set(k, p); } return p; }
   async raw(p) {

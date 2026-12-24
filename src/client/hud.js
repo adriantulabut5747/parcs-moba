@@ -63,7 +63,7 @@ export class Hud {
     add('news', { r: [cx - 190, 50, 380, 54], sig: () => (this.news.length ? 'n' + (this.time * 30 | 0) : ''), draw: () => this.dNews(cx, 74) });
     add('mid', { r: [cx - 130, h * 0.62, 260, 62], sig: () => this.sMid(), draw: (r) => this.dMid(cx, r[1]) });
     { const X = Math.min(b.talk.x - 66, R - 142), Y = b.talk.y + b.talk.r + 6; b.say = [X, Y, 134, PHRASES.length * 28 + 8]; add('say', { r: [X - 2, Y - 2, 138, b.say[3] + 4], sig: () => (this.talk ? 'o' : ''), draw: () => this.talk && this.dTalk(b.say) }); }
-    if (this.G.set.tips) add('tip', { r: [cx - 170, h - 84, 340, 46], sig: () => this.tip || '', draw: (r) => this.tip && this.dTip(r) });
+    if (this.G.set.tips) add('tip', { r: [cx - 170, this.touch ? h - 84 : h - 178, 340, 46], sig: () => this.tip || '', draw: (r) => this.tip && this.dTip(r) });
     this.redo();
   }
   redo() { this.sig.clear(); this.all = true; }

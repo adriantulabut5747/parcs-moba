@@ -33,7 +33,7 @@ export class View {
 
   async load(map, heroes) {
     this.map = map; this.M = getMap(map); const L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
-    for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') need.push('beasts/greg', 'beasts/coil', 'heroes/mech'); }
+    for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
     const [w, bits, fx, lit, amb] = await Promise.all([
       World.load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
