@@ -6,67 +6,67 @@ Numbers go from the first rank to the last.
 
 Marksman · Ranged · War bow
 
-HP 2185 (+132 a level) · attack 126 (+10.2) · armor 17 · speed 4.35 · reach 5.9
+HP 2228 (+134 a level) · attack 128 (+10.4) · armor 17 · speed 4.35 · reach 5.9
 
 - **Dead Aim** (passive): Every fourth arrow is a broadhead: it deals **55**% more and slows by 25% for 1 s. Arrows deal 10% more to anyone over 4.5 steps away.
-- **Ricochet** (first skill · 9 s, 0.6 s less a rank): A heavy arrow for **215 to 470** + 75% attack damage. It springs off the first enemy to two more nearby for 70% of that.
-- **Fade** (second skill · 15 s, 1 s less a rank): Fade into your coat for **2.6 to 3.85** s: enemies can’t see you unless they’re close, and you move 30% faster. Your next arrow deals **102 to 272** + 35% attack more.
-- **Long Shot** (ultimate · 34/28/22 s): Plant your feet, then loose one arrow a very long way. It flies through creeps and hits the first hero for **476 to 884** + 125% attack damage plus **14 to 22**% of their missing HP. The kick throws you back.
+- **Ricochet** (first skill · 9 s, 0.6 s less a rank): A heavy arrow for **223 to 488** + 75% attack damage. It springs off the first enemy to two more nearby for 70% of that.
+- **Fade** (second skill · 15 s, 1 s less a rank): Fade into your coat for **2.6 to 3.85** s: enemies can’t see you unless they’re close, and you move 30% faster. Your next arrow deals **105 to 280** + 35% attack more.
+- **Long Shot** (ultimate · 34/28/22 s): Plant your feet, then loose one arrow a very long way. It flies through creeps and hits the first hero for **492 to 914** + 125% attack damage plus **14 to 22**% of their missing HP. The kick throws you back.
 
 ## Ken, the Trapper
 
 Marksman · Ranged · Throwing hatchets
 
-HP 2516 (+155 a level) · attack 140 (+11) · armor 19 · speed 4.4 · reach 5.2
+HP 2473 (+152 a level) · attack 138 (+10.8) · armor 19 · speed 4.4 · reach 5.2
 
 - **Old Tracks** (passive): Hatchets deal **25**% more to anyone slowed, rooted or stunned, and you run 20% faster toward the hunt for 1.5 s.
-- **Snare Net** (first skill · 11 s, 0.7 s less a rank): Throw a weighted net. The first enemy it catches takes **226 to 491** + 60% attack damage and can’t move for **1.1 to 1.5** s.
-- **Big Throw** (second skill · 9 s, 0.6 s less a rank): Heave a boulder onto a spot. It lands for **306 to 641** + 70% attack damage and slows by 45% for 1.5 s.
-- **Rockslide** (ultimate · 42/36/30 s): Whistle down a rockslide along your aim. Three boulders roll one after another, each dealing **306 to 546** + 65% attack damage and throwing enemies up.
+- **Snare Net** (first skill · 11 s, 0.7 s less a rank): Throw a weighted net. The first enemy it catches takes **220 to 480** + 60% attack damage and can’t move for **1.1 to 1.5** s.
+- **Big Throw** (second skill · 9 s, 0.6 s less a rank): Heave a boulder onto a spot. It lands for **297 to 622** + 70% attack damage and slows by 45% for 1.5 s.
+- **Rockslide** (ultimate · 42/36/30 s): Whistle down a rockslide along your aim. Three boulders roll one after another, each dealing **297 to 529** + 65% attack damage and throwing enemies up.
 
 ## Emman, the Poacher
 
 Fighter · Melee · Felling axe
 
-HP 2979 (+193 a level) · attack 143 (+11.1) · armor 23 · speed 4.55 · reach 1.9
+HP 2964 (+192 a level) · attack 142 (+11) · armor 23 · speed 4.55 · reach 1.9
 
 - **Fresh Trail** (passive): Axe swings hit everyone in front and leave a bleed: **9 + 5 a level** damage over 3 s, up to 5 deep. At 5 he smells blood: 30% attack speed and 14% lifesteal for 4 s.
-- **Bear Trap** (first skill · 10 s, 0.6 s less a rank): Toss an iron trap. The first enemy to step in takes **235 to 530** + 60% attack damage and is held for **1 to 1.35** s. Two traps can wait for up to 30 s.
-- **The Drive** (second skill · 11 s, 0.8 s less a rank): Charge ahead with your shoulder. Hits everyone on the way for **248 to 543** + 70% attack damage and stuns the first hero for 0.7 s. Your next swing comes at once.
-- **Loose the Catch** (ultimate · 48/42/36 s): Open the cage. A brown bear hunts the nearest enemy for **10 to 13** s: its pounce stuns for 0.8 s and each maul deals **157 to 287** + 45% attack damage.
+- **Bear Trap** (first skill · 10 s, 0.6 s less a rank): Toss an iron trap. The first enemy to step in takes **233 to 523** + 60% attack damage and is held for **1 to 1.35** s. Two traps can wait for up to 30 s.
+- **The Drive** (second skill · 11 s, 0.8 s less a rank): Charge ahead with your shoulder. Hits everyone on the way for **246 to 536** + 70% attack damage and stuns the first hero for 0.7 s. Your next swing comes at once.
+- **Loose the Catch** (ultimate · 48/42/36 s): Open the cage. A brown bear hunts the nearest enemy for **10 to 13** s: its pounce stuns for 0.8 s and each maul deals **155 to 285** + 45% attack damage.
 
 ## Bourbon, the Titan
 
 Tank · Melee · Stone fists
 
-HP 2107 (+147 a level) · attack 102 (+6.8) · armor 26 · speed 4.3 · reach 1.8
+HP 2078 (+145 a level) · attack 101 (+6.8) · armor 26 · speed 4.3 · reach 1.8
 
 - **Moss and Stone** (passive): After **7** s without being hit, stone grows over him: a shield of **9**% max HP. His fists deal 3% of his max HP more while it holds.
-- **Root Lash** (first skill · 11 s, 0.7 s less a rank): Roots tear up in a line for **151 to 321** + 4% max HP + 50% power damage and hold everyone they reach for **0.9 to 1.25** s.
-- **Earth Wall** (second skill · 15 s, 0.9 s less a rank): Raise a wall of rock for **2.8 to 3.8** s. It stops people and shots, and throws up anyone standing there for **129 to 279** + 3% max HP + 50% power damage.
-- **The Last Stone** (ultimate · 52/46/40 s): Bourbon brings the floor down. For 2 s the ground around him breaks for **68 to 136** + 2% max HP + 30% power damage each half second and slows by 40%; then it bursts, stunning for **1.1 to 1.5** s. He takes 40% less while it lasts and three little stones get up to help.
+- **Root Lash** (first skill · 11 s, 0.7 s less a rank): Roots tear up in a line for **148 to 313** + 4% max HP + 50% power damage and hold everyone they reach for **0.9 to 1.25** s.
+- **Earth Wall** (second skill · 15 s, 0.9 s less a rank): Raise a wall of rock for **2.8 to 3.8** s. It stops people and shots, and throws up anyone standing there for **126 to 276** + 3% max HP + 50% power damage.
+- **The Last Stone** (ultimate · 52/46/40 s): Bourbon brings the floor down. For 2 s the ground around him breaks for **67 to 133** + 2% max HP + 30% power damage each half second and slows by 40%; then it bursts, stunning for **1.1 to 1.5** s. He takes 40% less while it lasts and three little stones get up to help.
 
 ## Harry, the Angler
 
 Tank · Melee · Rod and storm lantern
 
-HP 2036 (+139 a level) · attack 100 (+6.8) · armor 24 · speed 4.35 · reach 2.7
+HP 2079 (+142 a level) · attack 101 (+6.9) · armor 24 · speed 4.35 · reach 2.7
 
 - **Lamplight** (passive): His lantern shows hidden enemies within 4 steps and scorches everyone there for **12 + 3 a level + 0.5% max HP** damage a second. A hook that lands makes it burn twice as hot for 3 s.
-- **Reel In** (first skill · 14 s, 0.8 s less a rank): Cast the hook a long way. It drags the first enemy back to you for **157 to 327** + 3% max HP + 60% power damage and stuns for **0.5 to 0.75** s.
-- **Gill Net** (second skill · 11 s, 0.6 s less a rank): Cast a wide net. Everyone under it takes **127 to 277** + 3% max HP + 60% power damage, is slowed by 50% for **1.6 to 2.2** s and can’t dash.
-- **Flood Tide** (ultimate · 48/42/36 s): The tide comes in around him for 3.5 s and moves with him: **48 to 92** + 1% max HP + 30% power damage each half second, a 35% slow and a steady pull. It ends in a wave that throws everyone up. He gains a shield of **260 to 600** + 12% max HP.
+- **Reel In** (first skill · 14 s, 0.8 s less a rank): Cast the hook a long way. It drags the first enemy back to you for **162 to 337** + 3% max HP + 60% power damage and stuns for **0.5 to 0.75** s.
+- **Gill Net** (second skill · 11 s, 0.6 s less a rank): Cast a wide net. Everyone under it takes **131 to 286** + 3% max HP + 60% power damage, is slowed by 50% for **1.6 to 2.2** s and can’t dash.
+- **Flood Tide** (ultimate · 48/42/36 s): The tide comes in around him for 3.5 s and moves with him: **50 to 96** + 1% max HP + 30% power damage each half second, a 35% slow and a steady pull. It ends in a wave that throws everyone up. He gains a shield of **260 to 600** + 12% max HP.
 
 ## Shade, the Hush
 
 Assassin · Melee · Crow-feather sickles
 
-HP 3147 (+200 a level) · attack 149 (+12.3) · armor 19 · speed 4.65 · reach 1.7
+HP 3127 (+198 a level) · attack 149 (+12.2) · armor 19 · speed 4.65 · reach 1.7
 
 - **Hush** (passive): Cuts from behind deal **30**% more. Every creep or monster you finish gives back 3% of missing HP, a hero 12% of max HP.
-- **Snuff** (first skill · 8 s, 0.5 s less a rank): Throw a black feather for **268 to 603** + 70% attack damage. It marks for 4 s; your next cut on the mark deals **105 to 265** + 45% attack more and gives back 45% of this cooldown.
-- **Behind You** (second skill · 12 s, 0.8 s less a rank): Step out of the dark behind an enemy: **305 to 670** + 90% attack damage and a 35% slow for 1 s.
-- **Vanish** (ultimate · 42/36/30 s): Gone in smoke for **3.5 to 4.5** s: nobody can see you and you move 40% faster. The first cut out of hiding deals **319 to 639** + 80% attack plus **12 to 18**% of missing HP and silences for 1 s.
+- **Snuff** (first skill · 8 s, 0.5 s less a rank): Throw a black feather for **265 to 595** + 70% attack damage. It marks for 4 s; your next cut on the mark deals **105 to 265** + 45% attack more and gives back 45% of this cooldown.
+- **Behind You** (second skill · 12 s, 0.8 s less a rank): Step out of the dark behind an enemy: **301 to 661** + 90% attack damage and a 35% slow for 1 s.
+- **Vanish** (ultimate · 42/36/30 s): Gone in smoke for **3.5 to 4.5** s: nobody can see you and you move 40% faster. The first cut out of hiding deals **316 to 632** + 80% attack plus **12 to 18**% of missing HP and silences for 1 s.
 
 ## William, the Mechanic
 
@@ -94,49 +94,49 @@ HP 2204 (+133 a level) · attack 113 (+6.3) · armor 16 · speed 4.5 · reach 4.
 
 Assassin · Melee · Katana
 
-HP 1884 (+120 a level) · attack 111 (+9) · armor 20 · speed 4.7 · reach 1.8
+HP 1864 (+118 a level) · attack 110 (+8.9) · armor 20 · speed 4.7 · reach 1.8
 
 - **One Breath** (passive): Every third cut is drawn from the sheath: **40**% more damage, and it heals him for 2% of max HP. After a skill the next cut reaches 2.4 steps further.
-- **Three Stars** (first skill · 8.5 s, 0.5 s less a rank): Throw three great shuriken in a fan. Each deals **92 to 202** + 42% attack damage on the way out and half on the way back, and slows by 25%.
-- **Smoke Step** (second skill · 13 s, 1 s less a rank): Dash away and leave a log in the smoke. Within **4 to 5** s, use it again to swap back. Both ends burst for **96 to 226** + 45% attack damage.
-- **Falling Hawk** (ultimate · 40/34/28 s): Leap out of sight, then fall on a spot blade first: **233 to 441** + 95% attack damage plus **12 to 18**% of missing HP. If a hero falls to it, it’s ready again in 4 s.
+- **Three Stars** (first skill · 8.5 s, 0.5 s less a rank): Throw three great shuriken in a fan. Each deals **91 to 201** + 42% attack damage on the way out and half on the way back, and slows by 25%.
+- **Smoke Step** (second skill · 13 s, 1 s less a rank): Dash away and leave a log in the smoke. Within **4 to 5** s, use it again to swap back. Both ends burst for **95 to 220** + 45% attack damage.
+- **Falling Hawk** (ultimate · 40/34/28 s): Leap out of sight, then fall on a spot blade first: **229 to 435** + 95% attack damage plus **12 to 18**% of missing HP. If a hero falls to it, it’s ready again in 4 s.
 
 ## Calli, the Dusk
 
 Mage · Ranged · Great ink brush
 
-HP 2093 (+126 a level) · attack 109 (+5.8) · armor 15 · speed 4.35 · reach 5.3
+HP 2078 (+125 a level) · attack 108 (+5.7) · armor 15 · speed 4.35 · reach 5.3
 
 - **Wet Ink** (passive): Skills and basic hits leave ink, up to 3 deep. At 3 it bursts for **60 + 14 a level + 28% magic power** damage and blinds for 1 s: a blinded hero sees only what’s next to them.
-- **Brush Stroke** (first skill · 7 s, 0.4 s less a rank): One long stroke of ink for **254 to 549** + 72% power damage. The wet line stays 2.5 s and slows whoever crosses it by 35%.
-- **Ink Blot** (second skill · 11 s, 0.6 s less a rank): Throw the ink pot. Half a second later it bursts for **201 to 441** + 55% power damage and holds everyone in it for **0.85 to 1.15** s.
-- **Ink Tide** (ultimate · 44/38/32 s): A black wave rolls out for **381 to 719** + 95% power damage, slows by 60% and blinds for 2 s. If it catches a hero, Calli turns to shadow for 3 s: unseen and 45% faster.
+- **Brush Stroke** (first skill · 7 s, 0.4 s less a rank): One long stroke of ink for **251 to 541** + 72% power damage. The wet line stays 2.5 s and slows whoever crosses it by 35%.
+- **Ink Blot** (second skill · 11 s, 0.6 s less a rank): Throw the ink pot. Half a second later it bursts for **198 to 433** + 55% power damage and holds everyone in it for **0.85 to 1.15** s.
+- **Ink Tide** (ultimate · 44/38/32 s): A black wave rolls out for **376 to 710** + 95% power damage, slows by 60% and blinds for 2 s. If it catches a hero, Calli turns to shadow for 3 s: unseen and 45% faster.
 
 ## King Henry, the Cataract
 
-Fighter · Melee · The Keep, a war maul
+Fighter · Melee · War maul
 
-HP 2309 (+159 a level) · attack 117 (+9) · armor 24 · speed 4.35 · reach 2.1
+HP 2289 (+157 a level) · attack 117 (+9) · armor 24 · speed 4.35 · reach 2.1
 
 - **High Water** (passive): Every blow and every hit he takes fills the keep. When it’s full, his next blow breaks the dam: **70 + 14 a level + 60% attack + 3% of their max HP** damage to all around it and he heals 6% of max HP.
-- **Floodgate** (first skill · 8.5 s, 0.5 s less a rank): Bring the maul down and send a surge ahead for **194 to 424** + 80% attack damage. It slows by 40% for **1.3 to 1.8** s.
-- **Royal Moat** (second skill · 14 s, 0.8 s less a rank): A ring of water stands round him for **3 to 3.75** s: he takes 25% less, gains a shield of **220 to 570** + 5% max HP, and it cuts whoever stays near for **65 to 155** + 30% attack damage a second.
-- **The Cataract** (ultimate · 46/40/34 s): He lifts the keep and the great fall comes down on a spot: **351 to 647** + 100% attack damage and a stun of **0.9 to 1.3** s. The pool stays 4 s and heals him **3 to 5**% of max HP a second while he stands in it.
+- **Floodgate** (first skill · 8.5 s, 0.5 s less a rank): Bring the maul down and send a surge ahead for **191 to 421** + 80% attack damage. It slows by 40% for **1.3 to 1.8** s.
+- **Royal Moat** (second skill · 14 s, 0.8 s less a rank): A ring of water stands round him for **3 to 3.75** s: he takes 25% less, gains a shield of **220 to 570** + 5% max HP, and it cuts whoever stays near for **64 to 154** + 30% attack damage a second.
+- **The Cataract** (ultimate · 46/40/34 s): He lifts the keep and the great fall comes down on a spot: **346 to 638** + 100% attack damage and a stun of **0.9 to 1.3** s. The pool stays 4 s and heals him **3 to 5**% of max HP a second while he stands in it.
 
 ## Allam, the Sprinter
 
 Assassin · Melee · Storm gauntlets
 
-HP 2240 (+142 a level) · attack 117 (+9.4) · armor 19 · speed 4.8 · reach 1.6
+HP 2265 (+143 a level) · attack 118 (+9.5) · armor 19 · speed 4.8 · reach 1.6
 
 - **Static** (passive): Running fills his gauntlets. When they’re full, his next blow jumps to three enemies for **60 + 15 a level + 45% attack** magic damage and he runs 25% faster for 1.5 s.
-- **Bolt Dash** (first skill · 10 s, 0.6 s less a rank): Turn into lightning and pass through everyone in the way for **179 to 399** + 70% attack damage. Passing through a hero gives back 40% of the cooldown.
-- **Arc** (second skill · 9.5 s, 0.6 s less a rank): Lightning leaps from his hand to an enemy and on to two more for **174 to 389** + 65% attack damage and a 30% slow. With full gauntlets it stuns the first for **0.75 to 1** s.
-- **Overdrive** (ultimate · 44/38/32 s): For **5 to 7** s nothing slows him, he runs 35% faster, hits 45% faster, and every blow throws a spark for **44 to 92** + 20% attack more damage.
+- **Bolt Dash** (first skill · 10 s, 0.6 s less a rank): Turn into lightning and pass through everyone in the way for **182 to 407** + 70% attack damage. Passing through a hero gives back 40% of the cooldown.
+- **Arc** (second skill · 9.5 s, 0.6 s less a rank): Lightning leaps from his hand to an enemy and on to two more for **177 to 392** + 65% attack damage and a 30% slow. With full gauntlets it stuns the first for **0.75 to 1** s.
+- **Overdrive** (ultimate · 44/38/32 s): For **5 to 7** s nothing slows him, he runs 35% faster, hits 45% faster, and every blow throws a spark for **44 to 94** + 20% attack more damage.
 
 ## Shifter, the Jelly
 
-Fighter · Melee · His own fists and a snail shell
+Fighter · Melee · Fists and a snail shell
 
 HP 3009 (+201 a level) · attack 138 (+10.6) · armor 22 · speed 4.45 · reach 1.8
 
@@ -149,23 +149,23 @@ HP 3009 (+201 a level) · attack 138 (+10.6) · armor 22 · speed 4.45 · reach 
 
 Mage · Ranged · Candy cane and a full sack
 
-HP 2679 (+165 a level) · attack 124 (+6.7) · armor 16 · speed 4.3 · reach 5
+HP 2625 (+162 a level) · attack 122 (+6.6) · armor 16 · speed 4.3 · reach 5
 
 - **The Naughty List** (passive): A hero hit by his skills goes on the list for 6 s, up to 3 lines deep. His skills deal 8% more a line, and at 3 his next throw is a lump of coal: **80 + 18 a level + 40% magic power** damage and a 40% slow.
-- **Gift Bomb** (first skill · 8.5 s, 0.5 s less a rank): Toss a wrapped present. It ticks, then bursts for **318 to 688** + 72% power damage and throws up whoever stood on it.
-- **Candy Cane** (second skill · 11 s, 0.6 s less a rank): Throw the great cane. It deals **238 to 518** + 55% power damage on the way out, then its hook drags the first hero it caught **2.6 to 3.2** steps back toward him.
-- **Sleigh Run** (ultimate · 44/38/32 s): The sleigh comes over the roofs along his aim and drops seven presents, each **225 to 423** + 42% power damage and a 30% slow.
+- **Gift Bomb** (first skill · 8.5 s, 0.5 s less a rank): Toss a wrapped present. It ticks, then bursts for **308 to 668** + 72% power damage and throws up whoever stood on it.
+- **Candy Cane** (second skill · 11 s, 0.6 s less a rank): Throw the great cane. It deals **231 to 501** + 55% power damage on the way out, then its hook drags the first hero it caught **2.6 to 3.2** steps back toward him.
+- **Sleigh Run** (ultimate · 44/38/32 s): The sleigh comes over the roofs along his aim and drops seven presents, each **218 to 410** + 42% power damage and a 30% slow.
 
 ## Aquilles, the Unbroken
 
 Tank · Melee · Ash spear and bronze shield
 
-HP 3073 (+212 a level) · attack 132 (+9.7) · armor 27 · speed 4.4 · reach 2.3
+HP 3147 (+217 a level) · attack 135 (+9.9) · armor 27 · speed 4.4 · reach 2.3
 
 - **The Heel** (passive): Hits from the front deal 14% less to him. Hits from behind deal 10% more. His thrusts run on through the target into whoever stands behind it for half.
-- **Spear Throw** (first skill · 12 s, 0.7 s less a rank): Throw the spear. It runs through creeps, deals **239 to 524** + 75% attack damage to the first hero and stuns for **0.5 to 0.75** s. Use it again within 4 s to leap to where it stands.
-- **Bronze Guard** (second skill · 13 s, 0.8 s less a rank): Shield up for 2 s: he takes 40% less and keeps what it stopped. Then he strikes with the shield: **214 to 479** + 50% attack + 2% max HP damage plus half of what was kept, and a 45% slow.
-- **Chariot** (ultimate · 46/40/34 s): The bronze chariot takes him. He rides down his aim, can’t be stopped, deals **378 to 706** + 80% attack + 2% max HP damage to all he runs over and throws them up for **0.85 to 1.09** s.
+- **Spear Throw** (first skill · 12 s, 0.7 s less a rank): Throw the spear. It runs through creeps, deals **249 to 544** + 75% attack damage to the first hero and stuns for **0.5 to 0.75** s. Use it again within 4 s to leap to where it stands.
+- **Bronze Guard** (second skill · 13 s, 0.8 s less a rank): Shield up for 2 s: he takes 40% less and keeps what it stopped. Then he strikes with the shield: **223 to 498** + 50% attack + 2% max HP damage plus half of what was kept, and a 45% slow.
+- **Chariot** (ultimate · 46/40/34 s): The bronze chariot takes him. He rides down his aim, can’t be stopped, deals **393 to 733** + 80% attack + 2% max HP damage to all he runs over and throws them up for **0.85 to 1.09** s.
 
 ## Euan, the Illusionist
 
@@ -180,7 +180,7 @@ HP 1981 (+120 a level) · attack 106 (+8.5) · armor 17 · speed 4.45 · reach 5
 
 ## Rime, the Whiteout
 
-Mage · Ranged · A staff of old ice
+Mage · Ranged · Staff of old ice
 
 HP 2304 (+142 a level) · attack 108 (+5.7) · armor 16 · speed 4.3 · reach 5
 
@@ -237,9 +237,9 @@ HP 2806 (+180 a level) · attack 146 (+11.8) · armor 20 · speed 4.6 · reach 2
 
 Mage · Ranged · Six amethysts
 
-HP 2090 (+126 a level) · attack 102 (+5.3) · armor 15 · speed 4.35 · reach 5.2
+HP 2103 (+127 a level) · attack 102 (+5.3) · armor 15 · speed 4.35 · reach 5.2
 
 - **Facets** (passive): Each skill that hits a hero wakes a gem, up to 6. Her next basic hit on a hero sends every waking gem after it, **16 + 4 a level + 11% magic power** damage each.
-- **Amethyst Lance** (first skill · 7 s, 0.4 s less a rank): A lance of gem for **201 to 446** + 68% power damage to everyone in line. It shatters at the far end for 50% more.
-- **Mind Vortex** (second skill · 12 s, 0.6 s less a rank): Bend a spot inward for 1.4 s: it drags everyone in and deals **58 to 128** + 20% power damage four times, then silences for **0.8 to 1.1** s.
-- **Levitate** (ultimate · 46/40/34 s): Everyone on a wide spot loses the ground for **1 to 1.3** s, then she brings them down hard for **355 to 673** + 95% power damage and wakes all six gems.
+- **Amethyst Lance** (first skill · 7 s, 0.4 s less a rank): A lance of gem for **203 to 448** + 68% power damage to everyone in line. It shatters at the far end for 50% more.
+- **Mind Vortex** (second skill · 12 s, 0.6 s less a rank): Bend a spot inward for 1.4 s: it drags everyone in and deals **59 to 129** + 20% power damage four times, then silences for **0.8 to 1.1** s.
+- **Levitate** (ultimate · 46/40/34 s): Everyone on a wide spot loses the ground for **1 to 1.3** s, then she brings them down hard for **359 to 681** + 95% power damage and wakes all six gems.

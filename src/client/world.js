@@ -32,7 +32,7 @@ export function sharedUniforms() {
   return {
     uTime: { value: 0 }, uSun: { value: new V3(0, 1, 0) }, uSunC: { value: new V3(1, 1, 1) }, uIk: { value: 1 }, uEnv: { value: null }, uEnvK: { value: 1 },
     uFogC: { value: new V3() }, uFogY: { value: new THREE.Vector2(-1, -6) }, uLP: { value: L }, uLC: { value: C }, uNoise: { value: null },
-    uFow: { value: null }, uFowK: { value: 0 }, uCl: { value: 1 }, uWarm: { value: 0 }, uGP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uTeamA: { value: new THREE.Color('#3f8cff') }, uTeamB: { value: new THREE.Color('#ff4a3d') },
+    uFow: { value: null }, uFowK: { value: 0 }, uCl: { value: 1 }, uWarm: { value: 0 }, uGP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uMine: { value: 1 }, uTeamA: { value: new THREE.Color('#3f8cff') }, uTeamB: { value: new THREE.Color('#ff4a3d') },
   };
 }
 
@@ -131,11 +131,11 @@ export function groundMaterial(U, t, meta, q) {
 
 export function propMaterial(U, t, o = {}) {
   return mat({
-    shadow: true, side: THREE.DoubleSide, transparent: !!o.melt, defines: { CLIFF: o.cliff ? 1 : 0, MELT: o.melt ? 1 : 0, FIRE: o.fire ? 1 : 0 },
+    shadow: true, side: THREE.DoubleSide, transparent: !!o.melt, defines: { CLIFF: o.cliff ? 1 : 0, MELT: o.melt ? 1 : 0, FIRE: o.fire ? 1 : 0, BANNER: o.ban ?? 0 },
     u: { ...U, tC: { value: t.c }, tN: { value: t.n }, tR: { value: t.r || t.c } },
     v: `${SHV}
-      attribute vec4 lit; attribute float sway; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL; uniform float uTime;
-      void main(){ vUv=uv; vL=vec4(lit.rgb*lit.rgb,lit.a); vec3 p=position;
+      attribute vec4 lit; attribute float sway; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL; varying float vS; uniform float uTime;
+      void main(){ vS=sway; vUv=uv; vL=vec4(lit.rgb*lit.rgb,lit.a); vec3 p=position;
         #if CLIFF
           vUv=vec2(uv.x*64.,uv.y);
         #endif
@@ -145,9 +145,20 @@ export function propMaterial(U, t, o = {}) {
         gl_Position=projectionMatrix*viewMatrix*worldPosition; }`,
     f: `${SHF}
       ${COMMON}
-      uniform sampler2D tC,tN,tR; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL;
+      uniform sampler2D tC,tN,tR; uniform float uMine; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vL; varying float vS;
       void main(){
-        vec3 c=texture2D(tC,vUv).rgb; vec3 V=normalize(cameraPosition-vP);
+        vec3 c=texture2D(tC,vUv).rgb;
+        // the banners hang in the colour of the side whose half they stand in
+        #if !CLIFF
+        if(abs(vP.x)>9.&&(vS>.5||(BANNER==1&&abs(vP.x)>49.))){
+          #if BANNER==2
+            float k=smoothstep(2.4,4.2,c.r/(c.g+.004))*1.1;
+          #else
+            float k=smoothstep(1.35,1.9,c.b/(c.r+.004))*smoothstep(1.0,1.25,c.b/(c.g+.002));
+          #endif
+          c=mix(c,dot(c,vec3(.4,.5,.3))*(vP.x*uMine<0.?vec3(.34,1.02,3.1):vec3(4.6,.36,.24)),min(k,1.)); }
+        #endif
+        vec3 V=normalize(cameraPosition-vP);
         vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
         vec3 m=texture2D(tN,vUv).rgb; vec2 nx=m.rg*2.-1.; float rough,metal=0.,glow=0.;
         #if CLIFF
@@ -163,6 +174,10 @@ export function propMaterial(U, t, o = {}) {
         vec3 col=shade(c,N,V,rough,metal,ind,vL.a*sh*cl,1.,vP);
         #if FIRE
           if(glow>.5&&c.r>c.g*1.8){ float nz=texture2D(uNoise,vec2((vP.x+vP.z)*.55,vP.y*.42-uTime*.85)).b, ny=texture2D(uNoise,vec2((vP.x-vP.z)*1.1+.3,vP.y*.8-uTime*1.4)).r; float fc=saturate(abs(dot(N0,V))), hot=saturate(fc*1.25-.28+(nz-.5)*1.5+(ny-.5)*.7); col=mix(vec3(.75,.085,.008),mix(vec3(2.1,.52,.05),vec3(3.6,2.0,.62),smoothstep(.45,1.,hot)),smoothstep(.0,.5,hot)); } else
+        #endif
+        #if !CLIFF
+        // the glass at each end stirs in its side's colour
+        if(glow>.4&&BANNER!=1&&abs(vP.x)>49.&&abs(vP.z)<1.7){ vec2 w=vP.zy*vec2(.16,.16); float a=texture2D(uNoise,w+vec2(uTime*.011,-uTime*.03)).g, b=texture2D(uNoise,w*1.9+vec2(-uTime*.02,uTime*.013)+a*.45).r; vec3 tc=vP.x*uMine<0.?vec3(.07,.34,1.5):vec3(1.5,.13,.07); col=tc*(.22+1.5*smoothstep(.30,.78,b))+vec3(1.1,1.05,1.)*smoothstep(.66,.86,b)*smoothstep(.35,.7,a)*1.3; glow=0.; }
         #endif
         col+=c*glow*3.4*(.85+.15*sin(uTime*9.+vP.x*3.)*sin(uTime*13.+vP.z*2.));
         float al=1.;
@@ -354,7 +369,7 @@ export class World {
       uv: new THREE.BufferAttribute(A.uv.a, 2, true), lit: new THREE.BufferAttribute(A.col.a, 4, true), sway: new THREE.BufferAttribute(sw, 1, true),
     };
     const idx = new THREE.BufferAttribute(A.idx.a, 1);
-    const pm_ = propMaterial(U, t.p, { fire: L.key === 'rootwild' }), cm = propMaterial(U, { c: t.c[4], n: t.n[4] }, { cliff: true, melt: L.below !== 'water' }), gm = groundMaterial(U, { ...t }, meta, q);
+    const pm_ = propMaterial(U, t.p, { fire: L.key === 'rootwild', ban: ['lanterndeep', 'crownfall', 'rootwild'].indexOf(L.key) }), cm = propMaterial(U, { c: t.c[4], n: t.n[4] }, { cliff: true, melt: L.below !== 'water' }), gm = groundMaterial(U, { ...t }, meta, q);
     this.mats = [pm_, cm, gm];
     for (const p of meta.parts) {
       const g = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(at)) g.setAttribute(k, v);

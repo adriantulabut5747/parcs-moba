@@ -55,6 +55,7 @@ export class View {
     const mesh = new THREE.InstancedMesh(g, m, n); mesh.frustumCulled = false; mesh.renderOrder = 11; mesh.count = 0; return { mesh, n: 0, m: new THREE.Matrix4(), add(x, y, z, r, a) { if (this.n >= n) return; this.m.makeScale(r * 2, a, r * 2).setPosition(x, y, z); mesh.setMatrixAt(this.n++, this.m); }, flush() { mesh.count = this.n; mesh.instanceMatrix.needsUpdate = true; this.n = 0; } };
   }
   start(S, me) {
+    this.U.uMine.value = me ? -1 : 1;
     for (const e of this.ents?.values() || []) this.scene.remove(e.o);
     for (const p of this.pool ? [...this.pool.values()].flat() : []) this.scene.remove(p.o);
     this.S = S; this.me = me; this.my = me < 0 ? 0 : S.u[me].id; this.lock = 0; this.aim = null; this.ents = new Map(); this.gone = []; this.pool = new Map(); this.pr = new Map(); this.fx.clear(); this.vfx.reset(); this.fowT.fill(0.0); this.first = 1; this.win = 0; this.stop = 0;
@@ -166,7 +167,7 @@ export class View {
   }
   light(e, x, z) {
     const a = Math.max(0, Math.min(415, ((x + 52) / 104) * 416 | 0)), b = Math.max(0, Math.min(183, ((z + 23) / 46) * 184 | 0)), v = this.lit[(b * 416 + a) * 4 + 1] / 255;
-    const i = (Math.max(0, Math.min(91, b >> 1)) * 208 + (a >> 1)) * 4, L = this.amb, K1 = this.U.uIk.value, q = (j) => { const g = L[i + j] / 255; return Math.max(0.25, Math.min(1.7, g * g * K1 * 1.25 + 0.18)); };
+    const i = (Math.max(0, Math.min(91, b >> 1)) * 208 + (a >> 1)) * 4, L = this.amb, K1 = this.U.uIk.value, q = (j) => { const g = L[i + j] / 255; return Math.max(0.25, Math.min(1.7, g * g * K1 * 1.15 + 0.32)); };
     const u = e.u, k = e.ls ? 0.15 : 1; e.ls = 1; u.uVis.value += (v - u.uVis.value) * k; const m = u.uAmb.value; m.x += (q(0) - m.x) * k; m.y += (q(1) - m.y) * k; m.z += (q(2) - m.z) * k;
   }
 

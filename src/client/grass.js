@@ -60,10 +60,10 @@ export function growGrass(U, COMMON, TAIL, { meta, A }, t, map, L, q) {
   const ip = A.p.a, ik = A.k.a, S = meta.starts, dens = q.dens ?? 1;
   for (let i = 0; i < 8; i++) {
     const a = S[i], n = S[i + 1] - a; if (!n) continue;
-    // thin the lawns on small phones, never the brush: it hides people
-    let list = null; if (dens < 0.99) { list = []; for (let j = a; j < a + n; j++) if (ik[j * 4 + 2] < 50 || (ik[j * 4 + 3] * 7) % 100 < dens * 100) list.push(j); }
-    const c = list ? list.length : n, P = new Int16Array(c * 2), K = new Uint8Array(c * 4); let x0 = 99, x1 = -99, z0 = 99, z1 = -99;
-    for (let j = 0; j < c; j++) { const e = list ? list[j] : a + j; P[j * 2] = ip[e * 2]; P[j * 2 + 1] = ip[e * 2 + 1]; for (let k = 0; k < 4; k++) K[j * 4 + k] = ik[e * 4 + k]; const x = P[j * 2] / 500, z = P[j * 2 + 1] / 500; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    // none through the seats at the two ends; thinner lawns on small phones, never the brush: it hides people
+    const list = []; for (let j = a; j < a + n; j++) { if (Math.abs(ip[j * 2]) > 24500 && Math.abs(ip[j * 2 + 1]) < 1050) continue; if (dens > 0.99 || ik[j * 4 + 2] < 50 || (ik[j * 4 + 3] * 7) % 100 < dens * 100) list.push(j); }
+    const c = list.length, P = new Int16Array(c * 2), K = new Uint8Array(c * 4); let x0 = 99, x1 = -99, z0 = 99, z1 = -99;
+    for (let j = 0; j < c; j++) { const e = list[j]; P[j * 2] = ip[e * 2]; P[j * 2 + 1] = ip[e * 2 + 1]; for (let k = 0; k < 4; k++) K[j * 4 + k] = ik[e * 4 + k]; const x = P[j * 2] / 500, z = P[j * 2 + 1] / 500; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const b = new THREE.InstancedBufferGeometry(); b.instanceCount = c;
     b.setAttribute('position', new THREE.BufferAttribute(g.P, 3)); b.setAttribute('normal', new THREE.BufferAttribute(g.N, 3)); b.setAttribute('blade', new THREE.BufferAttribute(g.B, 2)); b.setIndex(new THREE.BufferAttribute(g.I, 1));
     b.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 2, true)); b.setAttribute('iK', new THREE.InstancedBufferAttribute(K, 4, true));

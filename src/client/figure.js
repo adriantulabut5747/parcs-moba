@@ -85,7 +85,7 @@ export function figureMaterial(tex, o = {}) {
           vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
           float k = f * (.35 + .65 * saturate(dot(normal, up) * .6 + .5));
           outgoingLight += uRim.rgb * k * uRim.a;
-          outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a * (.35 + .65 * f));
+          outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a * (.2 + .7 * f));
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
   };

@@ -462,7 +462,7 @@ PR.tide = { hit(S, p, t) { const u = byId(S, p.src); hurt(S, u, t, power(u, SK(u
 
 // ===== 10 · King Henry, the Cataract =====
 hero(10, {
-  key: 'henry', name: 'King Henry', title: 'the Cataract', role: 'Fighter', kind: 'Melee', weapon: 'The Keep, a war maul', hard: 1, bars: [7, 8, 6, 3],
+  key: 'henry', name: 'King Henry', title: 'the Cataract', role: 'Fighter', kind: 'Melee', weapon: 'War maul', hard: 1, bars: [7, 8, 6, 3],
   base: { hp: 2560, mp: 420, ad: 122, ar: 24, mr: 17, as: 0.76, ms: 4.35, hpr: 11, mpr: 4, range: 2.1 },
   grow: { hp: 176, mp: 50, ad: 9.4, ar: 3.9, mr: 2.6, as: 1.3, hpr: 1, mpr: 0.4 },
   wind: 0.44,

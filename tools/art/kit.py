@@ -401,6 +401,98 @@ def blobs(els, mat, bone='hips', res=0.03, thr=0.1, dec=None, fn=None, **k):
     return o
 
 
+def egg(c, r, rot=None, **k):
+    """One lump for sculpt(): centre, three radii, turn (x, y, z)."""
+    return dict(t='e', c=c, r=r, rot=rot, **k)
+
+
+def limb(p, q, ra, rb, **k):
+    """One tapered limb for sculpt()."""
+    return dict(t='c', p=p, q=q, ra=ra, rb=rb, **k)
+
+
+def sculpt(prims, mat, res=0.02, k=0.06, soft=0.05, tris=3500, fn=None, par=None, **kw):
+    """Lumps and limbs melted into one skin, the way a body is: muscles run into each other, nothing sits on anything.
+    Each lump names its bone (or a function of the place), and the skin follows whichever lumps it lies near."""
+    from skimage.measure import marching_cubes
+    lo, hi = np.full(3, 1e9), np.full(3, -1e9)
+    for e in prims:
+        if e['t'] == 'e':
+            m = max(e['r']); a = np.array(e['c']) - m; b = np.array(e['c']) + m
+        else:
+            m = max(e['ra'], e['rb']); a = np.minimum(e['p'], e['q']) - m; b = np.maximum(e['p'], e['q']) + m
+        lo, hi = np.minimum(lo, a), np.maximum(hi, b)
+    lo -= res * 4; hi += res * 4
+    n = np.ceil((hi - lo) / res).astype(int) + 1
+    ax = [lo[i] + np.arange(n[i]) * res for i in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).astype(np.float32)
+
+    def dist(e, P):
+        if e['t'] == 'e':
+            p = P - np.array(e['c'], np.float32)
+            if e.get('rot'):
+                from mathutils import Euler
+                R = np.array(Euler(e['rot']).to_matrix(), np.float32)
+                p = p @ R
+            r = np.array(e['r'], np.float32)
+            k0 = np.linalg.norm(p / r, axis=-1); k1 = np.linalg.norm(p / (r * r), axis=-1)
+            return k0 * (k0 - 1) / np.maximum(k1, 1e-5)
+        a, b = np.array(e['p'], np.float32), np.array(e['q'], np.float32)
+        d = b - a
+        h = np.clip(((P - a) @ d) / max(1e-9, float(d @ d)), 0, 1)
+        return np.linalg.norm(P - a - h[..., None] * d, axis=-1) - (e['ra'] + (e['rb'] - e['ra']) * h)
+
+    def field(P):
+        D = None
+        for e in prims:
+            q = dist(e, P); kk = e.get('k', k)
+            if e.get('cut'):
+                h = np.maximum(kk - np.abs(-D - q), 0) / kk
+                D = np.maximum(-q, D) + h * h * kk * 0.25 if D is not None else D
+                continue
+            if D is None: D = q
+            else:
+                h = np.maximum(kk - np.abs(D - q), 0) / kk
+                D = np.minimum(D, q) - h * h * h * kk / 6
+        return D + (fn(P) if fn else 0)
+    V, F, _, _ = marching_cubes(field(G), 0.0, spacing=(res,) * 3)
+    V = (V + lo).astype(np.float32)
+    ds = np.stack([np.where(True, dist(e, V), 0) for e in prims if not e.get('cut')], 1)
+    W = np.exp(-np.maximum(ds - ds.min(1, keepdims=True), 0) / soft)
+    W[W < 0.04] = 0
+    W /= W.sum(1, keepdims=True)
+    bn = [e['b'] for e in prims if not e.get('cut')]
+
+    def bone(v, i):
+        o = {}
+        for j in np.nonzero(W[i])[0]:
+            b = bn[j]
+            for nm, w in (b(v, i) if callable(b) else [(b, 1.0)]):
+                o[nm] = o.get(nm, 0) + w * float(W[i, j])
+        l = sorted(o.items(), key=lambda t: -t[1])[:4]
+        t = sum(w for _, w in l) or 1
+        return [(a, w / t) for a, w in l]
+    F = [tuple(int(x) for x in f) for f in F]
+    o = part([tuple(v) for v in V], F, mat, bone, angle=80, **kw)
+    m = o.modifiers.new('sm', 'CORRECTIVE_SMOOTH' if False else 'SMOOTH'); m.factor = 0.5; m.iterations = 2
+    if len(F) > tris:
+        m = o.modifiers.new('d', 'DECIMATE'); m.ratio = tris / len(F)
+    dg = bpy.context.evaluated_depsgraph_get()
+    m2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    o.modifiers.clear(); o.data = m2
+    for p in m2.polygons:
+        p.use_smooth = True
+    # the pattern's own grain, laid again after the thinning: along the body and down the limbs
+    uv = m2.uv_layers['par']
+    m2.update()
+    for p in m2.polygons:
+        nrm = p.normal
+        for li in p.loop_indices:
+            c = m2.vertices[m2.loops[li].vertex_index].co
+            uv.data[li].uv = par(c, nrm) if par else ((c[1], c[2]) if abs(nrm[0]) > max(abs(nrm[1]), abs(nrm[2])) else (c[0], c[2]) if abs(nrm[1]) > abs(nrm[2]) else (c[0], c[1]))
+    return o
+
+
 def strap(target, pts, width, th, mat, bone='chest', steps=22, lift=0.004, closed=False, **k):
     """A belt or strap laid over a body: points are pulled to the surface of the target parts."""
     trees = []
@@ -458,6 +550,13 @@ def on(target, p):
     t = BVHTree.FromPolygons([v.co for v in target.data.vertices], [q.vertices for q in target.data.polygons])
     h = t.find_nearest(Vector(p))
     return h[0], h[1]
+
+
+def shoot(target, o, d):
+    """Where a line from o towards d first meets a part, and the normal there."""
+    t = BVHTree.FromPolygons([v.co for v in target.data.vertices], [q.vertices for q in target.data.polygons])
+    h = t.ray_cast(Vector(o), Vector(d).normalized())
+    return (h[0], h[1]) if h[0] is not None else (None, None)
 
 
 def stick(target, p, lift=0, roll=0):

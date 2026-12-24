@@ -193,7 +193,7 @@ function decide(S, u, B, h) {
     let bs = 99;
     S.camp.forEach((k, i) => {
       if (!k.up) return;
-      if (k.k === MON.BOSS && !(u.lv >= 7 && hp > 0.7 && (h.dead > sec(9) || (u.lv >= h.lv + 2 && S.tick - B.seenAt > sec(6))))) return;
+      if (k.k === MON.BOSS && !(u.lv >= 7 && hp > 0.68 && lane.push < 1 && (h.dead > sec(8) || (edge > 1.12 && S.tick - B.seenAt > sec(4))))) return;
       const mine = k.x * way < -1;
       if (!mine && k.k !== MON.BOSS && k.k !== MON.LURK && !(edge > 1.4)) return;
       const e = len(k.x - u.x, k.y - u.y) - (k.k === MON.TIDE || k.k === MON.EMBER ? 7 : 0) - (k.k === MON.BOSS ? 14 : 0);
@@ -532,7 +532,8 @@ function act(S, u, B, h, c) {
         }
       }
       if (!t) return go(S, u, B, c, k.x, k.y);
-      if (u.hp < u.mhp * 0.33) {
+      // The great beast is worth bleeding for, as long as it bleeds faster.
+      if (u.hp < u.mhp * (t.n === MON.BOSS ? (t.hp < t.mhp * 0.3 ? 0.13 : 0.24) : 0.33)) {
         B.mode = 'flee';
         return away(S, u, B, c);
       }

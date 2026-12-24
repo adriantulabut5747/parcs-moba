@@ -77,7 +77,7 @@ TM.boltEnd = (S, u) => fx(S, 'boltend', { x: u.x, y: u.y });
 
 // ===== 12 · Shifter, the Jelly =====
 hero(12, {
-  key: 'shifter', name: 'Shifter', title: 'the Jelly', role: 'Fighter', kind: 'Melee', weapon: 'His own fists and a snail shell', hard: 2, bars: [6, 7, 6, 6],
+  key: 'shifter', name: 'Shifter', title: 'the Jelly', role: 'Fighter', kind: 'Melee', weapon: 'Fists and a snail shell', hard: 2, bars: [6, 7, 6, 6],
   base: { hp: 2520, mp: 420, ad: 119, ar: 22, mr: 18, as: 0.86, ms: 4.45, hpr: 10, mpr: 4, range: 1.8 },
   grow: { hp: 168, mp: 50, ad: 9.1, ar: 3.5, mr: 2.6, as: 1.7, hpr: 0.9, mpr: 0.4 },
   wind: 0.36,
@@ -140,7 +140,7 @@ hero(13, {
   ],
   basic(S, u, t, o) { const l = hasSt(t, 'naughty'); if (l && l.v >= 3) { drop(t, 'naughty'); o.x = 80 + 18 * u.lv + 0.4 * u.s.ap; o.xt = 1; cc(S, u, t, 'slow', 1.4, 0.4); fx(S, 'coal', { x: t.x, y: t.y }); } },
 });
-const listed = (S, u, t) => { const l = hasSt(t, 'naughty'); const k = 1 + 0.08 * (l ? l.v : 0); if (H(t) && alive(t)) add(S, u, t, 'naughty', 6, Math.min(3, (l ? l.v : 0) + 1)); return k; };
+const listed = (S, u, t) => { const l = hasSt(t, 'naughty'); const k = 1 + 0.08 * (l ? l.v : 0); if (H(t) && alive(t)) { add(S, u, t, 'naughty', 6, Math.min(3, (l ? l.v : 0) + 1)); fx(S, 'listed', { x: t.x, y: t.y, r: 1, n: (l ? l.v : 0) + 1 }); } return k; };
 ZN.giftbox = { end(S, z) { const u = src(S, z); if (!u) return; fx(S, 'giftpop', { x: z.x, y: z.y, r: z.r }); for (const e of around(S, u, z.x, z.y, z.r)) { hurt(S, u, e, power(u, SK(u, 1), 'd', z.lv) * listed(S, u, e), 1, { skill: 1, aoe: 1 }); cc(S, u, e, 'air', 0.6); } } };
 PR.cane = {
   hit(S, p, t) {
@@ -251,7 +251,7 @@ hero(15, {
   },
 });
 PR.card = { hit(S, p, t) { const u = byId(S, p.src); const c = hasSt(t, 'cardcut'); const again = c && c.v === p.v; hurt(S, u, t, power(u, SK(u, 1), 'd', p.lv) * (again ? 0.5 : 1), 0, { skill: 1, aoe: 1 }); if (!again) { drop(t, 'cardcut'); add(S, u, t, 'cardcut', 0.6, p.v); } fx(S, 'cardhit', { x: t.x, y: t.y }); } };
-PR.dcard = { hit(S, p, t) { const u = byId(S, p.src); if (u) hurt(S, u, t, u.s.ad * 0.45, 0, { skill: 1, proc: 1 }); S.ev.push({ k: 'hit', u: t.id, by: p.src, x: t.x, y: t.y }); } };
+PR.dcard = { hit(S, p, t) { const u = byId(S, p.src); if (u) hurt(S, u, t, u.s.ad * 0.45, 0, { skill: 1, proc: 1 }); S.ev.push({ k: 'hit', u: t.id, by: p.src, x: t.x, y: t.y, p: 1 }); } };
 TM.pet_double = (S, p, u) => { chase(S, p, around(S, p, p.x, p.y, p.s.range).filter((e) => seen(e, p.t) && !(e.k === K.MON && !e.tgt)).sort((a, b) => H(b) - H(a))[0] || p, (e) => { if (e !== p) shoot(S, u, { h: 'dcard', x: p.x, y: p.y, tg: e.id, sp: 16, r: 0.2, z: 1 }); }); };
 TM.cover = (S, u, a) => {
   const got = [];
@@ -267,7 +267,7 @@ TM.dealt = (S, u, a) => {
 
 // ===== 16 · Rime, the Whiteout =====
 hero(16, {
-  key: 'rime', name: 'Rime', title: 'the Whiteout', role: 'Mage', kind: 'Ranged', weapon: 'A staff of old ice', hard: 2, bars: [7, 4, 9, 3],
+  key: 'rime', name: 'Rime', title: 'the Whiteout', role: 'Mage', kind: 'Ranged', weapon: 'Staff of old ice', hard: 2, bars: [7, 4, 9, 3],
   base: { hp: 2220, mp: 520, ad: 106, ar: 16, mr: 17, as: 0.82, ms: 4.3, hpr: 7, mpr: 6.5, range: 5 },
   grow: { hp: 137, mp: 88, ad: 5.6, ar: 3, mr: 2.3, as: 1.2, hpr: 0.6, mpr: 0.8 },
   shot: 13, wind: 0.34, magic: 1, apb: 0.45,

@@ -702,7 +702,7 @@ const MB = [
   { hp: 1500, ad: 80, as: 0.7, range: 1.5, ar: 20, gold: 70, xp: 85, r: 0.75 },
   { hp: 720, ad: 40, as: 0.9, range: 1.2, ar: 8, gold: 38, xp: 42, r: 0.5 },
   { hp: 1100, ad: 0, as: 0.5, range: 1.2, ar: 16, gold: 60, xp: 60, r: 0.6 },
-  { hp: 7600, ad: 215, as: 0.55, range: 2.6, ar: 45, gold: 180, xp: 230, r: 1.35 },
+  { hp: 5000, ad: 160, as: 0.55, range: 2.6, ar: 34, gold: 180, xp: 230, r: 1.35 },
 ];
 function camps(S) {
   S.camp.forEach((c, i) => {
@@ -1439,7 +1439,7 @@ PR.basic = {
   hit(S, p, t) {
     const u = byId(S, p.src);
     if (!u) return;
-    S.ev.push({ k: 'hit', u: t.id, by: u.id, x: t.x, y: t.y });
+    S.ev.push({ k: 'hit', u: t.id, by: u.id, x: t.x, y: t.y, p: 1 });
     HERO[u.h].land ? HERO[u.h].land(S, u, t, p) : basic(S, u, t);
   },
 };
