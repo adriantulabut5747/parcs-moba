@@ -13,12 +13,12 @@ enc = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) 
 J = lambda n: json.load(open('%s/%s.json' % (IN, n)))
 
 
-HALF = dict(ground=((-54.0, 1.0, -20.0, 20.0), (-1.0, 54.0, -20.0, 20.0)), scene=((-62.0, 3.0, -36.0, 28.0), (-3.0, 62.0, -36.0, 28.0)))
+PIECE = ((-62.0, -20.0, -32.0, 26.0), (-21.0, 21.0, -32.0, 26.0), (20.0, 62.0, -32.0, 26.0))   # the picture in three, a little over each other
 
 
 def flat(part, w, reg=None):
     """All pieces of a layer as one picture over the ground's plane. RGBA, colour times alpha, 0..1."""
-    j = json.load(open(IN + '/%s.json' % part)) if os.path.exists(IN + '/%s.json' % part) else dict(tile=13.0, pad=0.6, ppu=44.0, reg=dict(ground=(-54.0, 54.0, -20.0, 20.0), scene=(-62.0, 62.0, -36.0, 28.0)))
+    j = json.load(open(IN + '/%s.json' % part)) if os.path.exists(IN + '/%s.json' % part) else dict(tile=13.0, pad=0.6, ppu=44.0, reg=dict(ground=(-62.0, 62.0, -32.0, 26.0)))
     x0, x1, z0, z1 = reg or j['reg'][part]; k = w / (x1 - x0); h = int(round((z1 - z0) * k)); T, PD, ppu = j['tile'], j['pad'], j['ppu']; A = np.zeros((h, w, 4), np.float32); W = np.zeros((h, w), np.float32); half = T / 2 + PD
     for a in range(-9, 10):
         for b in range(-9, 10):
@@ -50,19 +50,7 @@ def grade(c, sat=1.0, gain=1.0, mid=1.0, toe=1.0):
 
 
 def ground(a):
-    i, w, sfx = a; A, m = flat('ground', w, HALF['ground'][i]); return 'ground%d%s' % (i, sfx), A.shape, save(grade(A[..., :3], **TONE), OUT + '_ground%d%s.webp' % (i, sfx), 80), float((~m).mean())
-
-
-def scen(a):
-    i, w, sfx = a; A, m = flat('scene', w, HALF['scene'][i]); C = bleed(A); return 'scene%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_scene%d%s.webp' % (i, sfx), 80, A[..., 3], alpha_quality=60), float((~m).mean())
-
-
-def mini(w=1080):
-    """The small map: the whole place as the camera sees it, turned so the lane climbs from corner to corner, the way walked lifted out of the wood."""
-    G, _ = flat('ground', w); S, _ = flat('scene', int(w * 124 / 108)); k = w / 108; n = 440; H = 37.0; r, f = np.meshgrid((np.arange(n) + .5) / n * 2 * H - H, H - (np.arange(n) + .5) / n * 2 * H); x = (r + f) * C45; z = (r - f) * C45
-    at = lambda A, x0, z0: np.dstack([ndi.map_coordinates(ndi.gaussian_filter(A[..., c], 0.9), [(z - z0) * k - .5, (x - x0) * k - .5], order=1, mode='constant') for c in range(A.shape[2])])
-    g, s = at(G, -54, -20)[..., :3], at(S, -62, -36); q = s[..., :3] + g * (1 - s[..., 3:]); fr = lay.free_at(x, z); fr = ndi.gaussian_filter(fr, 1.0); lane = np.clip(1 - (np.abs(z) - 4.2) / 1.6, 0, 1) * (fr > 0); q = g * 0.75 + q * 0.25 if False else np.where((fr > -0.1)[..., None], g, q)
-    q = grade(q, 1.12, 1.0, 0.80) * (np.where(fr > 0, 1.18, 0.40) + 0.20 * lane)[..., None]; e = np.clip(1 - np.abs(fr) / 0.32, 0, 1)[..., None]; q = q * (1 - e * 0.55) + np.array([.80, .86, .62]) * e * 0.30; return save(q, OUT + '_mini.webp', 88)
+    i, w, sfx = a; A, m = flat('ground', w, PIECE[i]); C = bleed(A) if (A[..., 3] < 0.99).any() else A[..., :3]; return 'land%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_land%d%s.webp' % (i, sfx), 80), float((~m).mean())
 
 
 def cards(ppu=88.0):
@@ -100,6 +88,20 @@ def reeds():
     return P
 
 
+def stones(Q):
+    """The dozen shapes one after the other, and every rock on the map as a line of ten numbers, kind by kind."""
+    D = np.load(IN + '/stones.npz'); info = json.load(open(IN + '/stones.json')); P, U, I, M, rows, v0, i0, m0 = [], [], [], [], [], 0, 0, 0; g = np.random.default_rng(3)
+    for i, q in enumerate(info):
+        a = np.array(q['avg']); p = D['p%d' % i] * a; f = D['f%d' % i]; P.append(np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1)); U.append(D['u%d' % i]); I.append(f); L = Q[Q[:, 0] == q['k'] * 10 + q['s']]
+        for r in L: rows.append([r[1], r[2], r[3], r[4], r[5] / a[0], r[7] / a[2], r[6] / a[1], r[8], r[9], r[10]])
+        M.append([v0, len(p), i0, f.size, m0, len(L)]); v0 += len(p); i0 += f.size; m0 += len(L)
+    return dict(rp=np.round(np.concatenate(P) * 4000).astype(np.int16), ru=np.round(np.clip(np.concatenate(U), 0, 1) * 65535).astype(np.uint16), ri=np.concatenate(I).astype(np.uint16), rm=np.array(rows, np.float32)), M
+
+
+def shades(Z, res=3):
+    k = res / place.RES; z = lambda a: ndi.zoom(a, k, order=1); a, b, s = z(Z['sr']), z(Z['sl']), z(Z['sk']); return np.clip(np.stack([a * 25, b * 18, s * 255, np.zeros_like(a)], -1) + .5, 0, 255).astype(np.uint8)
+
+
 def air():
     """Where mist lies and where light falls through."""
     g = np.random.default_rng(12); M, R = [], []; F = lay.Fields(2); ok = lambda x, z: F.free[np.clip(((z + 20) * 2).astype(int), 0, F.free.shape[0] - 1), np.clip(((x + 54) * 2).astype(int), 0, F.free.shape[1] - 1)]
@@ -121,8 +123,8 @@ def write(path, chunks, meta):
 
 
 if __name__ == '__main__':
-    what = sys.argv[2].split(',') if len(sys.argv) > 2 else ['ground', 'scene', 'light', 'shape', 'mini']
-    W = [(4096, ''), (2048, '_m')]; jobs = [(ground, (i, *w)) for i in (0, 1) for w in W] * ('ground' in what) + [(scen, (i, *w)) for i in (0, 1) for w in W] * ('scene' in what)
+    what = sys.argv[2].split(',') if len(sys.argv) > 2 else ['ground', 'light', 'shape']
+    W = [(int(os.environ.get('WIDE', 2880)), ''), (1792, '_m')]; jobs = [(ground, (i, *w)) for i in (0, 1, 2) for w in W] * ('ground' in what)
     if jobs:
         with Pool(2) as P: [print(r.get()) for r in [P.apply_async(f, (a,)) for f, a in jobs]]
     if 'light' in what: t = lights(); json.dump(t, open(IN + '/lights.json', 'w')); print('light', t, masks())
@@ -133,5 +135,6 @@ if __name__ == '__main__':
         A = np.array(rows, np.float32); A = A[np.argsort(A[:, 0] - A[:, 2])]; cp = np.round(np.concatenate([A[:, :3] * 400, A[:, 3:4] * 8000], 1)).astype(np.int16); ck = np.stack([A[:, 4], np.clip(128 + A[:, 5] * 40, 0, 255), A[:, 6] * 255, g.integers(0, 256, len(A))], 1).astype(np.uint8); cv = np.clip(A[:, 7:] * 255, 0, 255).astype(np.uint8)
         # one row a sprite: where it lies on the sheet, how big it is, how it stands (0 on the ground, 1 up in a tree, 2 tall grass)
         sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm') else 2 if k[0] == 'reed' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
-        t = json.load(open(IN + '/lights.json')); write(OUT + '.bin', dict(pos=np.round(V / sc * 32767).astype(np.int16), idx=F.astype(np.uint16) if len(V) < 65536 else F.astype(np.uint32), cp=cp, ck=ck, cv=cv), dict(scale=sc, half={k: [list(q) for q in v] for k, v in HALF.items()}, mist=air()[0], rays=air()[1], sp=sp, spm=spm, tint=t[0], sun=[-0.85, 1.18, -0.50], ik=t[3], wild=1)); print('shape', len(V), len(F), 'cards', len(A), 'reeds', len(R), os.path.getsize(OUT + '.bin'))
-    if 'mini' in what: print('mini', mini())
+        t = json.load(open(IN + '/lights.json')); st = stones(Z['Q']); sh = shades(Z)
+        i16 = lambda a, k: np.round(a * k).astype(np.int16); arr = dict(pos=np.round(V / sc * 32767).astype(np.int16), idx=F.astype(np.uint16) if len(V) < 65536 else F.astype(np.uint32), cp=cp, ck=ck, cv=cv, wp=i16(Z['WV'], 400), wu=i16(Z['WU'], 1024), wn=np.round(np.pad(Z['WN'], ((0, 0), (0, 1))) * 127).astype(np.int8), wi=Z['WF'].astype(np.uint16) if len(Z['WV']) < 65536 else Z['WF'].astype(np.uint32), **st[0], sh=sh.reshape(-1, 4))
+        write(OUT + '.bin', arr, dict(scale=sc, piece=[list(p) for p in PIECE], stone=st[1], shw=sh.shape[1], mist=air()[0], rays=air()[1], sp=sp, spm=spm, tint=t[0], sky=t[2], full=t[1], sun=[-0.85, 1.18, -0.50], ik=t[3], wild=1)); print('shape', len(V), len(F), 'wood', len(Z['WF']), 'cards', len(A), 'reeds', len(R), os.path.getsize(OUT + '.bin'))

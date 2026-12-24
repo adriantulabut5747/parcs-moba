@@ -56,6 +56,7 @@ def pick(cond, r, seed, score=None):
 def grad(x, z, e=0.3): return np.stack([free_at(x + e, z) - free_at(x - e, z), free_at(x, z + e) - free_at(x, z - e)], -1) / (2 * e)
 
 
+NV = (4, 3, 1, 5, 10)  # how many looks of each kind the game carries
 # kinds: 0 slab, 1 block, 2 flat, 3 crag, 4 small. A rock: kind, shape, x, z, y, yaw, sx, sy, sz (half-ish extents scale)
 def rocks(seed=7, box=(-58, 58, -27, 27)):
     g = np.random.default_rng(seed); L = []; inb = (XX > box[0]) & (XX < box[1]) & (ZZ > box[2]) & (ZZ < box[3])
@@ -86,6 +87,7 @@ def rocks(seed=7, box=(-58, 58, -27, 27)):
         if n < 0.44: return None
         s = g.uniform(0.28, 0.75) * (1 if f < 0.1 else 0.7); return dict(k=4, s=int(g.integers(10)), x=x, z=z, y=-0.08 * s, yaw=g.uniform(0, 6.28), sx=s * g.uniform(0.9, 1.4), sy=s * g.uniform(0.8, 1.2), sz=s * g.uniform(0.6, 0.95), lean=0, f=f)
     put(pick(inb & (FREE < 0.22) & (FREE > -0.55), 0.95, seed + 4), foot)
+    for q in L: q['s'] %= NV[q['k']]
     return L
 
 

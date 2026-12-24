@@ -57,7 +57,7 @@ def stand(box, M, L, pad=3.0, far=True):
     mesh('land', np.stack([X, -Z, Y], -1).reshape(-1, 3), q[ok], M['land']); return keep
 
 
-def sprout(box, M, L, seed=5, pad=2.0, dens=1.0):
+def sprout(box, M, L, seed=5, pad=2.0, dens=1.0, rocks=True):
     """Moss tufts, ferns, broad leaves and bushes on the rocks and on the land between them."""
     x0, x1, z0, z1 = box; r = np.random.default_rng(seed); fm = flora.leafmats(); S = shapes(); gm = bpy.data.materials.get('grass') or ground.mats()['grass']
     # points on rocks: look for the tops
@@ -67,7 +67,7 @@ def sprout(box, M, L, seed=5, pad=2.0, dens=1.0):
         V, F = S[(q['k'], q['s'])]; A = pose(q); a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; n = np.cross(b - a, c - a); W = np.linalg.inv(A[:, :3]).T; n = n @ W.T; ar = np.linalg.norm(n, axis=1) + 1e-12; n = n / ar[:, None]; k = n[:, 2] > 0.45; 
         if not k.any(): continue
         p = ar[k] / ar[k].sum(); m = int(q['sx'] * q['sy'] * 75 * dens); j = r.choice(np.nonzero(k)[0], m, p=p); u = r.random((m, 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u); P = a[j] + (b - a)[j] * u[:, :1] + (c - a)[j] * u[:, 1:]; PP.append(P @ A[:, :3].T + A[:, 3]); NN.append(n[j])
-    P, N = np.concatenate(PP), np.concatenate(NN)
+    P, N = (np.concatenate(PP), np.concatenate(NN)) if rocks and PP else (np.zeros((0, 3)), np.zeros((0, 3)))
     # and on the land
     G = place.pick((place.XX > x0 - pad) & (place.XX < x1 + pad) & (place.ZZ > z0 - pad) & (place.ZZ < z1 + pad) & (place.FREE < 0.1), 0.24, seed) if False else ground.spread((x0 - pad, x1 + pad, z0 - pad, z1 + pad), 0.13, seed); f = free_at(G[:, 0], G[:, 1]); G = G[(f < 0.05) & (r.random(len(G)) < dens)]; Y = place.land(G[:, 0], G[:, 1]); Q = np.stack([G[:, 0], -G[:, 1], Y - 0.02], 1)
     P = np.concatenate([P, Q]); N = np.concatenate([N, np.tile([0, 0, 1.0], (len(Q), 1))]); onrock = np.arange(len(P)) < len(N) - len(Q)

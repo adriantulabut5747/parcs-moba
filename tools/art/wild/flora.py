@@ -37,7 +37,7 @@ def clump(seed, mat, R=0.8, H=0.7, leaves=420, leaf=0.15, wide=0.36, spiky=0.0, 
     V, F, T = gather(B); return mesh('clump', V, F, mat, {'t': T})
 
 
-def tube(P, R, n=8, seed=0, lump=0.12):
+def tube(P, R, n=8, seed=0, lump=0.12, uv=False):
     """A root or a branch along points P with radii R: (V, F)."""
     P = np.asarray(P, float); m = len(P); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; u = np.array([0, 0, 1.0]) if abs(D[0][2]) < 0.9 else np.array([1.0, 0, 0]); V, F = [], []; r = np.random.default_rng(seed); ph = r.uniform(0, 6, 3)
     for i in range(m):
@@ -47,7 +47,12 @@ def tube(P, R, n=8, seed=0, lump=0.12):
         for k in range(n): F.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
     k0 = len(V); V.append(P[-1] + D[-1] * R[-1] * 0.8)
     for k in range(n): F.append(((m - 1) * n + k, (m - 1) * n + (k + 1) % n, k0))
-    return np.array(V, np.float32), F
+    if not uv: return np.array(V, np.float32), F
+    # the seam's points twice, so bark can run round
+    W = np.array(V[:k0], np.float32).reshape(m, n, 3); W = np.concatenate([W, W[:, :1]], 1); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); rep = max(1, round(TAU * float(np.mean(R)) / 1.1)); U = np.stack(np.broadcast_arrays(np.linspace(0, rep, n + 1)[None], s[:, None] / 1.4), -1); G = []
+    for i in range(m - 1):
+        for k in range(n): a = i * (n + 1) + k; G += [(a, a + 1, a + n + 2), (a, a + n + 2, a + n + 1)]
+    return W.reshape(-1, 3), np.array(G), U.reshape(-1, 2).astype(np.float32)
 
 
 def crown(seed, mat, R=1.6, H=1.35):
@@ -86,10 +91,23 @@ def make(M):
     return O
 
 
-def trunk(q):
+def bark(q, sides=9, steps=8):
+    """The same trunk for the game: few faces, a place on the bark for every corner. (V, F, U)"""
+    keep = tube.__defaults__; got = []; real = globals()['tube']
+    def few(P, R, n=8, seed=0, lump=0.12):
+        m = len(P); big = n >= 16; k = steps if big else (4 if n == 8 else 6); i = np.unique(np.round(np.linspace(0, m - 1, k)).astype(int)); R = np.asarray(R); got.append(real(np.asarray(P)[i], R[i], sides if big else 5, seed, lump, uv=True)); return np.zeros((3, 3)), []
+    globals()['tube'] = few
+    try: trunk(q, only=0)
+    finally: globals()['tube'] = real
+    V, F, U, k = [], [], [], 0
+    for v, f, u in got: V.append(v); F.append(f + k); U.append(u); k += len(v)
+    return np.concatenate(V), np.concatenate(F), np.concatenate(U)
+
+
+def trunk(q, only=None):
     """A living trunk with roots that run out over the ground: (V, F) in Blender's axes, and the same with few faces."""
     r = np.random.default_rng(q['seed']); out = []
-    for few in (0, 1):
+    for few in (0, 1) if only is None else (only,):
         r = np.random.default_rng(q['seed']); L = []; A = np.array([q['x'], -q['z'], q['y'] - 0.3]); B = np.array([q['top'][0], -q['top'][1], q['top'][2] + 0.1]); m = 5 if few else 16; t = np.linspace(0, 1, m); side = np.array([-(B - A)[1], (B - A)[0], 0]); C = A + (B - A) * t[:, None] + np.outer(np.sin(t * PI * 1.6) * 0.10 * q['h'], r.normal(0, 1, 3) * np.array([1, 1, 0])); R = q['r'] * (1.05 - 0.45 * t + 1.1 * np.exp(-t * 9)); L.append(tube(C, R, 6 if few else 16, q['seed'], 0.10))
         for i in range(2 + (q['r'] > 0.3) * 1):  # limbs under the leaves
             a = r.uniform(0, TAU); k = 0.7 + 0.1 * i; p = A + (B - A) * k; d = np.array([math.cos(a), math.sin(a), 0.55]); s = np.linspace(0, 1, 3 if few else 7)[:, None]; L.append(tube(p + d * s * q['h'] * 0.26, q['r'] * (0.45 - 0.3 * s[:, 0]), 4 if few else 8, i))

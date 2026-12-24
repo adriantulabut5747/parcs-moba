@@ -26,22 +26,38 @@ def normals(V, F):
 
 
 def build():
-    reset(1); S = scene.shapes(); L = [q for q in place.rocks() if q['k'] != 4]; low = {}; parts = []
+    """The land as squares and the trunks as bark-wound tubes; the rocks only as they throw shade."""
+    reset(1); S = scene.shapes(); L = [q for q in place.rocks() if q['k'] != 4]; low = {}; rock = []
     for q in L:
         k = (q['k'], q['s'])
-        if k not in low: low[k] = slim(*whole_ones(*rough(*k)), FACES if q['k'] != 2 else FACES * 0.7)
-        V, F = low[k]; A = scene.pose(q); W = V @ A[:, :3].T + A[:, 3]; N, n = normals(W, F); W = W + N * 0.13
-        # below the land or turned away for good: nobody ever sees it
-        g = place.land(W[:, 0], -W[:, 1]); f = place.free_at(W[:, 0], -W[:, 1]); under = W[:, 2] < np.where(f < 0, g - 0.25, -0.02); keep = (n @ TOEYE > -0.42) & ~under[F].all(1); parts.append((W, F[keep], 1))
-    say('rocks', len(L), sum(len(f) for _, f, _ in parts))
-    # the land, as squares
-    r = 1.0; x0, x1, z0, z1 = -62, 62, -36, 28; w, h = int((x1 - x0) / r) + 1, int((z1 - z0) / r) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.10, -0.05); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); ok = (f.ravel()[c].min(1) < -0.02); c = c[ok]
-    V = np.stack([X, -Z, Y], -1).reshape(-1, 3).astype(np.float32); u, inv = np.unique(c, return_inverse=True); c = inv.reshape(-1, 4); parts.append((V[u], np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]]), 0)); say('land', len(c) * 2)
-    P, T = place.plants(L, S); m = 0
-    for q in T:
-        q['land'] = lambda x, z: float(place.land(x, z)); _, (V, F) = flora.trunk(q); V = np.array(V, np.float32); t = np.array([(p[0], p[a], p[a + 1]) for p in F for a in range(1, len(p) - 1)], np.int32); N, n = normals(V, t); V = V + N * 0.05; keep = n @ TOEYE > -0.42; parts.append((V, t[keep], 2)); m += keep.sum()
-    say('trunks', len(T), m)
-    return parts, P, L
+        if k not in low: low[k] = slim(*whole_ones(*rough(*k)), 60)
+        V, F = low[k]; A = scene.pose(q); rock.append((V @ A[:, :3].T + A[:, 3], F, 1))
+    r = 0.8; x0, x1, z0, z1 = -62, 62, -32, 26; w, h = int(round((x1 - x0) / r)) + 1, int(round((z1 - z0) / r)) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.06, -0.05); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); c = c[f.ravel()[c].min(1) < -0.02]
+    V = np.stack([X, -Z, Y], -1).reshape(-1, 3).astype(np.float32); u, inv = np.unique(c, return_inverse=True); c = inv.reshape(-1, 4)
+    # a corner whose middle lies on the short way across keeps ridges sharp
+    a, b = np.abs(V[u][c[:, 0], 2] - V[u][c[:, 2], 2]), np.abs(V[u][c[:, 1], 2] - V[u][c[:, 3], 2]); t = np.where((a <= b)[:, None], c[:, [0, 1, 2, 0, 2, 3]], c[:, [0, 1, 3, 1, 2, 3]]).reshape(-1, 3); land = (V[u], t, 0); say('land', len(t))
+    P, T = place.plants(L, S); wood = []
+    for q in T: q['land'] = lambda x, z: float(place.land(x, z)); v, t, uv = flora.bark(q, 9 if q['r'] > 0.3 else 7, 8); wood.append((v, t, uv))
+    say('trunks', len(T), sum(len(t) for _, t, _ in wood)); return land, rock, wood, P, L, S
+
+
+def shade(L, S, P, wood):
+    """For every spot: up to which height the rocks keep the sun off, up to which height leaves do, and how much sky it sees."""
+    from scipy import ndimage as ndi
+    R = place.RES; H = place.tops(L, S)[0]; X, Z = place.XX, place.ZZ; G = np.zeros_like(H); d = np.array([-0.85, -0.50]); tan = 1.18 / np.linalg.norm(d); d = d / np.linalg.norm(d)
+    for q in P:
+        sx, sy = place.SIZE[q['kind']]; tree = q['kind'] in ('crown', 'palm'); r = sx * q['s'] * (0.92 if tree else 0.7); i0, i1 = int((q['x'] - r - place.BX[0]) * R), int((q['x'] + r - place.BX[0]) * R) + 2; j0, j1 = int((q['z'] - r - place.BX[2]) * R), int((q['z'] + r - place.BX[2]) * R) + 2; sl = np.s_[max(0, j0):max(0, j1), max(0, i0):max(0, i1)]; e = np.hypot(X[sl] - q['x'], Z[sl] - q['z']) / r
+        G[sl] = np.maximum(G[sl], np.where(e < 1, q['y'] + sy * q['s'] * (0.55 if tree else 0.75) * np.sqrt(np.maximum(0, 1 - e * e)), 0))
+    def cast(A):
+        o = np.zeros_like(A)
+        for t in np.arange(0.35, 15, 0.25): o = np.maximum(o, place.samp(A, (X + d[0] * t).ravel(), (Z + d[1] * t).ravel()).reshape(A.shape) - t * tan)
+        return ndi.gaussian_filter(np.maximum(0, o), 0.6)
+    top = np.maximum(H, G * 0.8); land = place.land(X, Z); sky = np.zeros_like(H); n = 12
+    for k in range(n):
+        a = TAU * (k + .5) / n; hz = np.zeros_like(H)
+        for t in (0.5, 1.0, 1.6, 2.4, 3.4, 4.8, 6.5): hz = np.maximum(hz, (place.samp(top, (X + math.cos(a) * t).ravel(), (Z + math.sin(a) * t).ravel()).reshape(H.shape) - np.maximum(0, land)) / t)
+        sky += 1 / (1 + hz * hz) / n
+    return cast(H), cast(G), np.clip(ndi.gaussian_filter(sky, 0.8), 0, 1), land
 
 
 def lit(parts, P):
@@ -62,9 +78,12 @@ def lit(parts, P):
 
 
 if __name__ == '__main__':
-    parts, P, L = build(); vis = lit(parts, P); say('sun on cards', vis.mean())
-    V = np.concatenate([v for v, f, k in parts]); o = np.cumsum([0] + [len(v) for v, f, k in parts]); F = np.concatenate([f + a for (v, f, k), a in zip(parts, o)]); u, inv = np.unique(F, return_inverse=True); V = V[u]; F = inv.reshape(-1, 3)
+    land, rock, wood, P, L, S = build(); vis = lit(rock + [land] + [(v, t, 2) for v, t, _ in wood], P); say('sun on cards', vis.mean())
+    a, b, k, ld = shade(L, S, P, wood); say('shade', a.max(), b.max(), k.mean())
     kinds = sorted({(q['kind'], v) for q in P for v in range(place.VAR[q['kind']])}); ix = {k: i for i, k in enumerate(kinds)}
-    C = np.array([(q['x'], q['y'], q['z'], q['s'], ix[q['kind'], q['v']], q['hue'], q['k']) for q in P], np.float32)
-    B = place.MAP['brush'] if hasattr(place, 'MAP') else []
-    np.savez(OUT + '/shape.npz', V=np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1).astype(np.float32), F=F.astype(np.uint32), C=C, vis=vis); json.dump(dict(kinds=kinds), open(OUT + '/shape.json', 'w')); say('verts', len(V), 'tris', len(F), 'cards', len(C))
+    C = np.array([(q['x'], q['y'], q['z'], q['s'], ix[q['kind'], q['v']], q['hue'], q['k']) for q in P], np.float32); g = np.random.default_rng(31)
+    Q = np.array([(q['k'] * 10 + q['s'], q['x'], q['y'], q['z'], q['yaw'], q['sx'], q['sy'], q['sz'], q['lean'], g.normal(), max(0, float(place.land(q['x'], q['z'])))) for q in L], np.float32)
+    up = lambda V: np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1).astype(np.float32); o = np.cumsum([0] + [len(v) for v, _, _ in wood]); WV = np.concatenate([v for v, _, _ in wood]); WF = np.concatenate([t + a for (_, t, _), a in zip(wood, o)]); WU = np.concatenate([u for _, _, u in wood])
+    # smooth over the seam too
+    fn = np.cross(WV[WF[:, 1]] - WV[WF[:, 0]], WV[WF[:, 2]] - WV[WF[:, 0]]); _, same = np.unique(np.round(WV * 500).astype(np.int64), axis=0, return_inverse=True); same = same.ravel(); N = np.zeros((same.max() + 1, 3)); [np.add.at(N, same[WF[:, i]], fn) for i in range(3)]; N = N[same]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+    np.savez(OUT + '/shape.npz', V=up(land[0]), F=land[1].astype(np.uint32), C=C, vis=vis, Q=Q, WV=up(WV), WF=WF.astype(np.uint32), WU=WU, WN=up(N), sr=a.astype(np.float32), sl=b.astype(np.float32), sk=k.astype(np.float32)); json.dump(dict(kinds=kinds), open(OUT + '/shape.json', 'w')); say('land', len(land[1]), 'wood', len(WF), 'rocks', len(Q), 'cards', len(C))

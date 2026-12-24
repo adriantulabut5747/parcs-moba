@@ -373,7 +373,7 @@ export class Vfx {
       const tg = u.tgt && this.E(u.tgt), rg = v.range || 7.2;
       if (foe && me && !me.dead) { const d = Math.hypot(me.x - u.x, me.y - u.y); if (d < rg + 3) mk.add(MK.range, e.x, e.y, 0, rg, rg, u.tgt === v.my ? C.red : C.amber, (u.tgt === v.my ? 1 : 0.65) * Math.min(1, (rg + 3 - d) / 1.5)); }
       if (tg && tg.k === K.HERO && tg.on) fx.rope({ x: e.x, y: h, z: e.y, x2: tg.sx, y2: 0.9, z2: tg.sy, w: 0.05, c: C.red, kind: 1, life: 1e-4, a: 0.7 + 0.3 * sin(t * 20) });
-      if (u.sh > 0) fx.sp.add(e.x, 0.07, e.y, t * 0.25, 2.15, 2.15, F.circle, 1, GOLD[0], GOLD[1], GOLD[2], 0.5, 1, 0, 0.4, 0.02);
+      if (u.sh > 0) { if (v.L.wild) mk.add(MK.ring, e.x, e.y, 0, 1.9, 1.9, c, 0.34); else fx.sp.add(e.x, 0.07, e.y, t * 0.25, 2.15, 2.15, F.circle, 1, GOLD[0], GOLD[1], GOLD[2], 0.5, 1, 0, 0.4, 0.02); }
       const sh = 1 - u.hp / u.mhp; if (sh > 0.5) this.every('br' + e.id, dt, sh * 6, () => fx.put({ x: e.x + rr(-0.7, 0.7), y: rr(0.8, 2.8), z: e.y + 0.6, vy: 1, f: R() < 0.5 ? F.flame : F.smoke, s: [0.3, 0.6], c: R() < 0.5 ? C.fire : C.dark, add: R() < 0.5 ? 0.8 : 0, life: 0.7, ero: 0.6 }));
     }
   }
