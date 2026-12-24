@@ -8,9 +8,9 @@ import { HERO } from './registry.js';
 
 export const LEVELS = [
   { name: 'Easy', line: 'Slow hands. Good for learning a hero.', lag: 24, aim: 1.6, skill: 0.3, last: 0.35, dodge: 0, brave: 0.72, jungle: 0, combo: 0.3 },
-  { name: 'Normal', line: 'Plays the lane and picks its fights.', lag: 13, aim: 0.8, skill: 0.62, last: 0.68, dodge: 0.2, brave: 0.95, jungle: 0.6, combo: 0.7 },
-  { name: 'Hard', line: 'Farms well, trades well, comes for you when you’re low.', lag: 7, aim: 0.35, skill: 0.9, last: 0.92, dodge: 0.55, brave: 1.05, jungle: 1, combo: 1 },
-  { name: 'Legend', line: 'Quick, patient and rude about your mistakes.', lag: 3, aim: 0.12, skill: 1, last: 1, dodge: 0.85, brave: 1.12, jungle: 1, combo: 1 },
+  { name: 'Normal', line: 'Plays the lane and picks its fights.', lag: 13, aim: 0.8, skill: 0.62, last: 0.68, dodge: 0.2, brave: 1.02, jungle: 0.6, combo: 0.7 },
+  { name: 'Hard', line: 'Farms well, trades well, comes for you when you’re low.', lag: 7, aim: 0.35, skill: 0.9, last: 0.92, dodge: 0.55, brave: 1.16, jungle: 1, combo: 1 },
+  { name: 'Legend', line: 'Quick, patient and rude about your mistakes.', lag: 3, aim: 0.12, skill: 1, last: 1, dodge: 0.85, brave: 1.22, jungle: 1, combo: 1 },
 ];
 // How each skill wants to be used. w: poke (whenever in range), hold (control), in (to close the gap), self (when they're this near),
 // kill (only when it could finish or they're low), out (saves you). d: how near. hp: only when theirs is under this.
@@ -26,6 +26,17 @@ const USE = {
   kalpe: [{ w: 'poke' }, { w: 'in', d: 6, out: 1 }, { w: 'kill', hp: 0.62, d: 7 }],
   calli: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.72, d: 9 }],
   henry: [{ w: 'poke' }, { w: 'self', d: 2.6 }, { w: 'kill', hp: 0.75, d: 7 }],
+  allam: [{ w: 'in', d: 5.4, out: 1 }, { w: 'poke' }, { w: 'self', d: 5, hp: 0.85 }],
+  shifter: [{ w: 'in', d: 6, out: 1 }, { w: 'self', d: 2.7, out: 1 }, { w: 'kill', hp: 0.85, d: 7 }],
+  santa: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.8, d: 10 }],
+  aquilles: [{ w: 'hold', re: (S, u, h, d, fight) => fight && d > 2.4 }, { w: 'self', d: 3 }, { w: 'kill', hp: 0.85, d: 8 }],
+  euan: [{ w: 'poke' }, { w: 'aside', d: 4, out: 1 }, { w: 'kill', hp: 0.65, d: 7.5 }],
+  rime: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.85, d: 6.5 }],
+  tether: [{ w: 'poke', re: (S, u, h, d, fight) => fight && d > 2 }, { w: 'in', d: 6.5, out: 1 }, { w: 'kill', hp: 0.7, d: 3.6 }],
+  seedea: [{ w: 'poke' }, { w: 'aside', d: 3.4, out: 1 }, { w: 'kill', hp: 0.8, d: 9 }],
+  cassio: [{ w: 'self', d: 3.2 }, { w: 'in', d: 5.6, out: 1 }, { w: 'kill', hp: 0.85, d: 6, re: (S, u, h, d) => d < 3.6 && u.rc[2] < 75 }],
+  dextar: [{ w: 'poke', re: (S, u, h, d, fight) => fight }, { w: 'in', d: 4.4, out: 1, re: (S, u, h, d, fight) => fight && d < 4.6 }, { w: 'kill', hp: 0.65, d: 2.8 }],
+  vi: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.8, d: 6.8 }],
 };
 export const setUse = (k, v) => (USE[k] = v);
 const isB = (e) => e.k === K.TOWER || e.k === K.CORE;
@@ -163,7 +174,7 @@ function decide(S, u, B, h) {
     if (mt) edge *= 1.35;
   } else edge = 9;
   B.edge = edge;
-  const low = hp < 0.24 || (hp < 0.36 && edge < 0.9);
+  const low = hp < 0.2 || (hp < 0.34 && edge < 0.9);
   if (B.mode === 'flee' && hp < 0.6 && !(edge > 1.7 && sees)) return; // see it through
   if (low && !(sees && d < 7 && B.kill < 0.45 && edge > 1.05)) return void (B.mode = 'flee');
   if (sees && d < 9.5 && edge > 1.06 && (hp > 0.35 || edge > 1.6)) return void (B.mode = 'fight');
@@ -173,6 +184,10 @@ function decide(S, u, B, h) {
   const lane = lanes(S, u);
   const m = getMap(S.map);
   if (L.jungle && u.lv >= 2 && hp > 0.5 && B.r() < L.jungle) {
+    // A wave of ours at their tower is worth more than any camp: go and hit it.
+    const next = S.u.find((b) => b.t !== u.t && isB(b) && !b.dead && !shut(S, b));
+    const siege = next && lane.ours >= 2 && (next.x - lane.front) * way < 16 && (h.dead || !sees || edge > 0.7);
+    if (siege) return void (B.mode = 'lane');
     const lull = h.dead > sec(6) || lane.front * way > 4 || (!lane.theirs && lane.front * way > -14);
     let best = -1;
     let bs = 99;
@@ -270,7 +285,7 @@ function lead(u, h, B, sp, wind) {
   const k = L.aim > 1 ? 0.35 : 0.85;
   return [h.x + Math.cos(h.f) * v * t * k + e, h.y + Math.sin(h.f) * v * t * k + e2];
 }
-const SPEED = { rico: 19, long: 34, net: 14, slide: 12, lash: 12, reel: 17, snuff: 18, fetch: 13, wind: 15, star: 16, tide: 11, gate: 13 };
+const SPEED = { rico: 19, long: 34, net: 14, slide: 12, lash: 12, reel: 17, snuff: 18, fetch: 13, wind: 15, star: 16, tide: 11, gate: 13, deck: 18, cane: 15, spear: 19, line: 20, blade: 19, spikes: 17, lance: 22, tidecall: 11, roll: 13, rev: 14 };
 
 function skills(S, u, B, h, d, mode) {
   if (S.tick < B.wait || u.cast || u.dash) return null;
@@ -329,6 +344,7 @@ function skills(S, u, B, h, d, mode) {
       case 'self': ok = fight && d < q.d; break;
       case 'buff': ok = fight && d < q.d; break;
       case 'kill': ok = (fight || hh < 0.3) && ad < q.d + 0.5 && !(q.min && d < q.min); break;
+      case 'aside': if (fight && d < q.d) return [i + 1, u.x - way * 1.6, u.y + (u.y > 0 ? -4 : 4), 0]; break;
       case 'canopy': {
         const z = S.zn.find((k) => k.h === 'brolly' && k.src === u.id);
         ok = fight && z && dist(z, h) < 2.6 && (hh < 0.6 || d > 5.5);
@@ -344,7 +360,7 @@ function skills(S, u, B, h, d, mode) {
     if (!ok) continue;
     if (danger(S, u, ax, ay) && sk.moves && !(hh < 0.25)) continue;
     // Creeps in the way of a shot that stops
-    if ((sk.key === 'net' || sk.key === 'reel' || sk.key === 'snuff' || sk.key === 'rico') && blockedLine(S, u, ax, ay, sk.key === 'net' ? 0.6 : 0.45, d)) continue;
+    if ((sk.key === 'net' || sk.key === 'reel' || sk.key === 'snuff' || sk.key === 'rico' || sk.key === 'line' || sk.key === 'blade') && blockedLine(S, u, ax, ay, sk.key === 'net' ? 0.6 : 0.45, d)) continue;
     B.wait = S.tick + Math.round((sk.wind || 0.1) * TICK) + 3 + Math.round((1 - L.combo) * 30);
     return [i + 1, ax, ay, h.id];
   }

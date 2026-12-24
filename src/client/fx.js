@@ -11,6 +11,8 @@ export const C = {
   gold: col('#ffc24a'), amber: col('#ff9a2e'), white: col('#fff4e0'), fire: col('#ff6a1e'), red: col('#ff3b2a'), blood: col('#b3121c'), blue: col('#5cb8ff'), sea: col('#39c6d8'), deep: col('#1673a8'), foam: col('#dff6ff'), ink: col('#0c0b14'), inkb: col('#2b2f55'), dark: col('#15141c'), smoke: col('#6d6a72'), dust: col('#b8a58a'), stone: col('#8d8272'), moss: col('#6f9a3a'), leaf: col('#86b84a'), root: col('#6b4a2c'), pink: col('#ff8fa8'), petal: col('#ffb3bd'), paper: col('#f4e6c8'), volt: col('#8fe4ff'), heal: col('#7dff9a'), silver: col('#dfe8f2'), steel: col('#b9c8da'), crow: col('#23202e'), brass: col('#d8a24a'), wood: col('#9a6a3c'),
 };
 
+// how much of a glow is light on top (1) and how much covers what is behind it (0): bright maps need cover, or everything burns to white
+export const ADD = { value: 1 };
 const LOOKV = /* glsl */`
   attribute vec4 iP, iS, iC, iF; attribute vec3 iD; varying vec2 vU; varying vec4 vC, vF; varying vec2 vQ;
   void main(){
@@ -24,10 +26,11 @@ const LOOKV = /* glsl */`
     float f=iS.z; vec2 cell=vec2(mod(f,8.),floor(f/8.)); vec2 g=q*.5+.5; vU=(cell+vec2(g.x,1.-g.y)*.984+.008)/vec2(8.,6.);
     vec4 e=viewMatrix*vec4(w,1.); e.xyz*=1.-iF.w/max(1.,length(e.xyz)); gl_Position=projectionMatrix*e; }`;
 const LOOKF = /* glsl */`
-  uniform sampler2D t; varying vec2 vU; varying vec4 vC, vF;
+  uniform sampler2D t; uniform float uAdd; varying vec2 vU; varying vec4 vC, vF;
   void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a; if(vF.y>0.) a*=smoothstep(vF.y-.22,vF.y,k.b); if(a<.004) discard;
-    vec3 c=mix(vC.rgb*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),vec3(1.,.97,.92)*max(1.,max(vC.r,max(vC.g,vC.b))),k.g*vF.z);
-    gl_FragColor=vec4(c*a,a*(1.-vF.x));\n#include <tonemapping_fragment>\n
+    float ad=vF.x*uAdd, hot=k.g*k.g*vF.z*(.55+.45*uAdd); vec3 q=vC.rgb*mix(.72,1.,uAdd);
+    vec3 c=mix(q*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),mix(q,vec3(1.,.97,.92)*max(1.,max(q.r,max(q.g,q.b))),.8),hot);
+    gl_FragColor=vec4(c*a,a*(1.-ad));\n#include <tonemapping_fragment>\n
     #include <colorspace_fragment> }`;
 
 class Sprites {
@@ -36,7 +39,7 @@ class Sprites {
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const b = this.b = new THREE.InstancedInterleavedBuffer(this.d = new Float32Array(max * 19), 19, 1); b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iS', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(b, 4, 8)); g.setAttribute('iF', new THREE.InterleavedBufferAttribute(b, 4, 12)); g.setAttribute('iD', new THREE.InterleavedBufferAttribute(b, 3, 16));
-    const m = this.m = new THREE.ShaderMaterial({ uniforms: { t: { value: tex } }, vertexShader: LOOKV, fragmentShader: LOOKF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, premultipliedAlpha: true, side: THREE.DoubleSide });
+    const m = this.m = new THREE.ShaderMaterial({ uniforms: { t: { value: tex }, uAdd: ADD }, vertexShader: LOOKV, fragmentShader: LOOKF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, premultipliedAlpha: true, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   add(x, y, z, rot, w, h, f, mode, r, g, b, a, add, ero, heat, z0, dx = 0, dy = 0, dz = 0) {
@@ -54,15 +57,15 @@ class Ribbons {
     for (const [k, a, n] of [['position', this.p, 3], ['aC', this.c, 4], ['aU', this.u, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(this.ix, 1).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({
-      uniforms: { t: { value: tex }, uNoise: { value: null }, uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { t: { value: tex }, uAdd: ADD, uNoise: { value: null }, uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec4 aC; attribute vec3 aU; varying vec4 vC; varying vec3 vU; void main(){ vC=aC; vU=aU; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
       // kind 0: a blade's sweep (bright lip, torn tail) · 1: soft beam · 2: rope · 3: dark ink or smoke
-      fragmentShader: `uniform sampler2D uNoise; uniform float uT; varying vec4 vC; varying vec3 vU; void main(){ float k=vU.z, v=vU.y, a=vC.a, add=1.; vec3 c=vC.rgb;
+      fragmentShader: `uniform sampler2D uNoise; uniform float uT, uAdd; varying vec4 vC; varying vec3 vU; void main(){ float k=vU.z, v=vU.y, a=vC.a, add=1.; vec3 c=vC.rgb;
         if(k<.5){ float n=texture2D(uNoise,vec2(vU.x*.8-uT*.6,v*.9)).b; float lip=smoothstep(.70,.96,v); a*=pow(v,1.6)*(.35+.85*n)*smoothstep(1.,.965,v); c=mix(c,vec3(1.,.97,.92)*1.25,lip*.75); a=min(1.,a*(1.+lip)); }
         else if(k<1.5){ float e=1.-abs(v*2.-1.); a*=e*e; c=mix(c,vec3(1.3),smoothstep(.6,1.,e)); }
         else if(k<2.5){ float e=abs(v*2.-1.); a*=smoothstep(1.,.8,e); c*=.55+.6*(1.-e)+.25*sin(vU.x*70.+v*5.); add=0.; }
         else { float n=texture2D(uNoise,vec2(vU.x*.7-uT*.2,v*.8)).b; float e=1.-abs(v*2.-1.); a*=smoothstep(.0,.5,e+n*.6-.35); add=0.; }
-        if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-add));\n#include <tonemapping_fragment>\n
+        if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-add*uAdd));\n#include <tonemapping_fragment>\n
         #include <colorspace_fragment> }`,
     });
     this.m = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
@@ -86,29 +89,39 @@ class Ribbons {
 }
 
 // Marks on the ground, cut from distance formulas so they stay sharp.
-export const MK = { disc: 0, ring: 1, line: 2, cone: 3, range: 4, foot: 5, bar: 6 };
+export const MK = { disc: 0, ring: 1, line: 2, cone: 3, range: 4, foot: 5, bar: 6, water: 7 };
 class Marks {
   constructor(max = 48) {
     this.max = max; this.n = 0; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const b = this.b = new THREE.InstancedInterleavedBuffer(this.d = new Float32Array(max * 16), 16, 1); b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('a', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('b', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('c', new THREE.InterleavedBufferAttribute(b, 4, 8)); g.setAttribute('d', new THREE.InterleavedBufferAttribute(b, 4, 12));
     const m = this.m = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uNoise: { value: null } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      uniforms: { uT: { value: 0 }, uAdd: ADD, uNoise: { value: null } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: `attribute vec4 a,b,c,d; varying vec2 q; varying vec4 B,K; varying float kind, fill; void main(){ kind=b.w; K=c; B=b; fill=d.x; vec2 h=b.xy; vec2 p=position.xz*h; q=position.xz*h; float s=sin(a.w),k=cos(a.w); vec3 w=vec3(a.x+p.x*k-p.y*s,a.y,a.z+p.x*s+p.y*k); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-      fragmentShader: `uniform float uT; uniform sampler2D uNoise; varying vec2 q; varying vec4 B,K; varying float kind, fill;
+      fragmentShader: `uniform float uT, uAdd; uniform sampler2D uNoise; varying vec2 q; varying vec4 B,K; varying float kind, fill;
         float sm(float a,float b,float x){ return smoothstep(a,b,x); }
         void main(){ float a=0., w=max(fwidth(q.x),.012), g=0.; vec2 h=B.xy; float n=texture2D(uNoise,q*.11+uT*.03).b;
-          if(kind<1.5){ float r=length(q)/h.x, e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-.045-e*2.,1.-.03,r); float in1=sm(1.,1.-e*1.5,r);
+          if(kind<1.5){ float r=length(q)/h.x, e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-.03-e*2.,1.-.018,r); float in1=sm(1.,1.-e*1.5,r);
             float t=atan(q.y,q.x); float dash=step(.12,fract(t/6.28318*24.+uT*.12)); float rim2=sm(.90,.89,r)*sm(.878,.888,r)*dash;
-            float f=fill>=0.?sm(fill,fill-.03,r):1.; a=rim*.95+rim2*.6+in1*(.10+.20*r*r*r)*(.7+.6*n)+in1*f*step(0.,fill)*.22+(fill>=0.?sm(fill+.012,fill,r)*sm(fill-.03,fill-.005,r)*in1*.8:0.); g=rim+rim2;
+            float f=fill>=0.?sm(fill,fill-.03,r):1.; a=rim*.95+rim2*.5+in1*(.02+.20*pow(r,6.))*(.5+1.*n)+in1*f*step(0.,fill)*(.03+.15*r*r)*(.55+.9*n)+(fill>=0.?sm(fill+.012,fill,r)*sm(fill-.03,fill-.005,r)*in1*.8:0.); g=rim+rim2;
             if(kind>.5){ a=rim+in1*r*r*r*r*.18; } }
           else if(kind<2.5){ float x=q.x/h.x*.5+.5; float y=abs(q.y)/h.y; float e=w/h.y; float tip=1.-sm(.93,1.,x+y*.05); float side=sm(1.,1.-e*1.6,y)*sm(.86-e*2.,.93,y);
             float chev=fract((q.x-abs(q.y)*.55)*.42-uT*.9); chev=sm(.0,.12,chev)*sm(.42,.30,chev); a=(sm(1.,1.-e*1.5,y)*(.13+.10*y+chev*.16)+side*.85)*sm(0.,.10,x)*tip; float head=sm(1.,.97,x)*sm(.955,.97,x)*sm(1.,.95,y); a=max(a,head*.9*tip); g=side+head+chev*.3; }
           else if(kind<3.5){ float r=length(q)/h.x; float t=abs(atan(q.y,q.x)); float an=B.z; float e=w/h.x; float in1=sm(1.,1.-e*1.5,r)*sm(an,an-e*1.5/max(r,.05),t); float rim=in1*max(sm(.955-e,.97,r),sm(an-.05/max(r,.1),an-.03/max(r,.1),t)); a=in1*(.12+.18*r*r)+rim*.8*sm(.03,.12,r); g=rim; }
           else if(kind<4.5){ float r=length(q)/h.x; float e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-e*2.5-.004,1.-e*1.5,r); a=rim*.75+sm(1.,.9,r)*sm(.82,1.,r)*.10; g=rim; }
           else if(kind<5.5){ float r=length(q)/h.x; float t=atan(q.y,q.x); float seg=step(.20,abs(fract(t/1.5708+.5)-.5)*2.*1.); float rim=sm(1.,.95,r)*sm(.80,.86,r); a=rim*(.45+.55*seg)+sm(.86,.1,r)*.10; g=rim; }
+          else if(kind>6.5){ // standing water: a deep body, light netting on the floor of it, a torn lip of foam
+            float r=length(q)/h.x, t=atan(q.y,q.x), T=uT; vec2 sw=vec2(cos(T*.35),sin(T*.35)); vec2 p=q*.23; float n1=texture2D(uNoise,p*1.3+vec2(T*.05,-T*.03)).b, n2=texture2D(uNoise,vec2(p.x*sw.x-p.y*sw.y,p.x*sw.y+p.y*sw.x)*1.2-vec2(T*.04,T*.045)+.37).b;
+            float ed=r+(n1-.5)*.13; float body=sm(1.,.955,ed); if(body<.004) discard;
+            float net=1.-abs(n1-n2)*7.5; net=sm(.25,1.,net); float net2=sm(.80,1.,1.-abs(n1+n2-1.)*6.);
+            float lip=sm(.84,.965,ed)*body*(.55+.45*sm(.35,.6,n2)); float in2=sm(.70,.80,ed)*sm(.88,.80,ed)*sm(.5,.62,n1);
+            float deep=sm(.95,.15,r); vec3 c=mix(K.rgb*.62,K.rgb*.20,deep); c+=K.rgb*(net*.55+net2*.25)*(.45+.55*r); c=mix(c,vec3(.80,.95,.97),clamp(lip*.92+in2*.45,0.,1.)); c+=vec3(.9,1.,1.)*pow(net*net2,3.)*.7;
+            a=body*mix(.70,.90,max(deep*.8,lip))*K.a; gl_FragColor=vec4(c*a,a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return; }
           else { float x=q.x/h.x, y=abs(q.y)/h.y; a=sm(1.,.8,y)*sm(1.,.98,abs(x))*(.2+.5*y); g=a; }
-          a*=K.a; if(a<.004) discard; vec3 c=mix(K.rgb,vec3(1.,.98,.94),g*.35); gl_FragColor=vec4(c*a,a*.55);\n#include <tonemapping_fragment>\n
+          a*=K.a; if(a<.004) discard; vec3 c=mix(K.rgb*mix(.62,1.,uAdd),vec3(1.,.98,.94),g*.30); gl_FragColor=vec4(c*a,a*(1.-.5*uAdd));\n#include <tonemapping_fragment>\n
           #include <colorspace_fragment> }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12;
@@ -208,7 +221,7 @@ export class Fx {
     const L = this.lights, U = this.U; let w = 0;
     for (const l of L) { l.t += dt; if (l.t < l.life && l.life > 0) L[w++] = l; } L.length = w;
     const now = L.map((l) => [l.k * (1 - l.t / l.life) ** 1.4, l]).sort((a, b) => b[0] * b[1].r - a[0] * a[1].r);
-    for (let i = 0; i < U.uLP.value.length; i++) { const e = now[i], p = U.uLP.value[i], c = U.uLC.value[i]; if (!e) { p.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } const l = e[1]; p.set(l.x + (l.fol ? l.fol.x : 0), l.y, l.z + (l.fol ? l.fol.z : 0), l.r); c.set(l.c[0], l.c[1], l.c[2]).multiplyScalar(e[0]); }
+    for (let i = 0; i < U.uLP.value.length; i++) { const e = now[i], p = U.uLP.value[i], c = U.uLC.value[i]; if (!e) { p.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } const l = e[1]; p.set(l.x + (l.fol ? l.fol.x : 0), l.y, l.z + (l.fol ? l.fol.z : 0), l.r); c.set(l.c[0], l.c[1], l.c[2]).multiplyScalar(e[0] * (0.3 + 0.7 * ADD.value)); }
   }
 }
 export { R as rnd, rr };

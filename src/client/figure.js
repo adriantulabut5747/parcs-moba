@@ -79,7 +79,7 @@ export function figureMaterial(tex, o = {}) {
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uVis;'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= uAmb; reflectedLight.indirectSpecular *= .35 + .65 * uAmb;
-        for (int i = 0; i < 4; i++) { vec3 d = uLP[i].xyz - vWp; float l2 = dot(d, d), r = uLP[i].w, q = saturate(1. - l2 / (r * r)); if (q > 0.) { vec3 l = (viewMatrix * vec4(d * inversesqrt(l2 + .01), 0.)).xyz; reflectedLight.directDiffuse += uLC[i] * q * q * material.diffuseColor * (.25 + .75 * saturate(dot(normal, l))); } }`)
+        vec3 lsum = vec3(0.); for (int i = 0; i < 4; i++) { vec3 d = uLP[i].xyz - vWp; float l2 = dot(d, d), r = uLP[i].w, q = saturate(1. - l2 / (r * r)); if (q > 0.) { vec3 l = (viewMatrix * vec4(d * inversesqrt(l2 + .01), 0.)).xyz; lsum += uLC[i] * q * q * (.2 + .8 * saturate(dot(normal, l))); } } lsum /= 1. + max(lsum.r, max(lsum.g, lsum.b)) * .42; reflectedLight.directDiffuse += lsum * material.diffuseColor;`)
       .replace('#include <opaque_fragment>', `
         { float f = pow(1. - saturate(dot(normal, geometryViewDir)), 3.2);
           vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
@@ -89,7 +89,7 @@ export function figureMaterial(tex, o = {}) {
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fig2';
+  m.customProgramCacheKey = () => 'fig3';
   return m;
 }
 

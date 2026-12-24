@@ -240,7 +240,7 @@ export class Body {
     B.root.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
     setE(B.hips, p[3], p[4], p[5]);
     setE(B.spine, p[6] * 0.45, p[7] * 0.45, p[8] * 0.45); setE(B.chest, p[6] * 0.55, p[7] * 0.55, p[8] * 0.55);
-    setE(B.head, p[9], p[10], p[11]);
+    setE(B.head, p[9] - (this.gaze ? this.gaze * (0.5 + 0.5 * Math.cos(this.f.mesh.rotation.y)) : 0), p[10], p[11]);
     for (let i = 0; i < 2; i++) {
       const L = i ? 'R' : 'L', k = i ? 19 : 12, g = i ? -1 : 1, H = HANG[i], I = HANGI[i];
       q0.setFromEuler(eu.set(-p[k], g * p[k + 2], g * p[k + 1], 'XZY'));

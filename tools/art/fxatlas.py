@@ -37,7 +37,14 @@ g = np.exp(-r * r * 26) + .28 * np.exp(-r * r * 6) * (1 - sm(.8, 1, r)); put(g, 
 w = .11 * (1 - np.abs(x)) ** .8 + 1e-3; g = np.exp(-(y / w) ** 2) * sm(1, .75, np.abs(x)); put(g, g ** 2 * sm(-.6, .7, x))
 g = np.exp(-(np.abs(x * y)) * 90) * np.exp(-r * r * 3.4) + np.exp(-r * r * 40); put(g, g ** 1.6)
 g = np.exp(-((r - .82) / .035) ** 2) + .3 * np.exp(-((r - .78) / .1) ** 2) * (r < .84); put(g, sm(.6, 1, g))
-nn = noise(4, 5, px=np.cos(a) * 1.2 + r * .3, py=np.sin(a) * 1.2); g = sm(.30, .86, r) ** 2.2 * (1 - sm(.88, .94, r)) * (.45 + .75 * nn); put(g, sm(.75, .92, r) * .9, 1 - r * .7 + nn * .3)
+def shock():
+    # a blow running outward: a thin torn lip, and streaks of many lengths dragged in behind it
+    q = np.random.default_rng(5); wob = (noise(2.2, 6, 4, px=np.cos(a), py=np.sin(a)) - .5) * .05; R = .88 + wob; g = np.exp(-((r - R) / .018) ** 2) * (.55 + .6 * noise(5, 7, 3, px=np.cos(a) * 1.4, py=np.sin(a) * 1.4)); g += .30 * sm(.42, .86, r) ** 3 * (r < R)
+    st = np.zeros_like(r)
+    for i in range(74):
+        an = q.random() * 6.283; w = .006 + q.random() ** 2 * .022; l = .10 + q.random() ** 1.6 * .46; d = np.abs(((a - an - (R - r) * .25 + np.pi) % (2 * np.pi)) - np.pi) * r; k = np.clip((R - r) / l, 0, 1); st = np.maximum(st, sm(w, w * .25, d / (1 - k * .75)) * (1 - k) ** .8 * (r < R) * (.5 + .5 * q.random()))
+    g = np.maximum(g, st * .92); put(g, sm(.72, .90, r) * sm(.35, .95, g), 1 - r * .7 + noise(4, 8) * .3)
+shock()
 def smoke(seed, k=.55):
     X, Y = warp(.5, 2.2, seed); q = np.hypot(X, Y); n1 = noise(2.6, seed + 5); g = sm(.86, .12, q + (n1 - .5) * 1.1 * k); lit = np.clip(.5 + (noise(2.6, seed + 5, px=x + .05, py=y + .09) - n1) * 4 + y * .25, 0, 1)
     put(g * (.55 + .45 * n1), lit * .85, 1 - q * .5 + (noise(4, seed + 9) - .5) * .9)
@@ -119,7 +126,11 @@ g = sm(.5, .2, r) + .5 * np.exp(-r * r * 8); put(g, sm(.4, .0, r))
 # foam strip: a wave seen from above, crest on +x
 n1 = noise(3, 330, sx=.6, sy=1.6); d = .55 - .35 * y * y + (n1 - .5) * .22 - x; g = sm(-.03, .05, d) * np.clip(1 - d / 1.15, 0, 1) ** 1.2 * sm(1, .7, np.abs(y)); fo = sm(.52, .75, noise(8, 331)) ; put(g * (.62 + .38 * noise(5, 332, sx=.5)), np.exp(-(d / .09) ** 2) + fo * .55 * np.clip(1 - d, 0, 1), .3 + .7 * np.clip(1 - d * .8, 0, 1) * (.6 + .4 * n1))
 # dry brush stroke along x
-st = noise(3, 340, 4, sx=.25, sy=5); wd = .52 * np.clip(1 - np.abs(x + .1) ** 5 * .7, 0, 1) + (noise(5, 341, sx=1.2, sy=.2) - .5) * .12; g = sm(1.0, .9, np.abs(y) / (wd + 1e-3)) * sm(-.97, -.9, x + (noise(4, 342) - .5) * .1) * sm(.98, .2, x + (st - .5) * 1.3); put(g, .10 + .22 * sm(.6, .9, st), 1 - (x * .5 + .5) * .8 + (st - .5) * .5)
+def stroke():
+    # one pull of a loaded brush: a fat wet start, hairs that split and run dry
+    st = noise(3.2, 340, 3, sx=.10, sy=6.5); st2 = noise(9, 343, 2, sx=.05, sy=5); X = x + (noise(2, 342, 3) - .5) * .08; wd = .62 * sm(-1.0, -.78, X) ** .5 * (1 - .34 * sm(-.2, 1, X)) + (noise(4, 341, 3, sx=1.4, sy=.1) - .5) * .10 + 1e-3; yy = y + .05 * np.sin(x * 2.4)
+    body = sm(1.0, .93, np.abs(yy) / wd); dry = sm(-.25, 1.05, X); hair = sm(dry * .95 - .04, dry * .95 + .10, st * .65 + st2 * .35 + .06); g = body * np.where(dry > 0, hair, 1) * sm(.99, .90, X); put(g, .10 + .22 * st2 * (1 - sm(-.8, .2, X)), (X * .5 + .5) * .75 + .25 * (1 - st))
+stroke()
 g = 0
 for i in range(5): q = -.6 + i * .3; yy = y - q - .22 * np.sin(x * 2.2 + i * 1.7); wd = .028 * np.clip(1 - ((x - .1 * i + .2) / .85) ** 2, 0, 1) + 1e-4; g = np.maximum(g, sm(1, .1, np.abs(yy) / wd) * (wd > .001))
 put(g * .8, g * .5, .5 + x * .5)
@@ -133,9 +144,14 @@ arm = np.minimum(np.maximum(np.abs(x) - .22, np.abs(y) - .7), np.maximum(np.abs(
 g = 0
 for i in range(26): an = rng.random() * 6.283; w = .012 + rng.random() * .02; r0 = .25 + rng.random() * .3; d = np.abs(((a - an + np.pi) % (2 * np.pi)) - np.pi) * r; g = np.maximum(g, sm(w * (1.2 - r), 0, d) * sm(r0, r0 + .15, r) * sm(.97, .7, r))
 put(g, g * .6, 1 - r)
-q = np.random.default_rng(420); k = np.zeros_like(a)
-for i in range(13): an = i / 13 * 6.283 + q.random() * .3; k = np.maximum(k, (.45 + q.random() * .5) * np.clip(1 - np.abs(((a - an + np.pi) % 6.2832) - np.pi) / .2, 0, 1) ** 1.6)
-g = sm(.0, .14, .26 + k * .72 - r); put(g, sm(.05, .3, .20 + k * .5 - r), 1 - r)
+def struck():
+    # steel landing: a few long needles, many short ones, a hot ragged heart
+    q = np.random.default_rng(420); g = np.zeros_like(r)
+    for i in range(30):
+        big = i < 7; an = (i / 7 if big else q.random()) * 6.283 + (q.random() - .5) * .7; l = (.62 + q.random() * .34) if big else .22 + q.random() * .34; w = (.034 if big else .018) * (.7 + q.random() * .6); u = x * np.cos(an) + y * np.sin(an); v = -x * np.sin(an) + y * np.cos(an) - .05 * (q.random() - .5) * u; k = np.clip(u / l, 0, 1)
+        g = np.maximum(g, sm(1, .15, np.abs(v) / (w * np.sin(np.pi * np.clip(k * .82 + .16, 0, 1)) ** 1.2 + 1e-3)) * (u > 0) * (k < 1))
+    rr = r + (noise(3, 421, 4, px=np.cos(a), py=np.sin(a)) - .5) * .22; h = sm(.24, .06, rr); g = np.maximum(g, h); put(g, np.maximum(h, sm(.45, .05, r) * g), 1 - r)
+struck()
 g = np.exp(-r * r * 16) * 1.2 + np.exp(-(y / .028) ** 2) * sm(1, .1, np.abs(x)) + .5 * np.exp(-(x / .02) ** 2) * sm(.6, .05, np.abs(y)); put(g, sm(.5, 1, g))
 g = 0
 for i in range(3): t = a * 1 - r * 3.2 + i * 2 * np.pi / 3; d = np.abs(((t + np.pi) % (2 * np.pi)) - np.pi); g = g + sm(.75, .0, d) * sm(.05, .3, r) * sm(.95, .55, r)

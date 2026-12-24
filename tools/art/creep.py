@@ -46,33 +46,33 @@ if who in ('melee', 'super'):
     body(pl, pl, le, 1.06 if sup else 1.0)
     neck(void)
     ball(HEAD_C, (0.36, 0.345, 0.345), void, n=18, m=12)
-    eyes(size=(0.042, 0.050), x=0.125, z=1.33, glow='#ffffff')
+    eyes(size=(0.050, 0.060), x=0.130, z=1.33, glow='#ffffff')
     # a round kettle of a helmet with a slot to see through
     def helm(d):
         return 1.0
     def hs(u, v):
         a = u * TAU
-        front = max(0.0, -math.sin(a)) ** 3
-        lo = lerp(0.70, 0.585, front)
+        front = smooth((-math.sin(a) - 0.18) / 0.42)
+        lo = lerp(0.70, 0.425, front)
         th = v * lo * PI
         r = 1.05 + 0.02 * smooth((v - 0.85) / 0.15)
         return HEAD_C + Vector((math.cos(a) * math.sin(th) * HEAD_R[0] * r, math.sin(a) * math.sin(th) * HEAD_R[1] * r, math.cos(th) * HEAD_R[2] * r))
     sheet(hs, 36, 10, pl, bone='head', su=2.4, sv=0.9, solid=0.022, flip=True, weld=1e-5, offset=1)
     tube([hs(i / 40, 1.0) for i in range(41)], (0.018, 0.022), gd, n=7, steps=44, bone='head', cap=(0, 0), up=(0, 0, 1))
     def jaw(u, v):
-        a = lerp(PI * 1.02, TAU * 0.98 + 0.0, u); z = lerp(1.255, 1.03, v)
+        a = lerp(PI * 1.02, TAU * 0.98 + 0.0, u); z = lerp(1.225, 1.03, v)
         k = math.sqrt(max(0.05, 1 - ((z - HEAD_C.z) / 0.40) ** 2)) * 1.06
         return Vector((math.cos(a) * HEAD_R[0] * k, math.sin(a) * HEAD_R[1] * k - 0.018 * math.exp(-((a - 1.5 * PI) / 0.25) ** 2), z))
     sheet(jaw, 20, 5, pl, bone='head', su=1.2, sv=0.25, solid=0.020, flip=True, offset=1)
     for i in range(5):
         p = jaw(0.5 + (i - 2) * 0.065, 0.45); ball(p + Vector((0, -0.016, 0)), (0.009, 0.008, 0.035), void, n=6, m=5, bone='head')
     # nose bar, crest
-    tube([hs(0.75, 0.55) + Vector((0, -0.012, 0)), hs(0.75, 1.0) + Vector((0, -0.024, 0)), Vector((0, -0.422, 1.20))], (0.022, 0.014), gd, n=6, steps=8, bone='head', up=(1, 0, 0))
+    tube([hs(0.75, 0.55) + Vector((0, -0.012, 0)), hs(0.75, 1.0) + Vector((0, -0.024, 0)), Vector((0, -0.422, 1.20))], (0.026, 0.016), gd, n=6, steps=8, bone='head', up=(1, 0, 0))
     def crest(u, v):
         th = lerp(-0.30, 0.62, u) * PI
         r = 0.40 + (0.13 if sup else 0.095) * v * (0.55 + 0.45 * math.sin(clamp((u + 0.1) / 1.1) * PI))
         return HEAD_C + Vector((0, math.sin(th) * r, math.cos(th) * r + 0.02))
-    sheet(crest, 16, 2, tc, bone='head', su=0.9, sv=0.12, solid=0.055, team=1, bevel=0.012, offset=0)
+    sheet(crest, 16, 2, tc, bone='head', su=0.9, sv=0.12, solid=0.095, team=1, bevel=0.016, offset=0)
     tabard()
     for s in (1, -1):
         pauldron(s, pl, n=2, trim=gd)
@@ -117,6 +117,15 @@ elif who == 'ranged':
         return HEAD_C + Vector((d.x * HEAD_R[0] * k, d.y * HEAD_R[1] * k, d.z * HEAD_R[2] * k))
     sheet(hs, 34, 10, cl, bone='head', su=2.4, sv=0.9, solid=0.024, flip=True, weld=1e-5, offset=1)
     tube([hs(i / 40, 1.0) for i in range(41)], (0.030, 0.026), tc, n=8, steps=44, bone='head', cap=(0, 0), up=(0, 0, 1), team=1)
+    # the side's colour over the crown, seen from any height, with a gold cord on each edge
+    def st(u, v):
+        th = lerp(-0.34, 0.74, u) * PI; w = 0.30 * (0.55 + 0.45 * math.sin(PI * min(1, u * 1.15))); x = (v * 2 - 1) * w
+        d = Vector((x, math.sin(th), math.cos(th))).normalized(); k = hood(d) + 0.035
+        return HEAD_C + Vector((d.x * HEAD_R[0] * k, d.y * HEAD_R[1] * k, d.z * HEAD_R[2] * k))
+    sheet(st, 24, 6, tc, bone='head', su=1.6, sv=0.5, solid=0.014, team=1, flip=False)
+    for v in (0.0, 1.0):
+        tube([st(i / 24, v) for i in range(25)], 0.013, gd, n=6, steps=26, bone='head', cap=(1, 1))
+    ball(HEAD_C + Vector((0, 0.03, HEAD_R[2] * 1.24)), (0.05, 0.05, 0.05), gd, n=12, m=8, bone='head')
     yoke(tc, 0.95, 0.74, r0=(0.17, 0.155), r1=(0.27, 0.205), nu=22, nv=4, team=1)
     ball((0, -0.185, 0.90), (0.034, 0.02, 0.034), gd, n=10, m=6, bone='chest')
     band((0, 0, 0.60), (0.188, 0.160), 0.05, 0.013, le, bone='hips', n=18)

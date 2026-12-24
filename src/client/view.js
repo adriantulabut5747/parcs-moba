@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { parse, geometry, figureMaterial, figure, slices, tipOf } from './figure.js';
 import { Body, Beast, Cart, HERO_MOVES, CREEP_MOVES, CLIPS } from './rig.js';
 import { World, LOOK } from './world.js';
-import { Fx, C, F, MK } from './fx.js';
+import { Fx, C, F, MK, ADD } from './fx.js';
 import { Vfx, TRAIL } from './vfx.js';
 import { K, CREEP, MON, SIGHT } from '../sim/sim.js';
 import { HERO } from '../sim/registry.js';
@@ -39,7 +39,7 @@ export class View {
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
     ]);
     this.w = w; this.U = w.U; this.bit = bits; this.lit = lit; this.amb = amb; this.scene = w.scene;
-    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group);
+    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group); ADD.value = this.fx.add = [0.38, 0.8, 0.6][map] ?? 0.6;
     this.blob = this.blobs(); this.scene.add(this.blob.mesh);
     // what the team can't see is dimmed
     this.fowN = [104, 46]; this.fowD = new Uint8Array(104 * 46 * 4).fill(255); this.fowT = new Float32Array(104 * 46).fill(1); this.fow = new THREE.DataTexture(this.fowD, 104, 46); this.fow.minFilter = this.fow.magFilter = THREE.LinearFilter; this.fow.needsUpdate = true; this.U.uFow.value = this.fow; this.U.uFowK.value = 0.55;
@@ -76,7 +76,7 @@ export class View {
       let body = null;
       if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : CREEP_MOVES[b]);
       e = { o: f.mesh, f, mat, u: mat.userData.u, body, rig, name, q: b, B: f.B };
-      if (u.k === K.HERO) this.arm(e, k, u.h);
+      if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = 0.62; }
       this.scene.add(e.o);
     }
     e.id = u.id; e.k = u.k; e.n = u.n; e.h = u.h; e.t = u.t; e.team = this.team(u.t); e.u.uTeam.value.set(e.team); e.u.uGone.value = 0; e.u.uCut.value = 99; e.u.uFlash.value.w = 0; e.u.uTint.value.w = 0; e.u.uFade.value = 1;
@@ -142,7 +142,7 @@ export class View {
     if (this.look) { tx = this.look[0]; tz = this.look[1]; } else if (e && e.un && !S.u[me].dead) { const lead = this.lead || [0, 0]; tx = e.sx + lead[0]; tz = e.sy + lead[1]; } else if (S.u[me < 0 ? 0 : me].dead && !this.over) { tx = this.cx; tz = this.cz; }
     const k = 1 - Math.exp(-dt * (this.look ? 5 : 11)); this.cx += (tx - this.cx) * k; this.cz += (tz - this.cz) * k;
     const x = Math.max(-43, Math.min(43, this.cx)), z = Math.max(-15, Math.min(15.5, this.cz));
-    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 50) * PI / 180, D = (this.dist ?? 20.5) * zoom, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
+    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 48) * PI / 180, D = (this.dist ?? 20.5) * zoom, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
     c.position.set(x + Math.sin(t * 1.3) * s + this.fx.shx * s, D * Math.sin(pitch) + Math.sin(t * 1.7) * s * 0.6, z + 0.6 + D * Math.cos(pitch) + Math.sin(t) * s);
     c.lookAt(x + Math.sin(t * 1.3) * s * 0.6, 0.6, z + 0.6); c.updateMatrixWorld(); this.fxz = [x, z];
     const hw = Math.tan(c.fov * PI / 360) * c.aspect * D; this.cull = [x, z, hw + 3, 12 * zoom];
