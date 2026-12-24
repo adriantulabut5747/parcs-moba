@@ -3,6 +3,6 @@
 .DS_Store
 /tmp/
 __pycache__/
-node_modules/
+node_modules
 # models as the tools read them; the page loads the packed .bin.z beside each
 assets/**/*.bin

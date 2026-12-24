@@ -13,7 +13,7 @@ export const LOOK = [
   {
     key: 'lanterndeep', sun: [0.50, 0.66, 1.0], sunK: 0.95, ind: 1.0, fog: [0.035, 0.07, 0.10], fogY: [-0.7, -3.4], exposure: 1.15,
     sky: [[-1, 0.02, 0.05, 0.08], [0, 0.10, 0.18, 0.26], [0.2, 0.06, 0.11, 0.20], [1, 0.02, 0.035, 0.09]], disc: 2.5, env: 1.0,
-    inlay: [0.72, 0.47, 0.19], below: 'water', tint: [0.96, 1.0, 1.05], lift: [0.0, 0.008, 0.02], sat: 1.12, rim: [0.5, 0.78, 1.0],
+    inlay: [0.72, 0.47, 0.19], below: 'water', wet: 1, tint: [0.96, 1.0, 1.05], lift: [0.0, 0.008, 0.02], sat: 1.12, rim: [0.5, 0.78, 1.0],
   },
   {
     key: 'rootwild', sun: [1.0, 0.95, 0.72], sunK: 1.15, ind: 1.0, fog: [0.16, 0.24, 0.17], fogY: [-1.0, -5.5], exposure: 1.08,
@@ -82,7 +82,7 @@ function mat(o) {
 
 export function groundMaterial(U, t, meta, q) {
   return mat({
-    shadow: true, defines: { HIGH: q.high ? 1 : 0 },
+    shadow: true, defines: { HIGH: q.high ? 1 : 0, WET: meta.look.wet ? 1 : 0 },
     u: { ...U, tA: { value: t.a }, tB: { value: t.b }, tL: { value: t.l }, c0: { value: t.c[0] }, c1: { value: t.c[1] }, c2: { value: t.c[2] }, c3: { value: t.c[3] }, n0: { value: t.n[0] }, n1: { value: t.n[1] }, n2: { value: t.n[2] }, n3: { value: t.n[3] }, uInlay: { value: new V3(...meta.look.inlay) }, uPx: { value: new THREE.Vector2(meta.w, meta.h) } },
     v: `${SHV}
       varying vec3 vP; varying vec2 vUv;
@@ -107,6 +107,9 @@ export function groundMaterial(U, t, meta, q) {
         float sum=w.x*step(.02,w.x)+w.y*step(.02,w.y)+w.z*step(.02,w.z)+w.w*step(.02,w.w); c/=sum; n/=sum;
         float rough=n.b, metal=0.; vec2 nx=n.rg*2.-1.;
         float ma=texture2D(uNoise,vP.xz*.021).g; c*=mix(.86,1.12,ma);
+        #if WET
+          float pud=smoothstep(.30,.62,B.b+(.5-hh)*.55); rough=mix(rough*.78,.05,pud); nx=mix(nx,nx*.10+(texture2D(uNoise,vP.xz*.9+uTime*.05).rg-.5)*.05,pud); c*=mix(.88,.42,pud);
+        #endif
         float s=B.r-.5, aa=max(fwidth(s),.012);
         if(s>-.12){
           vec2 e=1./vec2(textureSize(tB,0));
@@ -163,22 +166,98 @@ export function propMaterial(U, t, o = {}) {
   });
 }
 
-// The sea of cloud: a height field walked through a few steps, lit from the side.
+// Domes of three sizes, tiling: cloud tops from above, or the crowns of a forest. Made once.
+export function puffTexture(n = 256) {
+  let s = 20261; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+  const d = new Uint8Array(n * n * 4), lay = [[46, 0.09, 0.17], [210, 0.035, 0.075], [900, 0.014, 0.032]];
+  for (let c = 0; c < 3; c++) {
+    const o = new Float32Array(n * n), id = c === 0 ? new Float32Array(n * n) : null;
+    for (let i = 0; i < lay[c][0]; i++) {
+      const x = rnd() * n, y = rnd() * n, r = (lay[c][1] + (lay[c][2] - lay[c][1]) * rnd() ** 1.6) * n, h = 0.62 + 0.38 * rnd(), q = rnd(), R = Math.ceil(r);
+      for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const X = Math.floor(x) + a, Y = Math.floor(y) + b, u = (X - x) / r, v = (Y - y) / r, k = 1 - u * u - v * v; if (k <= 0) continue; const j = ((Y % n + n) % n) * n + ((X % n + n) % n), z = Math.sqrt(k) * h; if (z > o[j]) { o[j] = z; if (id) id[j] = q; } }
+    }
+    for (let i = 0; i < n * n; i++) { d[i * 4 + c] = o[i] * 255; if (id) d[i * 4 + 3] = 30 + id[i] * 225; }
+  }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+// Small waves from every side, tiling: their slope in red and green, their height in blue.
+export function waveTexture(n = 256) {
+  let s = 907; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+  const W = []; for (let i = 0; i < 26; i++) { const a = rnd() * 6.2832, k = 2 + rnd() ** 1.5 * 13, kx = Math.round(Math.cos(a) * k), ky = Math.round(Math.sin(a) * k), l = Math.hypot(kx, ky); if (l) W.push([kx, ky, 1 / l ** 1.05, rnd() * 6.2832]); }
+  const f = new Float32Array(n * n * 3); let mg = 0, mh = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let gx = 0, gy = 0, h = 0; for (const [kx, ky, a, p] of W) { const t = ((kx * x + ky * y) / n) * 6.2832 + p, c = Math.cos(t) * a; h += Math.sin(t) * a; gx += c * kx; gy += c * ky; } const j = (y * n + x) * 3; f[j] = gx; f[j + 1] = gy; f[j + 2] = h; mg = Math.max(mg, Math.abs(gx), Math.abs(gy)); mh = Math.max(mh, Math.abs(h)); }
+  const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = 127.5 + (f[i * 3] / mg) * 127; d[i * 4 + 1] = 127.5 + (f[i * 3 + 1] / mg) * 127; d[i * 4 + 2] = 127.5 + (f[i * 3 + 2] / mh) * 127; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const FLATV = `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+
+// The sea of cloud: heaped domes, walked through a few steps, lit from the side, with a paler floor far below them.
 export function cloudMaterial(U, q) {
   return mat({
-    defines: { STEPS: q.high ? 7 : 3 }, u: { ...U },
-    v: `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    defines: { STEPS: q.high ? 9 : 4 }, u: { ...U, uPuff: { value: puffTexture() } }, v: FLATV,
     f: `#include <common>
       ${COMMON}
-      varying vec3 vP;
-      float hgt(vec2 p){ vec2 d=vec2(uTime*.10,uTime*.045); vec4 a=texture2D(uNoise,(p+d)*.0105), b=texture2D(uNoise,(p-d*.6)*.031+a.rg*.05), c=texture2D(uNoise,(p+d*1.7)*.10+b.rg*.04); return a.r*.62+b.r*.30+c.r*.10; }
-      void main(){ vec3 V=normalize(vP-cameraPosition); vec3 P=vP; float top=3.4; float st=top/float(STEPS);
-        float h=0.; vec3 s=V/(-V.y)*st; vec3 Q=P-s*float(STEPS);
-        for(int i=0;i<STEPS;i++){ h=hgt(Q.xz); if(Q.y-P.y<h*top) break; Q+=s; }
-        vec2 e=vec2(.55,0.); float hx=hgt(Q.xz+e.xy)-h, hz=hgt(Q.xz+e.yx)-h; vec3 N=normalize(vec3(-hx*4.6,1.,-hz*4.6));
-        float l=saturate(dot(N,normalize(uSun*vec3(1.,.55,1.)))*.62+.38);
-        vec3 dark=uFogC*vec3(.60,.62,.80), lit=uFogC*vec3(1.16,1.05,.98);
-        vec3 col=mix(dark,lit,smoothstep(.15,.95,l*.75+h*.42)); col+=uSunC*pow(l,6.)*.16;
+      uniform sampler2D uPuff; varying vec3 vP;
+      float hgt(vec2 p){ vec2 d=vec2(uTime*.16,uTime*.05); vec2 w=(texture2D(uNoise,(p+d)*.013).rg-.5); vec2 q=p+d+w*5.; vec4 a=texture2D(uPuff,q*.026), b=texture2D(uPuff,q*.047+.37); float m=smoothstep(.34,.62,texture2D(uNoise,(p+d*.7)*.0085+.2).r); return saturate((a.r*.60+b.g*.26+b.b*.14)*(.34+.80*m)); }
+      void main(){ vec3 V=normalize(vP-cameraPosition); vec3 P=vP; float top=5.2; float st=top/float(STEPS);
+        float h=0.,hp=0.; vec3 s=V/(-V.y)*st; vec3 Q=P-s*float(STEPS); float z=top;
+        for(int i=0;i<STEPS;i++){ hp=h; h=hgt(Q.xz)*top; if(z<h) break; Q+=s; z-=st; }
+        h/=top; vec2 e=vec2(.42,0.); float hx=hgt(Q.xz+e.xy)-hgt(Q.xz-e.xy), hz=hgt(Q.xz+e.yx)-hgt(Q.xz-e.yx); vec3 N=normalize(vec3(-hx*3.4,1.,-hz*3.4));
+        vec3 S=normalize(uSun*vec3(1.,.50,1.)); float l=saturate(dot(N,S)*.70+.30); float far=hgt(Q.xz+S.xz*2.2)-h; l*=1.-saturate(far*2.6)*.60;
+        vec3 deep=vec3(.52,.44,.62), sh=vec3(.70,.60,.74), li=vec3(1.10,.86,.70), hi=vec3(1.26,1.10,.92);
+        vec3 col=mix(deep,mix(sh,li,smoothstep(.16,.62,l)),smoothstep(.06,.46,h)); col=mix(col,hi,smoothstep(.60,.98,l)*smoothstep(.25,.7,h)*.8);
+        float r=pow(1.-saturate(N.y),1.5); col+=uSunC*r*l*.10; float dst=length(vP-cameraPosition); col=mix(col,uFogC,smoothstep(38.,120.,dst)*.6);
+        gl_FragColor=vec4(col,1.); ${TAIL} }`,
+  });
+}
+
+// Night water: the lights of the town laid in it, broken by the waves, and slow rings where it meets the stone.
+export function waterMaterial(U, q, t) {
+  return mat({
+    defines: { HIGH: q.high ? 1 : 0 }, u: { ...U, uWave: { value: waveTexture() }, tRef: { value: t.w }, tShore: { value: t.s } }, v: FLATV,
+    f: `#include <common>
+      ${COMMON}
+      uniform sampler2D uWave,tRef,tShore; varying vec3 vP;
+      void main(){ vec2 p=vP.xz; vec3 V=normalize(cameraPosition-vP); vec2 uv=(p+vec2(70.,36.))/vec2(140.,72.);
+        vec3 a=texture2D(uWave,p*.105+vec2(.011,.017)*uTime).rgb-.5, b=texture2D(uWave,mat2(.8,.6,-.6,.8)*p*.19+vec2(-.021,.009)*uTime).rgb-.5; vec2 g=a.xy*1.0+b.xy*.75;
+        #if HIGH
+          vec3 c0=texture2D(uWave,mat2(.28,-.96,.96,.28)*p*.47+vec2(.03,.022)*uTime).rgb-.5; g+=c0.xy*.45;
+        #endif
+        float d=(texture2D(tShore,uv+g*.0011).r-.5)*-10.; float sh=smoothstep(3.6,.1,d);
+        vec3 N=normalize(vec3(-g.x*.34,1.,-g.y*.34));
+        float ca=pow(saturate(1.-abs(a.z+b.z)*2.6),5.);
+        vec3 col=mix(vec3(.004,.016,.024),vec3(.012,.080,.086),sh); col+=vec3(.03,.13,.12)*ca*sh*.55;
+        float fr=.055+.94*pow(1.-saturate(dot(N,V)),4.);
+        vec3 R=reflect(-V,normalize(vec3(N.x*1.6,1.,N.z*1.6))); col+=textureLod(uEnv,R,1.6).rgb*(fr*2.4+.10);
+        vec3 r1=texture2D(tRef,uv+g*vec2(.0056,.0120)).rgb; r1*=r1; col+=r1*4.2;
+        vec3 r2=textureLod(tRef,uv,3.5).rgb; col+=r2*r2*(.16+.9*ca)*.8;
+        vec3 H=normalize(uSun+V); float gl=pow(saturate(dot(normalize(vec3(N.x*1.4,1.,N.z*1.4)),H)),420.); col+=uSunC*gl*2.2;
+        float w=texture2D(uNoise,p*.05+uTime*.004).r; float ring=smoothstep(.80,1.,sin(d*8.5-uTime*1.05+w*9.))*smoothstep(1.5,.15,d)*(.35+.65*texture2D(uNoise,p*.21).g); float lip=smoothstep(.17,.03,abs(d-.06+a.z*.10));
+        vec3 foam=vec3(.20,.36,.42)+r2*r2*3.; col+=foam*(ring*.32+lip*.55);
+        for(int i=0;i<${MAXL};i++){ vec3 q=uLP[i].xyz-vP; float l2=dot(q,q), rr=uLP[i].w; float f=saturate(1.-l2/(rr*rr)); if(f>0.) col+=uLC[i]*f*f*(.06+pow(saturate(dot(N,normalize(normalize(q)+V))),90.)*1.6); }
+        col=mix(col,uFogC,smoothstep(34.,95.,length(vP-cameraPosition))*.85);
+        gl_FragColor=vec4(mix(col*.5,col,fow(vP)),1.); ${TAIL} }`,
+  });
+}
+
+// The forest far below: crowns packed side by side, mist lying between them.
+export function forestMaterial(U, q) {
+  return mat({
+    defines: { STEPS: q.high ? 9 : 4 }, u: { ...U, uPuff: { value: puffTexture() } }, v: FLATV,
+    f: `#include <common>
+      ${COMMON}
+      uniform sampler2D uPuff; varying vec3 vP;
+      float hgt(vec2 p){ vec2 w=texture2D(uNoise,p*.05).rg-.5; vec4 a=texture2D(uPuff,(p+w*1.6)*.030), b=texture2D(uPuff,(p+w*.8)*.071+.3); return saturate(a.r*.72+b.g*.18+b.b*.12); }
+      void main(){ vec3 V=normalize(vP-cameraPosition); vec3 P=vP; float top=4.2; float st=top/float(STEPS);
+        float h=0.; vec3 s=V/(-V.y)*st; vec3 Q=P-s*float(STEPS); float z=top;
+        for(int i=0;i<STEPS;i++){ h=hgt(Q.xz)*top; if(z<h) break; Q+=s; z-=st; } h/=top;
+        vec2 e=vec2(.22,0.); float hx=hgt(Q.xz+e.xy)-hgt(Q.xz-e.xy), hz=hgt(Q.xz+e.yx)-hgt(Q.xz-e.yx); vec3 N=normalize(vec3(-hx*4.6,1.,-hz*4.6));
+        float id=texture2D(uPuff,Q.xz*.030).a, lf=texture2D(uNoise,Q.xz*.55).b, lg=texture2D(uNoise,Q.xz*1.7).b;
+        float l=saturate(dot(N,normalize(uSun*vec3(1.,.6,1.)))*.72+.28)*(.55+.6*lf)*(.7+.5*lg);
+        vec3 c=mix(vec3(.030,.085,.040),mix(vec3(.13,.24,.06),vec3(.20,.23,.05),smoothstep(.55,.95,id)),l); c=mix(c,c*vec3(.6,1.05,.95),smoothstep(.4,.1,id));
+        c*=.35+.9*smoothstep(.10,.75,h);
+        vec3 col=c*(uSunC*.8+.5); float n=texture2D(uNoise,Q.xz*.012+vec2(uTime*.006,uTime*.002)).r;
+        float m=saturate(smoothstep(.62,.12,h)*.62+smoothstep(.45,.85,n)*.50+smoothstep(34.,90.,length(vP-cameraPosition))*.6); col=mix(col,uFogC*1.18,m*.86);
         gl_FragColor=vec4(col,1.); ${TAIL} }`,
   });
 }
@@ -224,11 +303,11 @@ export class World {
   static async load(n, R, A, q) {
     const w = new World(); const L = LOOK[n], k = 'maps/' + L.key;
     const t4 = [0, 1, 2, 3, 4], sfx = q.tile || '';
-    const [buf, a, b, l, pc, pn, pr, ...rest] = await Promise.all([
-      A.bin(k + '.bin'), A.tex(k + '_a.webp', false, 'clamp'), A.tex(k + '_b.webp', false, 'clamp'), A.tex(k + '_l.webp', false, 'clamp'), A.tex(k + '_p_c' + sfx + '.webp', true), A.tex(k + '_p_n' + sfx + '.webp'), A.tex(k + '_p_r' + sfx + '.webp'),
+    const wet = L.below === 'water'; const [buf, a, b, l, pc, pn, pr, wr, ws, ...rest] = await Promise.all([
+      A.bin(k + '.bin'), A.tex(k + '_a.webp', false, 'clamp'), A.tex(k + '_b.webp', false, 'clamp'), A.tex(k + '_l.webp', false, 'clamp'), A.tex(k + '_p_c' + sfx + '.webp', true), A.tex(k + '_p_n' + sfx + '.webp'), A.tex(k + '_p_r' + sfx + '.webp'), wet ? A.tex(k + '_w.webp', false, 'clamp') : null, wet ? A.tex(k + '_s.webp', false, 'clamp') : null,
       ...t4.map((i) => A.tex(k + `_t${i}_c${sfx}.webp`, true)), ...t4.map((i) => A.tex(k + `_t${i}_n${sfx}.webp`)),
     ]);
-    w.build(n, R, parse(buf), { a, b, l, c: rest.slice(0, 5), n: rest.slice(5), p: { c: pc, n: pn, r: pr } }, q);
+    w.build(n, R, parse(buf), { a, b, l, c: rest.slice(0, 5), n: rest.slice(5), p: { c: pc, n: pn, r: pr }, w: wr, s: ws }, q);
     return w;
   }
   build(n, R, { meta, A }, t, q) {
@@ -263,9 +342,8 @@ export class World {
       m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = p.n === 'ground' ? 1 : 0; m.name = p.n;
       S.add(m);
     }
-    if (L.below === 'cloud') {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 300).rotateX(-Math.PI / 2), cloudMaterial(U, q)); m.position.y = -10.5; m.renderOrder = 2; m.frustumCulled = false; S.add(m); this.mats.push(m.material);
-    }
+    { const under = { cloud: [cloudMaterial, -10.5], water: [waterMaterial, meta.water ?? -1.05], deep: [forestMaterial, -9] }[L.below];
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 300).rotateX(-Math.PI / 2), under[0](U, q, t)); m.position.y = under[1]; m.renderOrder = 2; m.frustumCulled = false; S.add(m); this.mats.push(m.material); }
     // the sun for everything that moves
     const d = this.sun = new THREE.DirectionalLight(new THREE.Color(...L.sun), L.sunK * Math.PI * 0.92);
     d.castShadow = q.shadow > 0; if (q.shadow) { d.shadow.mapSize.set(q.shadow, q.shadow); const c = d.shadow.camera; c.left = -21; c.right = 21; c.top = 17; c.bottom = -17; c.near = 1; c.far = 70; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.025; d.shadow.radius = 2; }
