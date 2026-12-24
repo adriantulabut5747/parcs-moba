@@ -1,0 +1,55 @@
+// The room behind the menus: one hero, lit like a figure in a glass case, before a view of the land they fight in.
+import * as THREE from 'three';
+import { parse, geometry, figureMaterial, figure } from './figure.js';
+import { Body, HERO_MOVES, CLIPS } from './rig.js';
+import { HERO } from '../sim/registry.js';
+
+const V3 = THREE.Vector3, PI = Math.PI;
+const LIT = { // per place: key light, its strength, sky, floor, rim
+  crownfall: { key: '#ffdcae', k: 2.7, at: [2.6, 5, 4.2], rim: '#ffd9a0', rk: 2.6, rat: [-3.2, 3.4, -3.6], sky: [0.46, 0.50, 0.66], low: [0.34, 0.25, 0.20], env: 0.8 },
+  lanterndeep: { key: '#ffc98a', k: 2.2, at: [2.8, 3.6, 4.0], rim: '#7fc4ff', rk: 3.4, rat: [-3.2, 3.6, -3.4], sky: [0.18, 0.28, 0.46], low: [0.20, 0.13, 0.08], env: 0.75 },
+  rootwild: { key: '#fff0c4', k: 2.4, at: [2.4, 5.4, 3.6], rim: '#c8ffb0', rk: 2.2, rat: [-3.2, 4.2, -3.4], sky: [0.42, 0.56, 0.46], low: [0.16, 0.18, 0.09], env: 0.75 },
+};
+export class Showroom {
+  constructor(R, A, q) {
+    this.R = R; this.A = A; this.q = q; this.S = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(24, 2, 0.1, 40); this.kit = new Map(); this.f = null; this.rot = 0.42; this.to = 0.42; this.x = 0; this.tx = 0; this.t = 0; this.dolly = 1; this.k = 0; this.dim = 0; this.tdim = 0;
+    // the picture at the back, filling the screen whatever its shape
+    this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, a: { value: new THREE.Vector4(1, 1, 0, 0) }, d: { value: 0 }, f: { value: 0 }, uL: { value: 0.75 }, bl: { value: 0 }, lin: { value: 0 } },
+      vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,.9999,1.); }',
+      fragmentShader: `uniform sampler2D t; uniform vec4 a; uniform float d,f,uL,bl,lin; varying vec2 v; void main(){ vec2 u=(v-.5)*a.xy+.5+a.zw; u.y=1.-u.y; vec3 c=textureLod(t,u,bl).rgb; if(bl>.5){ c=c*.4+.15*(textureLod(t,u+vec2(.006,0.),bl).rgb+textureLod(t,u-vec2(.006,0.),bl).rgb+textureLod(t,u+vec2(0.,.01),bl).rgb+textureLod(t,u-vec2(0.,.01),bl).rgb); }
+        float l=smoothstep(.62,.0,v.x)*uL; c*=1.-l*.82; c*=1.-.55*smoothstep(.45,.0,v.y); vec2 q=v-.5; c*=1.-dot(q,q)*.75; c*=1.-d; c*=f; gl_FragColor=lin>.5?vec4(pow(c,vec3(2.2)),0.):vec4(c,1.); }` })); this.bg.frustumCulled = false; this.bg.renderOrder = -10; this.S.add(this.bg);
+    this.key = new THREE.DirectionalLight('#fff', 2.6); this.key.castShadow = true; this.key.shadow.mapSize.set(q.high ? 2048 : 1024, q.high ? 2048 : 1024); this.key.shadow.bias = -0.0008; this.key.shadow.normalBias = 0.015; this.key.shadow.radius = 3; Object.assign(this.key.shadow.camera, { left: -1.8, right: 1.8, top: 2.6, bottom: -1.2, near: 0.5, far: 14 });
+    this.rim = new THREE.DirectionalLight('#fff', 2); this.S.add(this.key, this.key.target, this.rim, this.rim.target); this.key.target.position.set(0, 0.8, 0); this.rim.target.position.set(0, 1, 0);
+    // a low round stand with a gold lip
+    const st = this.stand = new THREE.Group(), prof = [[0, 0], [0.92, 0], [0.95, -0.012], [0.965, -0.03], [0.965, -0.06], [0.93, -0.075], [0.93, -0.12], [1.05, -0.135], [1.08, -0.16], [1.08, -0.24], [1.2, -0.26], [1.2, -0.6]].map((p) => new THREE.Vector2(...p)); const lathe = (a, b) => new THREE.LatheGeometry(prof.slice(a, b), 96);
+    this.stone = new THREE.MeshStandardMaterial({ color: '#2c272c', roughness: 0.42, metalness: 0.0 }); this.goldM = new THREE.MeshStandardMaterial({ color: '#e0a74a', roughness: 0.24, metalness: 1 }); for (const [a, b, m] of [[0, 2, this.stone], [1, 6, this.goldM], [5, 7, this.stone], [6, 9, this.stone], [8, 10, this.stone], [9, 12, this.stone]]) { const o = new THREE.Mesh(lathe(a, b), m); m.side = THREE.DoubleSide; o.receiveShadow = true; st.add(o); }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.70, 0.725, 96).rotateX(-PI / 2), this.goldM); ring.position.y = 0.002; ring.receiveShadow = true; st.add(ring); this.S.add(st);
+    // dust in the light
+    const n = 70, p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 6; p[i * 3 + 1] = Math.random() * 3; p[i * 3 + 2] = (Math.random() - 0.5) * 4; s[i] = Math.random(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 1));
+    this.dust = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false, uniforms: { t: { value: 0 }, h: { value: 600 }, c: { value: new THREE.Color('#ffdca0') } }, vertexShader: 'attribute float s; uniform float t,h; varying float a; void main(){ vec3 p=position; p.y=mod(p.y+t*(.05+s*.06),3.); p.x+=sin(t*.3+s*40.)*.25; a=(.25+.75*sin(t*.7+s*70.)*.5+.5)*smoothstep(0.,.4,p.y)*smoothstep(3.,2.2,p.y); vec4 q=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*q; gl_PointSize=(.012+.02*s)*h/-q.z*2.; }', fragmentShader: 'uniform vec3 c; varying float a; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=1.-dot(q,q); if(r<0.) discard; gl_FragColor=vec4(c*r*r*a*.35,1.); }' })); this.dust.frustumCulled = false; this.S.add(this.dust);
+  }
+  async place(key) {
+    if (this.pl === key) return; this.pl = key; const L = LIT[key], t = await this.A.tex('ui/bg_' + key + '.webp', false, 'clamp'); if (this.pl !== key) return; this.bg.material.uniforms.t.value = t; this.bgA = t.image?.width ? t.image.width / t.image.height : 16 / 9; this.key.color.set(L.key); this.key.intensity = L.k; this.key.position.set(...L.at); this.rim.color.set(L.rim); this.rim.intensity = L.rk; this.rim.position.set(...L.rat); this.frameBg();
+    const e = new THREE.Scene(), m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: new V3(...L.sky) }, b: { value: new V3(...L.low) }, k: { value: new THREE.Color(L.key) }, r: { value: new THREE.Color(L.rim) }, kd: { value: new V3(...L.at).normalize() }, rd: { value: new V3(...L.rat).normalize() } }, vertexShader: 'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b,k,r,kd,rd; varying vec3 p; void main(){ vec3 d=normalize(p); vec3 c=mix(b,a,smoothstep(-.25,.6,d.y)); c+=k*5.*pow(max(0.,dot(d,kd)),40.)+r*6.*pow(max(0.,dot(d,rd)),50.); c+=vec3(.9)*smoothstep(.06,.0,abs(d.x-.75))*smoothstep(.1,.3,d.y)*smoothstep(.9,.6,d.y); gl_FragColor=vec4(c,1.); }' }); e.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), m)); const pm = new THREE.PMREMGenerator(this.R), tm = this.R.toneMapping; this.R.toneMapping = THREE.NoToneMapping; this.S.environment?.dispose?.(); this.S.environment = pm.fromScene(e, 0.02).texture; this.S.environmentIntensity = L.env; this.R.toneMapping = tm; pm.dispose(); m.dispose();
+  }
+  async fig(k) {
+    let o = this.kit.get(k); if (o) return o; const n = 'heroes/' + k, s = this.q.tex, lo = ''; const [b, c, nn, r] = await Promise.all([this.A.bin(n + lo + '.bin'), this.A.tex(n + '_c' + s + '.webp', true), this.A.tex(n + '_n' + s + '.webp'), this.A.tex(n + '_r' + s + '.webp')]); if ((o = this.kit.get(k))) return o; const d = parse(b); o = { d, t: { c, n: nn, r }, g: geometry(d) }; this.kit.set(k, o); return o;
+  }
+  // who stands there, and in whose colours
+  async show(h, o = {}) {
+    this.want = h; const k = await this.fig(HERO[h].key); if (this.want !== h || this.h === h) return; const m = figureMaterial(k.t, { team: o.team || '#2f7dff', rim: 0.25 }), f = figure(k.d, m, k.g); if (this.f) this.S.remove(this.f.mesh); this.f = f; this.h = h; this.body = new Body(f, HERO_MOVES[h]); this.S.add(f.mesh); this.k = 0; this.idle = 1.5; this.R.compile(this.S, this.cam); this.hello = 1;
+  }
+  act(i) { if (!this.body) return; const M = HERO_MOVES[this.h]; if (i === 'win') this.body.play(CLIPS.WIN, { solid: true }); else if (i < 0) this.body.play(M.atk[(this.an = ((this.an || 0) + 1) % M.atk.length)]); else if (M.sk[i]) this.body.play(Array.isArray(M.sk[i]) ? M.sk[i][0] : M.sk[i]); this.idle = 0; }
+  // where in the picture the hero stands: -1 left, 1 right; near: bigger
+  pose(x, near = 1, y = 0) { this.tx = x; this.near = near; this.ty = y; }
+  size(w, h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dust.material.uniforms.h.value = this.R.domElement.height || h; this.frameBg(); }
+  frameBg() { const a = this.cam.aspect, b = this.bgA || 16 / 9, v = this.bg.material.uniforms.a.value; if (a > b) v.set(1, b / a, 0, 0); else v.set(a / b, 1, 0, 0); v.x *= 0.97; v.y *= 0.97; }
+  frame(dt) {
+    this.t += dt; this.dust.material.uniforms.t.value = this.t; const k = 1 - Math.exp(-dt * 7); this.x += (this.tx - this.x) * k; this.dolly += ((this.near || 1) - this.dolly) * k; this.y0 = (this.y0 || 0) + ((this.ty || 0) - (this.y0 || 0)) * k; this.dim += (this.tdim - this.dim) * k; if (!this.hold) this.to += (0.42 - this.to) * (1 - Math.exp(-dt * 0.35)) * 0.6; this.rot += (this.to - this.rot) * (1 - Math.exp(-dt * 12));
+    const U = this.bg.material.uniforms; U.f.value = Math.min(1, U.f.value + (U.t.value ? dt * 2.2 : 0)); U.d.value = this.dim; U.bl.value = this.blur || 0; U.a.value.z = Math.sin(this.t * 0.13) * 0.006 - this.x * 0.01; U.uL.value = this.shade ?? 0.75;
+    const D = 6.4 / this.dolly, half = Math.tan((this.cam.fov * PI) / 360) * D * this.cam.aspect; this.cam.position.set(-this.x * half, 1.22 + this.y0, D); this.cam.lookAt(-this.x * half, 0.94 + this.y0, 0);
+    if (this.f) { const m = this.f.mesh; this.k = Math.min(1, this.k + dt * 3); const e = 1 - (1 - this.k) ** 3; m.rotation.y = this.rot + (1 - e) * 1.1; m.scale.setScalar(0.86 + 0.14 * e); if (this.hello && this.k > 0.55) { this.hello = 0; this.act(-1); } this.idle += dt; if (this.idle > 9 && !this.body.act) { this.idle = 0; if (Math.random() < 0.6) this.act(-1); else this.body.play(CLIPS.STUDY); } this.body.step(dt, {}); this.stand.rotation.y = m.rotation.y; }
+    this.stand.visible = !!this.f && !this.bare; if (this.f) this.f.mesh.visible = !this.bare; this.dust.visible = !this.bare;
+  }
+  draw(post) { this.bg.material.uniforms.lin.value = post ? 1 : 0; if (post) post.render(this.S, this.cam, null, null); else this.R.render(this.S, this.cam); }
+}

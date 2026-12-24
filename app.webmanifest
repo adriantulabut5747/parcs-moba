@@ -1,0 +1,1 @@
+{ "name": "Parcadia", "short_name": "Parcadia", "start_url": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#0b090c", "theme_color": "#0b090c", "icons": [{ "src": "assets/ui/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

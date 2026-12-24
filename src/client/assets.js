@@ -22,6 +22,7 @@ export class Assets {
       return t;
     });
   }
+  async json(p) { return JSON.parse(await (await this.raw(p)).text()); }
   async img(p) { return this.once('i' + p, async () => createImageBitmap(await this.raw(p))); }
   // plain numbers of a picture, small
   async pix(p, w, h) { return this.once('p' + p, async () => { const im = await createImageBitmap(await this.raw(p), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); im.close?.(); return g.getImageData(0, 0, w, h).data; }); }

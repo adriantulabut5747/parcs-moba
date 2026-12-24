@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Parcadia</title>
+<meta name="description" content="One lane, one rival. A 3D battle arena in your browser.">
+<meta name="theme-color" content="#0b090c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="assets/ui/icon.png">
+<link rel="apple-touch-icon" href="assets/ui/icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="assets/fonts/cinzel-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="%JS%">
+<style>
+@font-face{font-family:Sora;font-weight:400;src:url(assets/fonts/sora-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Sora;font-weight:600;src:url(assets/fonts/sora-latin-600-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Sora;font-weight:800;src:url(assets/fonts/sora-latin-800-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(assets/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Cinzel;font-weight:900;src:url(assets/fonts/cinzel-latin-900-normal.woff2) format("woff2");font-display:block}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b090c;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}
+#safe{position:fixed;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+#boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:radial-gradient(90% 90% at 50% 42%,#1d161a 0,#0b090c 70%);transition:opacity .6s;z-index:3}
+#boot.gone{opacity:0;pointer-events:none}
+#boot h1{font:900 clamp(34px,9vmin,78px)/1 Cinzel,serif;letter-spacing:.09em;margin-right:-.09em;background:linear-gradient(180deg,#fff1c4 8%,#e8c36c 46%,#9c6a26 56%,#f0cf86 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#line{width:min(320px,52vw);height:2px;background:#ffffff1c;overflow:hidden}
+#bar{height:100%;background:linear-gradient(90deg,#9c6a26,#ffe9b0);transform:scaleX(.04);transform-origin:0 50%;transition:transform .35s}
+#note{min-height:18px;color:#bdb09a;font:400 13px/1.4 Sora,sans-serif;text-align:center;max-width:80vw}
+#turn{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:20px;background:#0b090c;z-index:4;color:#e9dcc2;font:600 16px/1.5 Sora,sans-serif;text-align:center}
+#turn svg{width:84px;animation:t 2.6s cubic-bezier(.6,0,.2,1) infinite}
+@keyframes t{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(-90deg);opacity:0}}
+@media (orientation:portrait) and (pointer:coarse){#turn{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ui" tabindex="0" aria-label="Parcadia"></canvas>
+<div id="safe"></div>
+<div id="boot"><h1>PARCADIA</h1><div id="line"><div id="bar"></div></div><p id="note"></p></div>
+<div id="turn"><svg viewBox="0 0 48 48" fill="none" stroke="#e8c36c" stroke-width="2"><rect x="14" y="5" width="20" height="38" rx="4"/><path d="M21 9h6"/></svg><span>Turn your phone sideways</span></div>
+<noscript><p style="position:fixed;inset:auto 0 20% 0;text-align:center;color:#bdb09a;z-index:5">Parcadia needs JavaScript.</p></noscript>
+<script type="module" src="%JS%"></script>
+</body>
+</html>

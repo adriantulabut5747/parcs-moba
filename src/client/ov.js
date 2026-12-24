@@ -19,7 +19,7 @@ const COL = { me: rgb('#62d96b'), ally: rgb('#49a6ff'), foe: rgb('#ff4a3a'), mon
 
 export class Overlay {
   constructor(sheet) {
-    this.m = sheet.m; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.m = sheet.m; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
     this.d = new Float32Array(MAX * 16); this.b = new THREE.InstancedInterleavedBuffer(this.d, 16); this.b.setUsage(THREE.DynamicDrawUsage); ['iR', 'iU', 'iC', 'iE'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.b, 4, i * 4)));
     const m = new THREE.ShaderMaterial({ uniforms: { t: { value: sheet.t }, uS: { value: new THREE.Vector2(800, 400) } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec4 iR,iU,iC,iE; varying vec2 vU,vQ; varying vec4 vC,vE; varying vec2 vZ; uniform vec2 uS; varying float vM; void main(){ vQ=position.xy; vC=iC; vE=iE; vZ=iR.zw; vM=iU.w<0.?1.:0.; vU=vM>.5?iU.xy:mix(iU.xy,iU.zw,position.xy)/vec2(1024.,256.); if(vM>.5) vU=iU.xy; vec2 p=(iR.xy+position.xy*iR.zw)/uS*2.-1.; gl_Position=vec4(p.x,-p.y,0.,1.); }',
@@ -63,6 +63,7 @@ export class Overlay {
         this.bar(X - 15 * s, Y - 1.5 * s, 15.5 * s, 14 * s, DARK, 1, 0, 0, 0, a, Math.max(1, s)); this.text(String(u.lv), X - 7.2 * s, Y + 7.6 * s, 12.5 * s, COL.gold, a); this.text(e.id === my && v.me >= 0 ? opt.me || 'You' : opt.names?.[u.t] || HERO[u.h].name, X + W / 2 - 7 * s, Y - 5.5 * s, 10.5 * s, e.id === my && v.me >= 0 ? COL.text : COL.dim, a * 0.95);
         // what holds them, in a word and how long
         const m = u.m || {}; let t = '', T = 0; for (const q of u.st) { const n = WORD[q.k]; if (n && q.t > T) { T = q.t; t = n; } } if (t) this.text(t, x, Y - 18 * s, 11 * s, COL.crit, a);
+        const by = opt.say?.[e.id]; if (by) { const a2 = a * Math.min(1, by.t * 4, (2.6 - by.t) * 8), W2 = this.width(by.s, 13 * s) + 18 * s; this.bar(x - W2 / 2, Y - 44 * s, W2, 20 * s, DARK, 1, 0, 0, 0, a2, Math.max(1, s)); this.text(by.s, x, Y - 32 * s, 13 * s, COL.text, a2); }
         if (u.rec > 0) this.bar(x - 26 * s, Y - 14 * s, 52 * s, 4.5 * s, COL.gold, 1 - u.rec / 150, 0, 0, 0, 1, 1);
       } else if (build) {
         const W = 84 * s, H = 8 * s; this.bar(x - W / 2, y - 8 * s, W, H, mine ? COL.ally : COL.foe, f, L.v, sh, u.mhp / 500, a, Math.max(1, s)); this.text(String(Math.ceil(u.hp + (u.sh || 0))), x, y - 11.5 * s, 10 * s, COL.text, 0.9);

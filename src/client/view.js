@@ -138,7 +138,7 @@ export class View {
     if (this.look) { tx = this.look[0]; tz = this.look[1]; } else if (e && e.un && !S.u[me].dead) { const lead = this.lead || [0, 0]; tx = e.sx + lead[0]; tz = e.sy + lead[1]; } else if (S.u[me < 0 ? 0 : me].dead && !this.over) { tx = this.cx; tz = this.cz; }
     const k = 1 - Math.exp(-dt * (this.look ? 5 : 11)); this.cx += (tx - this.cx) * k; this.cz += (tz - this.cz) * k;
     const x = Math.max(-43, Math.min(43, this.cx)), z = Math.max(-15, Math.min(15.5, this.cz));
-    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 54) * PI / 180, D = (this.dist ?? 22.5) * zoom, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
+    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 50) * PI / 180, D = (this.dist ?? 20.5) * zoom, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
     c.position.set(x + Math.sin(t * 1.3) * s + this.fx.shx * s, D * Math.sin(pitch) + Math.sin(t * 1.7) * s * 0.6, z + 0.6 + D * Math.cos(pitch) + Math.sin(t) * s);
     c.lookAt(x + Math.sin(t * 1.3) * s * 0.6, 0.6, z + 0.6); c.updateMatrixWorld(); this.fxz = [x, z];
     const hw = Math.tan(c.fov * PI / 360) * c.aspect * D; this.cull = [x, z, hw + 3, 12 * zoom];
