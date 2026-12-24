@@ -105,7 +105,7 @@ export class Net {
     for (let i = 0; i < 5; i++) {
       const code = String(10000 + Math.floor(this.env.rnd() * 90000)); if (!(await this.up(code))) { if (k !== this.turn) return; this.rl.close(); this.busy = ''; this.err = 'No answer from the server. Check your connection.'; this.dirty(); return; }
       if (k !== this.turn) return; this.taken = false; this.tx({ k: 'who' }, 1); await this.nap(600); if (k !== this.turn) return; if (this.taken) { this.rl.close(); continue; }
-      const p = this.app.set.pick; this.host = true; this.code = code; this.busy = ''; this.map = Math.max(0, p.map); this.dirty(); return;
+      const p = this.app.set.pick; this.host = true; this.code = code; this.busy = ''; this.map = this.app.maps()[0] ?? p.map; if (this.app.maps().includes(p.map)) this.map = p.map; this.dirty(); return;
     }
   }
   async join(code) {

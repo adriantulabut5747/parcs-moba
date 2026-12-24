@@ -14,12 +14,14 @@ export const TIERS = {
   mid: { name: 'mid', high: false, low: true, tex: '_m', shadow: 1024, parts: 800, dens: 0.7, cap: 1.25e6 },
   high: { name: 'high', high: true, low: false, tex: '', shadow: 2048, parts: 1500, dens: 1, cap: 2.8e6 },
 };
-const DEF = { music: 0.55, sfx: 0.85, btn: 1, cam: 1, tips: true, shake: true, quick: false, fps: false, quality: 'auto', auto: null, pick: { me: 8, foe: -1, spell: 6, map: 0, level: 1 } };
+const DEF = { music: 0.55, sfx: 0.85, btn: 1, cam: 1, tips: true, shake: true, quick: false, fps: false, quality: 'auto', auto: null, pick: { me: 8, foe: -1, spell: 6, map: 2, level: 1 } };
+// the maps on offer: the other two come back once they are rebuilt on the same diagonal lane
+export const OPEN = [2];
 const KEY = 'parcadia';
 export class App {
   // env: { R, cv (the 2D canvas over it), A, audio, touch, aa, store, el }
   constructor(env) {
-    Object.assign(this, { R: env.R, A: env.A, audio: env.audio, touch: env.touch, aa: env.aa, el: env.el || null, store: env.store || null, insets: env.insets || (() => [0, 0]), net: env.net || null }); this.set = structuredClone(DEF); try { const s = JSON.parse(this.store?.getItem(KEY) || '{}'); Object.assign(this.set, s, { pick: { ...DEF.pick, ...s.pick } }); } catch {} const p = this.set.pick; if (!ROSTER.includes(p.me)) p.me = DEF.pick.me; if (p.foe >= 0 && !ROSTER.includes(p.foe)) p.foe = -1; if (!MAP_INFO[p.map] && p.map !== -1) p.map = 0;
+    Object.assign(this, { R: env.R, A: env.A, audio: env.audio, touch: env.touch, aa: env.aa, el: env.el || null, store: env.store || null, insets: env.insets || (() => [0, 0]), net: env.net || null }); this.set = structuredClone(DEF); try { const s = JSON.parse(this.store?.getItem(KEY) || '{}'); Object.assign(this.set, s, { pick: { ...DEF.pick, ...s.pick } }); } catch {} const p = this.set.pick; if (!ROSTER.includes(p.me)) p.me = DEF.pick.me; if (p.foe >= 0 && !ROSTER.includes(p.foe)) p.foe = -1; if (!OPEN.includes(p.map)) p.map = OPEN[0];
     this.ui = new UI(env.cv); this.ui.tap = (z) => this.audio.play(z.snd || 'tap'); this.match = null; this.state = 'boot'; this.w = 640; this.h = 360; this.scale = 1; this.fps = 60; this.slowN = 0; this.fr = []; this.tier();
     const R = this.R; R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.enabled = this.q.shadow > 0; R.info.autoReset = true;
     this.show = new Showroom(R, this.A, { ...this.q, shadow: 1024 }); this.menu = new Menu(this); this.audio.vol?.(this.set);
@@ -37,7 +39,7 @@ export class App {
 
   // ---------------------------------------------------------------- matches
   get friends() { return true; }
-  maps() { return MAP_INFO.map((m) => m.n).filter((n) => this.A.has(`maps/${MAP_INFO[n].key}.bin`)); }
+  maps() { return OPEN.filter((n) => this.A.has(`maps/${MAP_INFO[n].key}.bin`)); }
   async play(o = {}) {
     if (this.busy) return; this.busy = 1; if (this.touch && this.canFull()) this.full(true); const p = this.set.pick, L = this.last; let m; if (o.online) m = o.online; else if (o.again && L) m = { ...L, seed: (Math.random() * 1e9) | 0 }; else { const any = ROSTER.filter((h) => h !== p.me), foe = p.foe >= 0 ? p.foe : any[(Math.random() * any.length) | 0]; const ms = this.maps(); m = { map: ms.includes(p.map) ? p.map : ms[(Math.random() * ms.length) | 0], me: 0, heroes: [{ h: p.me, spell: p.spell }, { h: foe, spell: HERO[foe].spell }], seed: (Math.random() * 1e9) | 0, level: p.level }; } if (o.demo) m.demo = 1; this.last = m;
     this.leaveMatch(true); this.tier(); const A = this.A, g0 = A.got, w0 = A.want; let warm = 0; m.part = () => (A.want > w0 ? ((A.got - g0) / (A.want - w0)) * 0.85 : 0.1) + warm * 0.15; m.fail = null; this.state = 'load'; this.menu.bar = 0; this.menu.tip = null; this.menu.go('loading', m); if (m.heroes.some((h) => h.h > 10)) this.audio.more?.(); this.audio.scene?.('load'); const t0 = performance.now();
