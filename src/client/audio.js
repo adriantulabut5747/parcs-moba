@@ -128,7 +128,7 @@ export class Sound {
       case 'slamup': if (u && see(u)) P('bossbite', 0.7, { r: 0.7 }); return;
       case 'slam': this.put('slam', x, y, 1, { p: 3 }); return;
       case 'pounce': case 'bite': case 'clunk': case 'petgone': if (see(u)) P(k, k === 'clunk' ? 0.6 : 0.75, { p: 1, gap: 0.07 }); return;
-      case 'step': if (u) this.put(e.g, x, y, (own ? 0.5 : 0.36) * (e.b || 1), { p: 0, gap: 0.03, r: e.b > 1 ? 0.84 : 1, far: 16 }); return;
+      case 'step': if (!u && e.g === 'flutter') { this.put('flutter', x, y, 0.4, { p: 0, gap: 0.2, r: 0.94 + Math.random() * 0.12, far: 14 }); return; } if (u) this.put(e.g, x, y, (own ? 0.5 : 0.36) * (e.b || 1), { p: 0, gap: 0.03, r: e.b > 1 ? 0.84 : 1, far: 16 }); return;
       case 'fx': {
         if (QUIET[e.f]) return; const a = AS[e.f], n = a ? a[0] : e.f === 'bash' && e.r === 3 && M.guardbash ? 'guardbash' : e.f; if (!M[n]) return; if (e.f === 'quake' && e.n > 1 && e.n % 2) return; this.put(n, x, y, (a ? a[1] : 1) * (n === 'zap' || n === 'lampfall' ? 0.7 : 0.95), { p: n === 'zap' ? 1 : 3, gap: 0.07 }); return;
       }

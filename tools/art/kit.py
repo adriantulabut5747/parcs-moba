@@ -1405,6 +1405,128 @@ def thin(ob, tris):
     ob.modifiers.clear()
     ob.data = me2
     me2.set_sharp_from_angle(angle=math.radians(50))
+    soften(me2)
+
+
+LEAFTONES = ['#3f7a2a', '#356b30', '#4f8a2c', '#2c6148', '#6b9a34']
+HI = []    # the fine sculpts behind thinned stones: their detail is painted onto the thin ones
+
+
+def soften(me):
+    """No hard edges inside a sculpted stone: its edges are in the painted normals."""
+    a = me.attributes.get('hewn')
+    if not a or not HI:
+        return
+    f = np.zeros(len(me.polygons), dtype=np.int32); a.data.foreach_get('value', f)
+    le = np.zeros(len(me.loops), dtype=np.int32); me.loops.foreach_get('edge_index', le)
+    st = np.zeros(len(me.polygons), dtype=np.int32); me.polygons.foreach_get('loop_total', st)
+    hit = np.zeros(len(me.edges), dtype=np.int32); np.add.at(hit, le, np.repeat(f, st))
+    sh = np.zeros(len(me.edges), dtype=bool); me.edges.foreach_get('use_edge_sharp', sh); sh[hit > 0] = False; me.edges.foreach_set('use_edge_sharp', sh); me.update()
+
+
+LEAFS, STRIP = 32, 0.030    # leaves share a strip of painted leaves along the top of the sheet
+
+
+def cell(i, u, v):
+    """Place in the i-th painted leaf: u -1..1 across, v 0..1 from stalk to tip."""
+    return ((i % LEAFS + 0.5 + u * 0.40) / LEAFS, 1 - STRIP + STRIP * (0.08 + 0.84 * v))
+
+
+def unwrap_hewn(ob, margin=0.0035):
+    """Sculpted stones in a few big, calm pieces, everything else as before, leaves onto the shared strip."""
+    me = ob.data; nf = len(me.polygons); hw = np.zeros(nf, np.int32); me.attributes['hewn'].data.foreach_get('value', hw); lf = np.zeros(nf, np.int32); me.attributes['leafy'].data.foreach_get('value', lf)
+    N_ = np.empty((nf, 3), np.float32); me.polygons.foreach_get('normal', N_.reshape(-1)); A = np.empty(nf, np.float32); me.polygons.foreach_get('area', A)
+    st = np.zeros(nf, np.int32); me.polygons.foreach_get('loop_total', st); le = np.zeros(len(me.loops), np.int32); me.loops.foreach_get('edge_index', le); lp = np.repeat(np.arange(nf), st)
+    o = np.argsort(le, kind='stable'); a, b = o[:-1], o[1:]; k = le[a] == le[b]; i, j, ed = lp[a[k]], lp[b[k]], le[a[k]]; q = (hw[i] > 0) & (hw[j] > 0); i, j, ed = i[q], j[q], ed[q]
+    from scipy.sparse import coo_matrix, identity
+    from scipy.sparse.csgraph import connected_components
+    G = coo_matrix((np.ones(len(i)), (i, j)), (nf, nf)).tocsr(); G = G + G.T; n = N_ * A[:, None]
+    for _ in range(26): n = n + 0.9 * (G @ (n / 3.0)); n /= max(1e-9, np.abs(n).max())
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    D = np.array([(0, -1, .1), (0, 1, .1), (1, 0, .1), (-1, 0, .1), (.7, -.7, .1), (-.7, -.7, .1), (.7, .7, .1), (-.7, .7, .1), (0, 0, 1.0), (0, 0, -1.0)][:4] + [(0, 0, 1.0), (0, 0, -1.0)], np.float32); D /= np.linalg.norm(D, axis=1, keepdims=True); L = np.argmax(n @ D.T, 1); m = len(D)
+    for _ in range(14):
+        O = np.zeros((nf, m), np.float32); O[np.arange(nf), L] = A; O = G @ O + O * 1.5; L = np.where(O.sum(1) > 0, np.argmax(O, 1), L)
+    # crumbs join the neighbour they touch most
+    for _ in range(6):
+        s_ = L[i] == L[j]; nc, C = connected_components(coo_matrix((np.ones(s_.sum()), (i[s_], j[s_])), (nf, nf)), directed=False); ar = np.bincount(C, A, nc); small = (ar[C] < 0.35) & (hw > 0)
+        O = np.zeros((nf, m), np.float32); O[np.arange(nf), L] = A * ~small; O = G @ O; g = small & (O.sum(1) > 0)
+        if not g.any(): break
+        L = np.where(g, np.argmax(O, 1), L)
+    seam = np.zeros(len(me.edges), bool); seam[ed[L[i] != L[j]]] = True
+    uv = me.uv_layers.new(name='bake'); me.uv_layers.active = uv; uv.active_render = True; me.edges.foreach_set('use_seam', seam); print('charts', connected_components(coo_matrix((np.ones((L[i] == L[j]).sum()), (i[L[i] == L[j]], j[L[i] == L[j]])), (nf, nf)), directed=False)[0] - int((hw == 0).sum()), flush=True)
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    def pick(mask):
+        me.vertices.foreach_set('select', np.zeros(len(me.vertices), bool)); me.edges.foreach_set('select', np.zeros(len(me.edges), bool)); me.polygons.foreach_set('select', mask); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE')
+    pick(hw > 0); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.001, correct_aspect=True); bpy.ops.object.mode_set(mode='OBJECT')
+    # a chart that came out badly stretched is laid flat from straight ahead instead
+    me = ob.data; U = np.empty((len(me.loops), 2), np.float32); me.uv_layers['bake'].data.foreach_get('uv', U.reshape(-1)); vi = np.zeros(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); Q = np.empty((len(me.vertices), 3), np.float32); me.vertices.foreach_get('co', Q.reshape(-1))
+    s_ = L[i] == L[j]; nc, C = connected_components(coo_matrix((np.ones(s_.sum()), (i[s_], j[s_])), (nf, nf)), directed=False); a0 = np.zeros(nf, np.int64); np.maximum.at(a0, lp, 0); fs = np.zeros(nf, np.int32); me.polygons.foreach_get('loop_start', fs); e1, e2 = U[fs + 1] - U[fs], U[fs + 2] - U[fs]; ua = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * 0.5; ra = ua / np.maximum(A, 1e-9); bad = 0
+    for c in np.unique(C[hw > 0]):
+        fc = np.where(C == c)[0]
+        if len(fc) < 6: continue
+        w_ = A[fc]; o_ = np.argsort(ra[fc]); cw = np.cumsum(w_[o_]) / w_.sum(); r1, r9 = ra[fc][o_][np.searchsorted(cw, 0.12)], ra[fc][o_][min(len(o_) - 1, np.searchsorted(cw, 0.88))]
+        if r1 > r9 * 0.16: continue
+        d = (N_[fc] * w_[:, None]).sum(0); d /= np.linalg.norm(d) + 1e-9; t_ = np.cross((0, 0, 1.0), d) if abs(d[2]) < 0.9 else np.array((1.0, 0, 0)); t_ /= np.linalg.norm(t_); b_ = np.cross(d, t_); m_ = np.isin(lp, fc); X = Q[vi[m_]]; U[m_] = np.stack([X @ t_, X @ b_], -1); bad += 1
+    me.uv_layers['bake'].data.foreach_set('uv', U.reshape(-1)); print('laid flat', bad, flush=True)
+    rest = (hw == 0) & (lf == 0); pick(rest); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=margin, area_weight=0.3); bpy.ops.object.mode_set(mode='OBJECT')
+    pick(lf == 0); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+    me = ob.data; U = np.empty((len(me.loops), 2), np.float32); me.uv_layers['bake'].data.foreach_get('uv', U.reshape(-1)); U[rest[lp]] *= 0.58; me.uv_layers['bake'].data.foreach_set('uv', U.reshape(-1))      # roots and crystals need less paint than stone
+    pick(lf == 0); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=margin * 0.8, rotate=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
+    me = ob.data; U = np.empty((len(me.loops), 2), np.float32); me.uv_layers['bake'].data.foreach_get('uv', U.reshape(-1)); Pp = np.empty_like(U); me.uv_layers['par'].data.foreach_get('uv', Pp.reshape(-1)); lz = lf[lp] > 0
+    lo, hi = U[~lz].min(0), U[~lz].max(0); k = min(1 / max(1e-6, hi[0] - lo[0]), (1 - STRIP - 0.004) / max(1e-6, hi[1] - lo[1])); U[~lz] = (U[~lz] - lo) * np.array([1 / (hi[0] - lo[0]), (1 - STRIP - 0.004) / (hi[1] - lo[1])]) * 0.998 + 0.001; U[lz] = Pp[lz]; me.uv_layers['bake'].data.foreach_set('uv', U.reshape(-1).astype(np.float32)); me.uv_layers['bake'].active_render = True; me.uv_layers.active = me.uv_layers['bake']
+
+
+def paint_leaves(size, key, tones):
+    """The shared strip: small leaves with a rib, side veins, a dark stalk end and a lit tip."""
+    h = int(round(size * STRIP)); r = np.random.default_rng(4); y, x = np.mgrid[0:h, 0:size].astype(np.float32); c = (x / size * LEAFS); i = np.minimum(LEAFS - 1, c.astype(int)); u = (c - i - 0.5) / 0.40; v = np.clip(((h - 1 - y) / h - 0.08) / 0.84, 0, 1)
+    rib = np.exp(-(u / 0.10) ** 2); vein = np.maximum(0, np.cos((v * 1.0 + np.abs(u) * 0.35) * 30)) ** 6 * (1 - np.abs(np.clip(u, -1, 1)))
+    if key == 'c':
+        T = np.array([srgb(t)[:3] for t in tones], np.float32)[r.integers(0, len(tones), LEAFS)] * r.uniform(0.72, 1.25, (LEAFS, 1)); q = T[i] * (0.52 + 0.75 * v ** 0.8)[..., None]; q = q * (1 + 0.50 * rib + 0.20 * vein - 0.18 * np.clip(np.abs(u), 0, 1) ** 2)[..., None]; q = q + np.array([0.05, 0.05, 0.0]) * (v ** 3)[..., None]
+        return np.where(q <= 0.0031308, q * 12.92, 1.055 * np.clip(q, 1e-6, 1) ** (1 / 2.4) - 0.055)
+    if key == 'n': n = np.stack([np.clip(np.sin(np.clip(u, -1, 1) * 1.6) * 0.30 - np.sign(u) * rib * 0.25, -1, 1), np.zeros_like(u) - 0.10 * vein, np.ones_like(u)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return n * 0.5 + 0.5
+    return np.stack([np.zeros_like(u), 0.55 - 0.10 * rib, np.zeros_like(u)], -1)
+
+
+def only(ob, want, name):
+    """A copy that keeps just the sculpted faces, or just the others."""
+    me = ob.data.copy(); f = np.zeros(len(me.polygons), dtype=np.int32); me.attributes['hewn'].data.foreach_get('value', f); cn = np.empty((len(me.loops), 3), np.float32); me.corner_normals.foreach_get('vector', cn.reshape(-1))
+    st = np.zeros(len(me.polygons), dtype=np.int32); me.polygons.foreach_get('loop_total', st); lv = np.zeros(len(me.polygons), dtype=np.int32); me.attributes['leafy'].data.foreach_get('value', lv); keep = ((f > 0) == want) & (lv == 0); cn = cn[np.repeat(keep, st)]
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[q for q in bm.faces if not keep[q.index]], context='FACES'); bm.to_mesh(me); bm.free()
+    me.normals_split_custom_set(cn); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+
+
+def bake_hi(ob, size, name, samples=(10, 6, 4), quality=(90, 92, 88), reach=0.06):
+    """As bake(), but the sculpted stones take colour, edges and shade from their fine originals."""
+    from PIL import Image
+    from scipy.ndimage import distance_transform_edt
+    sc = bpy.context.scene; hi = join(HI) if len(HI) > 1 else HI[0]; A, B = only(ob, True, 'hewn'), only(ob, False, 'rest'); ob.hide_render = True
+    os.makedirs(os.path.dirname(f'{OUT}/{name}'), exist_ok=True); mats = {m.name: m for o in (hi, A, B) for m in o.data.materials if m}.values(); sc.render.bake.margin = 0; sc.render.bake.use_clear = False
+    for k, key in enumerate(('c', 'n', 'r')):
+        got = []
+        for tgt, src in ((A, hi), (B, None)):
+            img = bpy.data.images.new(f'{name}_{key}', size, size, alpha=True, float_buffer=False); img.colorspace_settings.name = 'sRGB' if key == 'c' else 'Non-Color'; img.generated_color = (0, 0, 0, 0)
+            for m in mats:
+                t = m.node_tree; i = t.nodes[m['_i']]; i.image = img; t.nodes.active = i; out = t.nodes[m['_o']]
+                if key == 'n': t.links.new(t.nodes[m['_b']].outputs[0], out.inputs[0])
+                else: e = t.nodes[m['_e']]; t.links.new(t.nodes[m['_c' if key == 'c' else '_r']].outputs[0], e.inputs[0]); t.links.new(e.outputs[0], out.inputs[0])
+            # shade between the two is wanted, but the coarse stone must not shadow its own fine self
+            A.hide_render = True if src else False; hi.hide_render = src is None; B.hide_render = False
+            if src: A.hide_render = False; A.visible_shadow = False
+            bpy.ops.object.select_all(action='DESELECT'); tgt.select_set(True); bpy.context.view_layer.objects.active = tgt
+            if src: src.select_set(True)
+            sc.cycles.samples = samples[k]; sc.render.bake.use_selected_to_active = src is not None; sc.render.bake.cage_extrusion = reach; sc.render.bake.max_ray_distance = reach * 2.4
+            bpy.ops.object.bake(type='NORMAL' if key == 'n' else 'EMIT', use_selected_to_active=src is not None, cage_extrusion=reach, max_ray_distance=reach * 2.4, margin=0, use_clear=False)
+            a = np.empty(size * size * 4, dtype=np.float32); img.pixels.foreach_get(a); got.append(a.reshape(size, size, 4)[::-1]); bpy.data.images.remove(img)
+        a, b = got; ma, mb = a[..., 3] > 0.5, b[..., 3] > 0.5
+        if key == 'n': ma &= a[..., 2] > 0.3
+        im = np.where(mb[..., None], b[..., :3], a[..., :3]); ok = ma | mb; ix = distance_transform_edt(~ok, return_distances=False, return_indices=True); im = im[ix[0], ix[1]]
+        ls = paint_leaves(size, key, LEAFTONES); im[:len(ls)] = ls
+        im = Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8))
+        if key == 'r' and size > 512: im = im.resize((size // 2, size // 2), Image.LANCZOS)
+        im.save(f'{OUT}/{name}_{key}.webp', quality=quality[k], method=6)
+        im.resize((max(256, im.size[0] // 2), max(256, im.size[1] // 2)), Image.LANCZOS).save(f'{OUT}/{name}_{key}_m.webp', quality=quality[k] - 4, method=6); print('baked', key, flush=True)
+    for o in (A, B, hi): bpy.data.objects.remove(o)
+    ob.hide_render = False
 
 
 def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False, skinned=True, angle=62, tris=None, low=None):
@@ -1418,14 +1540,18 @@ def finish(name, extra=(), size=2048, meta=None, samples=(10, 6, 4), keep=False,
         me = o.data
         a = me.attributes.new('grp', 'INT', 'FACE')
         a.data.foreach_set('value', [names.index(g)] * len(me.polygons))
+        if HI:
+            me.attributes.new('hewn', 'INT', 'FACE').data.foreach_set('value', [int(o.get('hewn', 0))] * len(me.polygons))
+            me.attributes.new('leafy', 'INT', 'FACE').data.foreach_set('value', [int(o.get('leafy', 0))] * len(me.polygons))
     ob = join(list(PARTS))
     PARTS.clear()
     ob.name = 'figure'
     if tris:
         thin(ob, tris)
-    unwrap(ob, angle=angle)
+    unwrap_hewn(ob) if HI else unwrap(ob, angle=angle)
+    soften(ob.data)
     if size:
-        bake(ob, size, name, samples)
+        bake_hi(ob, size, name, samples) if HI else bake(ob, size, name, samples)
     q = gather(ob, bones, names)
     c, m = pack_mesh(q, skinned)
     m['groups'] = names

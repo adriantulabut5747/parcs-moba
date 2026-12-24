@@ -48,7 +48,7 @@ export function figureMaterial(tex, o = {}) {
   const u = m.userData.u = {
     uTeam: { value: new THREE.Color(o.team || '#ffffff') }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
     uRim: { value: new THREE.Vector4(0.55, 0.72, 1.0, o.rim ?? 0.38) }, uGone: { value: 0 }, uGlow: { value: o.glow ?? 2.2 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) },
-    uVis: { value: 1 }, uAmb: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: 99 }, uFade: { value: 1 },
+    uVis: { value: 1 }, uAmb: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: 99 }, uFade: { value: 1 }, uCarve: { value: o.carve ?? 0 },
   };
   const W = o.U; if (W) { u.uLP = W.uLP; u.uLC = W.uLC; } else { u.uLP = { value: [0, 0, 0, 0].map(() => new THREE.Vector4(0, -99, 0, 1)) }; u.uLC = { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }; }
   m.onBeforeCompile = (s) => {
@@ -58,7 +58,7 @@ export function figureMaterial(tex, o = {}) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vTeam; varying vec3 vObj, vWp;
-      uniform vec3 uTeam, uAmb; uniform vec4 uFlash, uRim, uTint; uniform float uGone, uGlow, uVis, uCut, uFade; uniform vec4 uLP[4]; uniform vec3 uLC[4];
+      uniform vec3 uTeam, uAmb; uniform vec4 uFlash, uRim, uTint; uniform float uGone, uGlow, uVis, uCut, uFade, uCarve; uniform vec4 uLP[4]; uniform vec3 uLC[4];
       float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noi3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
         return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
@@ -74,9 +74,9 @@ export function figureMaterial(tex, o = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (lumT * 1.9 + .02), vTeam);
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * (lumT * .8 + .25), uTint.a);`)
       .replace('#include <emissivemap_fragment>', `
-        float glowM = texture2D(roughnessMap, vRoughnessMapUv).r;
+        float glowM = texture2D(roughnessMap, vRoughnessMapUv).r; glowM = mix(glowM, max(0., glowM - .10) * 1.2, uCarve * (1. - vTeam));
         gGem = smoothstep(.5, .9, vTeam) * smoothstep(.10, .24, glowM);
-        totalEmissiveRadiance += mix(texture2D(map, vMapUv).rgb, uTeam, vTeam) * glowM * uGlow * (1. - gGem);`)
+        totalEmissiveRadiance += mix(texture2D(map, vMapUv).rgb, uTeam, max(vTeam, uCarve)) * glowM * uGlow * (1. - gGem);`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uVis;'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= uAmb; reflectedLight.indirectSpecular *= .35 + .65 * uAmb;
@@ -96,7 +96,7 @@ export function figureMaterial(tex, o = {}) {
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fig4';
+  m.customProgramCacheKey = () => 'fig6';
   return m;
 }
 

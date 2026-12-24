@@ -1,7 +1,7 @@
 // Everything flat on screen is drawn here: one canvas, one look (black glass, thin gold, cut corners), one set of touch rules.
 export const P = { ink: '#09080a', gold: '#e8c36c', goldL: '#fff1cb', goldD: '#8d6524', text: '#f5ecdc', dim: '#aea38f', faint: 'rgba(245,236,220,.14)', blue: '#58aaff', red: '#ff6350', green: '#83e394', line: 'rgba(232,195,108,.36)', glass: 'rgba(12,10,13,.76)', deep: 'rgba(8,7,9,.9)' };
 const FONT = { ui: 'Sora', num: '"Barlow Condensed"', cap: 'Cinzel' };
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, SLAB = { pill: [3, 2.8, 13], pillg: [3, 2.8, 13], box: [3, 3, 24], sq: [2.2, 2.2, 10] };
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 
 // small line drawings, on a 24 × 24 square
@@ -79,6 +79,14 @@ export class UI {
     const p = this.pic[sheet], c = p?.map[key], g = this.g; if (o.a != null) g.globalAlpha = o.a;
     if (c) { const m = o.crop || [0, 0, 1, 1]; g.drawImage(p.img, c[0] + c[2] * m[0], c[1] + c[3] * m[1], c[2] * m[2], c[3] * m[3], x, y, w, h); }
     else { g.fillStyle = '#241f26'; g.fillRect(x, y, w, h); this.text(String(key).slice(0, 2).toUpperCase(), x + w / 2, y + h / 2, w * 0.4, { al: 'center', c: P.dim }); } g.globalAlpha = 1;
+  }
+  // a carved frame from the sheet, laid with its middle on a point
+  frame(n, x, y, s = 1, a) { const p = this.pic.fr, m = p?.map[n]; if (!m) return false; const g = this.g, w = m[4] * s, h = m[5] * s; if (a != null) { a *= g.globalAlpha; } const o = g.globalAlpha; if (a != null) g.globalAlpha = a; g.drawImage(p.img, m[0], m[1], m[2], m[3], x - w / 2, y - h / 2, w, h); g.globalAlpha = o; return true; }
+  // the same, stretched to any size: corners keep their shape, sides and middle grow. sl = [margin x, margin y, corner]
+  slab(n, x, y, w, h, s = 1, sl = SLAB[n]) {
+    const p = this.pic.fr, m = p?.map[n]; if (!m) return false; const g = this.g, t = g.getTransform(), k = m[2] / m[4], sn = (v, e, q) => (Math.round(v * q + e) - e) / q, [mx, my, c] = sl, X = [x - mx * s, x + (c - mx) * s, x + w - (c - mx) * s, x + w + mx * s].map((v) => sn(v, t.e, t.a)), Y = [y - my * s, y + (c - my) * s, y + h - (c - my) * s, y + h + my * s].map((v) => sn(v, t.f, t.d)), U = [0, c, m[4] - c, m[4]], V = [0, c, m[5] - c, m[5]];
+    if (V[1] > V[2]) V[1] = V[2] = m[5] / 2; if (Y[1] > Y[2]) Y[1] = Y[2] = sn(y + h / 2, t.f, t.d);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const uw = (U[i + 1] - U[i]) * k, vh = (V[j + 1] - V[j]) * k, dw = X[i + 1] - X[i], dh = Y[j + 1] - Y[j]; if (uw > 0.5 && vh > 0.5 && dw > 0 && dh > 0) g.drawImage(p.img, m[0] + U[i] * k, m[1] + V[j] * k, uw, vh, X[i], Y[j], dw, dh); } return true;
   }
   // an item or skill picture in its frame
   tile(sheet, key, x, y, s, o = {}) { const g = this.g; if (key) { g.save(); this.shape(x, y, s, s, s * 0.17); g.clip(); this.icon(sheet, key, x, y, s, s, { a: o.dim ? 0.4 : 1 }); g.restore(); } else { this.shape(x, y, s, s, s * 0.17); g.fillStyle = 'rgba(20,17,21,.72)'; g.fill(); } this.shape(x, y, s, s, s * 0.17); g.lineWidth = o.on ? 1.8 : 0.9; g.strokeStyle = o.on ? P.goldL : o.c || (key ? 'rgba(232,195,108,.62)' : P.faint); g.stroke(); }

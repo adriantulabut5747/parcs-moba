@@ -3,13 +3,14 @@
 // wind, water, drifting cloud, the shadows of whoever walks by, mist, light between the leaves.
 import * as THREE from 'three';
 import { parse } from './figure.js';
+import { Life } from './life.js';
 import { LOOK, MAXL, sharedUniforms, COMMON, TAIL, SHV, SHF, mat, noiseTexture, waveTexture, skyScene } from './world.js';
 
 const V3 = THREE.Vector3, V2 = THREE.Vector2, V4 = THREE.Vector4, S5 = Math.SQRT1_2, P48 = (48 * Math.PI) / 180, T48 = Math.tan(P48), S48 = Math.sin(P48), C48 = Math.cos(P48);
 const f = (n) => { const s = n.toFixed(6); return s; }, m3 = (m) => { const e = m.elements; return `mat3(${[...e].map(f).join(',')})`; };
 // What the screen's film curve will do, undone beforehand, so painted colours arrive as painted.
 const aIn = new THREE.Matrix3().set(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert(), aOut = new THREE.Matrix3().set(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert();
-const PAINT = /* glsl */`
+export const PAINT = /* glsl */`
   uniform float uExp,uVig; uniform vec3 uDark,uAir; uniform vec2 uRes;
   vec3 untone(vec3 c){ vec3 y=min(${m3(aOut)}*min(c,vec3(.93)),vec3(.985)); vec3 A=1.-.983729*y, B=.0245786-.4329510*y, C=.000090537+.238081*y; vec3 v=(-B+sqrt(B*B+4.*A*C))/(2.*A); return max(${m3(aIn)}*v,0.)*.6/uExp; }
   float drift(vec3 P){ float a=texture2D(uNoise,P.xz*.013+vec2(uTime*.0052,uTime*.0026)).r, b=texture2D(uNoise,P.xz*.034-vec2(uTime*.0040,uTime*.0085)).g; return smoothstep(.30,.56,a*.72+b*.28); }
@@ -19,6 +20,7 @@ const PAINT = /* glsl */`
   vec3 lamps(vec3 c,vec3 P){ vec3 o=vec3(0.); for(int i=0;i<${MAXL};i++){ vec3 d=uLP[i].xyz-P; float l2=dot(d,d), r=uLP[i].w; float k=saturate(1.-l2/(r*r)); if(k>0.) o+=uLC[i]*k*k; } return o*(c*.85+.012); }
   vec4 done(vec3 c,vec3 P,float far){
     float dd=length(cameraPosition-P); c=mix(c,uAir*(1.+.0*dd),smoothstep(26.,50.,dd)*.42+far);
+    { float l=dot(c,vec3(.25,.62,.13)); c=max(mix(vec3(l),c,1.10),0.)*clamp(pow(max(l,1e-4)/.115,.24),.42,1.50); }
     c=mix(c*vec3(.40,.47,.56),c,fow(P));
     #ifdef TONE_MAPPING
       vec2 q=gl_FragCoord.xy/uRes-.5; c*=1.-dot(q,q)*uVig;
@@ -47,7 +49,7 @@ const END = `
 // The floor, with the stream lying in it.
 function floorMaterial(U, t, reg, q) {
   return mat({
-    shadow: true, defines: { HIGH: q.high ? 1 : 0 }, u: { ...U, tG: { value: t.g }, tM: { value: t.m }, tB: { value: t.b }, uWave: { value: t.w }, uReg: { value: reg } },
+    shadow: true, defines: { HIGH: q.high ? 1 : 0, RN: q.high ? 8 : 5 }, u: { ...U, tG: { value: t.g }, tM: { value: t.m }, tB: { value: t.b }, uWave: { value: t.w }, uReg: { value: reg } },
     v: `${SHV}
       varying vec3 vP; varying vec2 vO;
       void main(){ vO=position.xz; vec4 worldPosition=modelMatrix*vec4(position,1.); vP=worldPosition.xyz; vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);
@@ -56,11 +58,15 @@ function floorMaterial(U, t, reg, q) {
     f: `${SHF}
       ${COMMON} ${PAINT} ${SHADE}
       uniform sampler2D tG,tM,tB,uWave; uniform vec4 uReg; varying vec3 vP; varying vec2 vO;
+      uniform vec4 uRip[8];
       void main(){
         vec2 o=vO; vec3 M=texture2D(tM,(o+vec2(54.,20.))/vec2(108.,40.)).rgb; if(M.b<.47) discard; float w=(M.r-.5)*4., gr=M.g;
         float wind=texture2D(uNoise,o*.026+vec2(uTime*.034,uTime*.014)).r; vec2 off=gr*((wind-.5)*vec2(.07,.03)+.012*vec2(sin(uTime*2.3+o.x*3.1+o.y*1.7),cos(uTime*1.9+o.y*2.7)));
-        float wet=smoothstep(-.22,.12,w); vec3 a=vec3(0.),b=vec3(0.); vec2 g=vec2(0.);
-        if(wet>0.){ a=texture2D(uWave,o*vec2(.15,.105)+vec2(.006,.050)*uTime).rgb-.5; b=texture2D(uWave,mat2(.86,.5,-.5,.86)*o*.27+vec2(-.018,.072)*uTime).rgb-.5; g=a.xy+b.xy*.8; off+=g*(.05+.20*saturate(w))*wet; }
+        float wet=smoothstep(-.22,.12,w), rf=0.; vec3 a=vec3(0.),b=vec3(0.); vec2 g=vec2(0.);
+        if(wet>0.){ a=texture2D(uWave,o*vec2(.15,.105)+vec2(.006,.050)*uTime).rgb-.5; b=texture2D(uWave,mat2(.86,.5,-.5,.86)*o*.27+vec2(-.018,.072)*uTime).rgb-.5; g=a.xy+b.xy*.8;
+          // rings running out from whoever wades here
+          for(int i=0;i<RN;i++){ vec4 r=uRip[i]; if(r.z<1.6){ vec2 d=vP.xz-r.xy; float l=length(d)+1e-3, R=.12+r.z*1.35, e=(l-R)*4.6, k=exp(-e*e)*r.w*(1.-r.z/1.6); g+=uTurn*d/l*sin((l-R)*21.)*k*1.05; rf+=k*smoothstep(.2,.9,cos((l-R)*21.))*(1.-r.z*.5); } }
+          off+=g*(.05+.20*saturate(w))*wet; }
         vec3 c=hues(look(texture2D(tG,(o+off-uReg.xy)*uReg.zw).rgb),o);
         #if HIGH
           float dt=texture2D(uNoise,o*1.55).b*.6+texture2D(uNoise,o*3.7+.3).b*.4; c*=1.+(dt-.5)*.34*(1.-wet);
@@ -82,7 +88,7 @@ function floorMaterial(U, t, reg, q) {
           vec3 H=normalize(uSun+V); float gl=pow(saturate(dot(normalize(vec3(-g.x*.42-q.x*.55,1.,-g.y*.42-q.y*.55)),H)),420.); s+=vec3(1.,.93,.76)*gl*lit*1.5*smoothstep(.40,.58,n2+.08);
           // a thin lapping line at the bank, torn, with a second fainter one behind it; threads of foam drawn down the middle
           float lap=w+a.z*.16+(n1-.5)*.30+sin(uTime*.8+o.x*1.1+o.y*.8)*.035; float tr=texture2D(uNoise,o*.62+vec2(0.,uTime*.03)).g; float fo=smoothstep(.10,.0,abs(lap-.12))*smoothstep(.38,.58,tr)*.62+smoothstep(.09,.0,abs(lap-.34))*smoothstep(.48,.64,tr)*.26;
-          float th=texture2D(uNoise,vec2(o.x*.42+g.x*.30,o.y*.050-uTime*.062)).b; fo+=smoothstep(.62,.80,th)*smoothstep(.2,.8,w)*.22*smoothstep(.42,.60,n2);
+          float th=texture2D(uNoise,vec2(o.x*.42+g.x*.30,o.y*.050-uTime*.062)).b; fo+=smoothstep(.62,.80,th)*smoothstep(.2,.8,w)*.22*smoothstep(.42,.60,n2)+rf*.62;
           s=mix(s,vec3(.62,.78,.74)*(.26+.74*lit),saturate(fo)); c=mix(c*mix(1.,.55,wet),s,smoothstep(.0,.85,wet)); }
         c+=lamps(c,vP);
         gl_FragColor=done(c,vP,mist(vP,edgeOf(o,(M.b-.5)*10.))*.8); ${END} }`,
@@ -221,7 +227,7 @@ function cardMaterial(U, t, q, aa) {
         float gust=texture2D(uNoise,W0.xz*.026+vec2(uTime*.034,uTime*.014)).r-.42; float sw=gust*.30+sin(uTime*(1.7+iK.z)+ph)*.030+sin(uTime*3.7+ph*2.3)*.012;
         b.x+=sw*mix(hh*mix(.50,.95,tall)+max(0.,-b.y)*.42*hang,.34+.12*b.y,tree); b.y-=abs(sw)*hh*.22*(1.-tree)+tree*sw*.10*b.x;
         // reeds part for whoever walks through them
-        float press=0.; if(tall>.5) for(int i=0;i<4;i++){ vec2 d=W0.xz-uGP[i].xz; float l=length(d)+1e-3, k=smoothstep(uGP[i].w*1.45,uGP[i].w*.35,l)*step(uGP[i].y,9.); vec2 rw=(modelMatrix*vec4(right,0.)).xz; b.x+=sign(dot(d,rw)+.01)*k*hh*.75; press=max(press,k); } b.y*=1.-press*.35;
+        float press=0.; if(flag<.5||tall>.5) for(int i=0;i<4;i++){ vec2 d=W0.xz-uGP[i].xz; float l=length(d)+1e-3, k=smoothstep(uGP[i].w*1.45,uGP[i].w*.35,l)*step(uGP[i].y,9.); vec2 rw=(modelMatrix*vec4(right,0.)).xz; b.x+=sign(dot(d,rw)+.01)*k*hh*mix(.55,.75,tall); press=max(press,k); } b.y*=1.-press*.35;
         float t=b.y<0.?(.02-b.y*${f(C48)})/${f(S48)}:b.y*mix(.42,1.11,tall); t=mix(mix(t,0.,tree),b.y*1.11+.40,hang);
         vec3 p=R+right*b.x+up*b.y; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; vec4 z=projectionMatrix*viewMatrix*modelMatrix*vec4(p+eye*t,1.); gl_Position.z=z.z/z.w*gl_Position.w;
         vT=vec2(mix(iT.x,iT.z,q.x),mix(iT.w,iT.y,q.y)); float sun=mix(mix(iV.x,iV.y,q.x),mix(iV.z,iV.w,q.x),q.y); vC=vec4(iK.y,sun,ph,q.y); vF=vec2(flag,q.x); vO=R.xz; }`,
@@ -277,14 +283,14 @@ function moteMaterial(U) {
 export class Wild {
   static async load(n, R, A, q) {
     const L = LOOK[n], k = 'maps/' + L.key, sfx = q.tile || ''; const c = 'clamp';
-    const [buf, g0, g1, g2, rc, rn, xc, xn, wood, fine, cards, b, m, mini] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_great_c${sfx}.webp`, true, c), A.tex(`${k}_great_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_fine.webp`, false), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp')]);
+    const [buf, g0, g1, g2, rc, rn, xc, xn, wood, fine, cards, b, m, mini, px] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_great_c${sfx}.webp`, true, c), A.tex(`${k}_great_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_fine.webp`, false), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp'), A.pix(k + '_mask.webp', 540, 200)]);
     for (const t of [g0, g1, g2, rc, xc]) t.anisotropy = q.high ? 8 : 2;
-    const w = new Wild(); w.mini = mini; w.build(n, R, parse(buf), { g: [g0, g1, g2], rc, rn, xc, xn, wood, c: cards, b, m }, q); return w;
+    const w = new Wild(); w.mini = mini; w.px = px; w.paint = PAINT; w.build(n, R, parse(buf), { g: [g0, g1, g2], rc, rn, xc, xn, wood, c: cards, b, m }, q); return w;
   }
   build(n, R, { meta, A }, t, q) {
     const L = this.look = LOOK[n], U = this.U = sharedUniforms(); this.meta = meta; this.n = n; this.q = q; this.wild = true; this.R = R; const aa = q.aa !== false;
     this.sun0 = new V3(...meta.sun).normalize(); U.uSun.value.copy(this.sun0); U.uSunC.value.set(...L.sun).multiplyScalar(L.sunK); U.uIk.value = L.ind; U.uEnvK.value = L.env; U.uFogC.value.set(...L.fog); U.uFogY.value.set(-20, -30); U.uCl.value = 1;
-    U.uNoise.value = noiseTexture(); U.uNoise.value.anisotropy = 1; Object.assign(U, { uExp: { value: L.exposure }, uVig: { value: L.vig ?? 0.6 }, uDark: { value: new V3(...(L.dark || meta.tint)) }, uAir: { value: new V3(...L.fog) }, uRes: { value: new V2(1, 1) }, uTurn: { value: 1 }, uLook: { value: new V4(...(L.grade || [1, 1, 9, 0])) }, uTone: { value: new V3(...(L.shadeTone || [1, 1, 1])) } });
+    U.uNoise.value = noiseTexture(); U.uNoise.value.anisotropy = 1; Object.assign(U, { uRip: { value: Array.from({ length: 8 }, () => new V4(0, 0, 9, 0)) }, uExp: { value: L.exposure }, uVig: { value: L.vig ?? 0.6 }, uDark: { value: new V3(...(L.dark || meta.tint)) }, uAir: { value: new V3(...L.fog) }, uRes: { value: new V2(1, 1) }, uTurn: { value: 1 }, uLook: { value: new V4(...(L.grade || [1, 1, 9, 0])) }, uTone: { value: new V3(...(L.shadeTone || [1, 1, 1])) } });
     { const w = meta.shw, h = A.sh.n / w, d = new Uint8Array(A.sh.a.buffer.slice(A.sh.a.byteOffset, A.sh.a.byteOffset + A.sh.a.byteLength)), x = new THREE.DataTexture(d, w, h); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; U.tH = { value: x }; }
     const S = this.scene = new THREE.Scene(), G = this.G = new THREE.Group(); S.add(G); const wave = waveTexture(); this.mats = []; const put = (g, m, o, name) => { const e = new THREE.Mesh(g, m); e.renderOrder = o; e.name = name; e.frustumCulled = false; G.add(e); if (!this.mats.includes(m)) this.mats.push(m); return e; };
     const reg = (i) => { const [x0, x1, z0, z1] = meta.piece[i]; return new V4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)); };
@@ -340,11 +346,11 @@ export class Wild {
     for (const [x, z, y, r, a] of meta.mist || []) mist.push([x, y, z, r, 0.55, rnd() * 6, a]);
     for (const [x, z, w, h, a] of meta.rays || []) rays.push([x, 0, z, w, h, rnd() * 6, a]);
     if (mist.length) put(quad(mist, 1), airMaterial(U, 'mist'), 8, 'mist'); if (rays.length) put(quad(rays, 1), airMaterial(U, 'ray'), 14, 'rays');
-    const N = q.high ? 150 : 70, L = []; for (let i = 0; i < N; i++) L.push([rnd(), rnd(), rnd(), rnd()]); const m = moteMaterial(U); this.mote = m; const e = put(quad(L, 0), m, 15, 'motes'); this.G.remove(e); this.scene.add(e);
+    const N = q.high ? 150 : 70, L = []; for (let i = 0; i < N; i++) L.push([rnd(), rnd(), rnd(), rnd()]); this.life = new Life(this, U, this.px, q); this.scene.add(this.life.scene); const m = moteMaterial(U); this.mote = m; const e = put(quad(L, 0), m, 15, 'motes'); this.G.remove(e); this.scene.add(e);
   }
   // Each side sees its own seat in the lower left: for the second the whole place is turned half round, which it is built to bear.
   face(back) {
-    if (this.back === back) return; this.back = back; const { R, U, look: L, scene: S } = this, s = back ? -1 : 1; this.G.rotation.y = back ? Math.PI : 0; this.G.updateMatrixWorld(true); U.uSun.value.set(this.sun0.x * s, this.sun0.y, this.sun0.z * s); U.uTurn.value = s;
+    if (this.back === back) return; this.back = back; this.life?.turn(back ? -1 : 1); const { R, U, look: L, scene: S } = this, s = back ? -1 : 1; this.G.rotation.y = back ? Math.PI : 0; this.G.updateMatrixWorld(true); U.uSun.value.set(this.sun0.x * s, this.sun0.y, this.sun0.z * s); U.uTurn.value = s;
     const sk = skyScene(L, U.uSun.value), cr = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(0.1, 100, cr), tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; cc.update(R, sk); U.uEnv.value?.dispose?.(); U.uEnv.value = cr.texture;
     const pm = new THREE.PMREMGenerator(R); S.environment?.dispose?.(); S.environment = pm.fromScene(sk, 0.02).texture; pm.dispose(); R.toneMapping = tm;
   }

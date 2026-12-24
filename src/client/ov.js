@@ -41,15 +41,16 @@ export class Overlay {
   pic(n, x, y, z, c, a = 1) { const m = this.m[n]; this.raw(x - z / 2, y - z / 2, z, z, m[0] + 5, m[1] + 6, m[0] + m[2] - 5, m[1] + 6 + m[4], c, a); }
 
   // ---- numbers
-  pop(o) { if (this.nums.length > 60) this.nums.shift(); this.nums.push({ t: 0, a: 1, ...o }); }
+  // Each target has a short ladder of places for its numbers, so they never lie on top of each other; hits that land together are added up.
+  pop(o) { if (this.nums.length > 40) this.nums.shift(); let row = 0; if (o.u != null) { const busy = new Set(); for (const q of this.nums) if (q.u === o.u && q.side === o.side && q.t < 0.5) busy.add(q.row); while (busy.has(row) && row < 4) row++; } this.nums.push({ t: 0, a: 1, ...o, row }); }
   num(v, e, n) {
     const my = v.my, mine = e.by === my, me = e.u === my; if (e.k === 'gold') { if (e.l) this.pop({ x: e.x, y: 1.5, z: e.y, s: '+' + Math.round(e.v), c: COL.gold, z0: 14, life: 1.0, up: 1.2, coin: 1 }); return; }
     if (e.k === 'heal') { if (n && n.k === K.HERO && (e.u === my || v.me < 0)) this.pop({ x: n.sx, y: 1.7, z: n.sy, s: '+' + Math.round(e.v), c: COL.heal, z0: 13, life: 0.8, up: 1.4, dx: -0.5 }); return; }
     if (!(mine || me || v.me < 0) || e.v < 1) return; const big = n && (n.k === K.HERO || n.k === K.TOWER || n.k === K.CORE);
     // a burning or bleeding target shows one growing number, not a cloud of small ones
-    const key = e.u + ':' + (e.d ? 'd' : '') + e.ty; if (e.d) { const o = this.nums.find((q) => q.key === key && q.t < 0.5); if (o) { o.v += e.v; o.s = String(Math.round(o.v)); o.t = Math.min(o.t, 0.12); return; } }
-    const c = me ? COL.hurt : e.c ? COL.crit : e.ty === 1 ? COL.mag : e.ty === 2 ? COL.true : COL.phys; const z = e.c ? 23 : e.d ? 12.5 : big ? 16.5 : 13.5; const side = e.c ? 0 : (Math.random() - 0.5) * 0.9;
-    this.pop({ key, v: e.v, x: e.x + side * 0.5, y: big ? 2.0 : 1.3, z: e.y, s: String(Math.round(e.v)) + (e.c ? '!' : ''), c, z0: z, life: e.c ? 0.95 : 0.75, up: e.c ? 0.9 : 1.5, dx: side * 1.2, crit: e.c });
+    const hero = n && n.k === K.HERO, side = !hero ? 0 : me ? -1 : 1, key = e.u + ':' + (e.d ? 'd' : '') + e.ty; { const o = this.nums.find((q) => q.key === key && !e.c === !q.crit && q.t < (e.d ? 0.5 : 0.22)); if (o) { o.v += e.v; o.s = String(Math.round(o.v)) + (o.crit ? '!' : ''); o.t = Math.min(o.t, 0.1); return; } }
+    const c = me ? COL.hurt : e.c ? COL.crit : e.ty === 1 ? COL.mag : e.ty === 2 ? COL.true : COL.phys, z = e.c ? 19 : e.d ? 11 : me ? 12.5 : big ? 15 : 12;
+    this.pop({ key, u: e.u, side, v: e.v, x: hero ? n.sx : e.x, y: hero ? 1.75 * HS : big ? 2.4 : 1.35, z: hero ? n.sy : e.y, s: String(Math.round(e.v)) + (e.c ? '!' : ''), c, z0: z, life: e.c ? 0.9 : 0.7, up: 0.35, crit: e.c });
   }
   // ---- each picture
   frame(v, dt, opt = {}) {
@@ -60,20 +61,20 @@ export class Overlay {
       const ty = hero ? 2.18 * HS : build ? (e.k === K.CORE ? 4.1 : v.L.tip ? v.L.tip[0] + 0.85 : 5.0) : e.k === K.MON ? (e.n === MON.BOSS ? 3.0 : 1.7) : e.k === K.PET ? 1.5 : u.n > 1 ? 1.75 : 1.72; const p = v.spot(e.sx, ty + (e.gh || 0), e.sy, out); if (p.z > 1 || p.x < -0.1 || p.x > 1.1 || p.y < -0.12 || p.y > 1.1) continue; let x = p.x * w, y = p.y * h;
       const f = Math.max(0, u.hp / u.mhp); let L = this.lag.get(e.id); if (!L) this.lag.set(e.id, (L = { v: f, w: 0 })); if (f >= L.v) { L.v = f; L.w = 0.25; } else { L.w -= dt; if (L.w < 0) L.v = Math.max(f, L.v - dt * 0.9); } let sh = u.sh > 0 && build ? u.sh / u.mhp : 0; for (const q of u.st) if (q.k === 'shield') sh += q.v / u.mhp; const mine = v.me < 0 ? u.t === 0 : u.t === v.me, a = Math.min(1, e.ff ?? 1);
       if (hero) {
-        const W = 76 * s, H = 8.6 * s, X = x - W / 2 + 7 * s, Y = Math.max(16 * s, y - 14 * s), c = e.id === my && v.me >= 0 ? COL.me : mine ? COL.ally : COL.foe; this.bar(X, Y, W, H, c, f, L.v, sh, u.mhp / 250, a, Math.max(1, 1.1 * s)); const mp = u.mmp ? u.mp / u.mmp : 0; this.bar(X, Y + H - 1, W, 3.6 * s, COL.manaC || (COL.manaC = rgb('#4f8dff')), mp, 0, 0, 0, a, Math.max(0.8, 0.9 * s));
-        this.bar(X - 15 * s, Y - 1.5 * s, 15.5 * s, 14 * s, DARK, 1, 0, 0, 0, a, Math.max(1, s)); this.text(String(u.lv), X - 7.2 * s, Y + 7.6 * s, 12.5 * s, COL.gold, a); this.text(e.id === my && v.me >= 0 ? opt.me || 'You' : opt.names?.[u.t] || HERO[u.h].name, X + W / 2 - 7 * s, Y - 5.5 * s, 12 * s, COL.text, a);
+        const W = 72 * s, H = 7.6 * s, X = x - W / 2 + 7 * s, Y = Math.max(16 * s, y - 14 * s), c = e.id === my && v.me >= 0 ? COL.me : mine ? COL.ally : COL.foe; this.bar(X, Y, W, H, c, f, L.v, sh, u.mhp / 250, a, Math.max(1, 1.1 * s)); const mp = u.mmp ? u.mp / u.mmp : 0; this.bar(X, Y + H - 1, W, 3.2 * s, COL.manaC || (COL.manaC = rgb('#4f8dff')), mp, 0, 0, 0, a, Math.max(0.8, 0.9 * s));
+        this.bar(X - 13.4 * s, Y - 1.4 * s, 14 * s, 12.6 * s, DARK, 1, 0, 0, 0, a, Math.max(1, s)); this.text(String(u.lv), X - 6.4 * s, Y + 7 * s, 11.5 * s, COL.gold, a); this.text(e.id === my && v.me >= 0 ? opt.me || 'You' : opt.names?.[u.t] || HERO[u.h].name, X + W / 2 - 7 * s, Y - 4.5 * s, 10.5 * s, COL.text, a * .94);
         // what holds them, in a word and how long
         const m = u.m || {}; let t = '', T = 0; for (const q of u.st) { const n = WORD[q.k]; if (n && q.t > T) { T = q.t; t = n; } } if (t) this.text(t, x, Y - 18 * s, 11 * s, COL.crit, a);
         const by = opt.say?.[e.id]; if (by) { const a2 = a * Math.min(1, by.t * 4, (2.6 - by.t) * 8), W2 = this.width(by.s, 13 * s) + 18 * s; this.bar(x - W2 / 2, Y - 44 * s, W2, 20 * s, DARK, 1, 0, 0, 0, a2, Math.max(1, s)); this.text(by.s, x, Y - 32 * s, 13 * s, COL.text, a2); }
         if (u.rec > 0) this.bar(x - 26 * s, Y - 14 * s, 52 * s, 4.5 * s, COL.gold, 1 - u.rec / 150, 0, 0, 0, 1, 1);
       } else if (build) {
-        const W = 84 * s, H = 8 * s; this.bar(x - W / 2, y - 8 * s, W, H, mine ? COL.ally : COL.foe, f, L.v, sh, u.mhp / 500, a, Math.max(1, s)); this.text(String(Math.ceil(u.hp + (u.sh || 0))), x, y - 11.5 * s, 10 * s, COL.text, 0.9);
+        const W = 70 * s, H = 6.6 * s; this.bar(x - W / 2, y - 8 * s, W, H, mine ? COL.ally : COL.foe, f, L.v, sh, u.mhp / 500, a, Math.max(1, s)); if (f < 0.995) this.text(String(Math.ceil(u.hp + (u.sh || 0))), x, y - 11 * s, 9.5 * s, COL.text, 0.85);
       } else if (e.k === K.MON) { const W = (e.n === MON.BOSS ? 110 : 50) * s; if (f < 1 || e.n === MON.BOSS || e.n === MON.TIDE) this.bar(x - W / 2, y - 6 * s, W, (e.n === MON.BOSS ? 7.5 : 5.4) * s, COL.mon, f, L.v, sh, e.n === MON.BOSS ? 10 : 0, a, Math.max(1, s)); }
-      else { const W = (u.n > 1 ? 44 : 34) * s; this.bar(x - W / 2, y - 5 * s, W, 4.6 * s, mine ? COL.ally : COL.foe, f, L.v, sh, 0, a, Math.max(0.8, 0.9 * s)); }
+      else if (f < 0.995 || sh) { const W = (u.n > 1 ? 40 : 30) * s; this.bar(x - W / 2, y - 5 * s, W, 4 * s, mine ? COL.ally : COL.foe, f, L.v, sh, 0, a, Math.max(0.8, 0.9 * s)); }
     }
     if (this.lag.size > 120) for (const k of this.lag.keys()) if (!v.ents.has(k)) this.lag.delete(k);
     this.nums = this.nums.filter((o) => {
-      o.t += dt; const t = o.t / o.life; if (t >= 1) return false; const q = v.spot(o.x + (o.dx || 0) * t, o.y + o.up * (1 - (1 - t) ** 2.4), o.z, out); const k = o.t < 0.09 ? 0.6 + (o.t / 0.09) * (o.crit ? 1.0 : 0.65) : o.t < 0.2 ? (o.crit ? 1.6 : 1.25) - ((o.t - 0.09) / 0.11) * (o.crit ? 0.6 : 0.25) : 1; const a = t > 0.65 ? (1 - t) / 0.35 : 1, z = o.z0 * k * s, X = q.x * w, Y = q.y * h; if (o.coin) { this.pic('coin', X - this.width(o.s, z) / 2 - 7 * s, Y - z * 0.1, 12 * s, COL.gold, a); } this.text(o.s, X, Y, z, o.c, a); return true;
+      o.t += dt; const t = o.t / o.life; if (t >= 1) return false; const q = v.spot(o.x + (o.dx || 0) * t, o.y + o.up * (1 - (1 - t) ** 2.4), o.z, out); const pk = o.crit ? 1.45 : 1.18, k = o.t < 0.07 ? 0.6 + (o.t / 0.07) * (pk - 0.6) : o.t < 0.18 ? pk - ((o.t - 0.07) / 0.11) * (pk - 1) : 1; const a = t > 0.65 ? (1 - t) / 0.35 : 1, z = o.z0 * k * s, X = q.x * w + (o.side || 0) * (34 + 8 * t) * s, Y = q.y * h - (o.row || 0) * o.z0 * 0.86 * s; if (o.coin) { this.pic('coin', X - this.width(o.s, z) / 2 - 7 * s, Y - z * 0.1, 12 * s, COL.gold, a); } this.text(o.s, X, Y, z, o.c, a, o.side ? (o.side > 0 ? 0 : 1) : 0.5); return true;
     });
     this.g.instanceCount = this.n; this.b.clearUpdateRanges?.(); this.b.addUpdateRange?.(0, this.n * 16); this.b.needsUpdate = true;
   }

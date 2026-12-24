@@ -3,7 +3,7 @@ import { THREE, renderer, shot, save, texture, bin, createCanvas } from './gl.mj
 import { parse, figure, figureMaterial } from '../../src/client/figure.js';
 const [, , out, team, ...names] = process.argv;
 const A = new URL('../../assets/', import.meta.url).pathname;
-const W = 420, H = 420;
+const W = +(process.env.W || 420), H = W;
 const R = renderer(W, H); const { r } = R;
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
 const s = new THREE.Scene(); s.background = new THREE.Color('#4a5560');
@@ -17,7 +17,7 @@ const cv = createCanvas(W * 4, H * names.length); const g = cv.getContext('2d');
 for (const [row, n] of names.entries()) {
   const d = parse(bin(`${A}${n}.bin`));
   const tex = {}; for (const k of ['c', 'n', 'r']) tex[k] = await texture(`${A}${n}_${k}.webp`, k === 'c');
-  const mat = figureMaterial(tex, { team, env: s.environment });
+  const mat = figureMaterial(tex, { team, env: s.environment, carve: n.includes('maps/') ? 1 : 0 });
   let F, box = new THREE.Box3();
   if (d.meta.bones) { F = figure(d, mat); F.mesh.castShadow = F.mesh.receiveShadow = true; s.add(F.mesh); F.mesh.updateMatrixWorld(true); F.mesh.geometry.computeBoundingBox(); box.copy(F.mesh.geometry.boundingBox); }
   const c = box.getCenter(new THREE.Vector3()), rad = box.getSize(new THREE.Vector3()).length() / 2;

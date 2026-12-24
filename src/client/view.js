@@ -76,7 +76,7 @@ export class View {
   spawn(u) {
     const name = u.k === K.CREEP && u.n === 4 ? 'beasts/boss' : this.key(u); let e = this.pool.get(name)?.pop();
     if (!e) {
-      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
+      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
       const r = LOOK[this.map].rim; mat.userData.u.uRim.value.set(r[0], r[1], r[2], 0.34);
       let body = null;
       if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);
@@ -201,8 +201,9 @@ export class View {
       if (e.dead) { e.dead += dt; if (e.dead > e.deadT * 0.5) e.u.uGone.value = Math.min(1, (e.dead - e.deadT * 0.5) / (e.deadT * 0.5)); e.o.castShadow = e.u.uGone.value < 0.5 && this.q.shadow > 0; if (e.dead > e.deadT) e.o.visible = false; }
       this.state(e, u, dt);
       if (e.riding && !e.dead && (e.hum = (e.hum || 0) - dt) <= 0) { const q = e.riding === 'bike'; e.hum = q ? 0.5 : 0.19; if (q || mv) this.snd({ k: 'step', u: u.id, g: q ? 'purr' : 'trample', b: q ? 2 : 0.45 }, x, y); }
-      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; this.snd({ k: 'step', u: u.id, g: (this.L.wild ? this.w.hard?.(x * this.flip, y * this.flip) : Math.abs(y) < 5.6 || this.L.key === 'lanterndeep') ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
+      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; const hv = e.body.M.heavy > 1.2 ? 1.3 : 1, on = this.w.life && e.o.visible && e.fade > 0.4 ? this.w.life.foot(this.fx, e, x, y, q ? 1 : -1, hv) : ''; this.snd({ k: 'step', u: u.id, g: on === 'water' ? 'stepW' : this.L.wild ? (on === 'earth' ? 'stepS' : 'stepG') : Math.abs(y) < 5.6 || this.L.key === 'lanterndeep' ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
       this.look1(e, u, dt, x, y, h, s);
+      if (this.w.life && u.k !== K.HERO && e.spd > 0.6 && !e.dead && (e.wd = (e.wd || 0) - dt) <= 0) { e.wd = 0.24; if (this.near(x, y, 2, 2)) this.w.life.splash(this.fx, x, y, 0.55); }
     }
     // the fallen
     this.gone = this.gone.filter((e) => {
@@ -212,7 +213,7 @@ export class View {
     this.vfx.frame(dt, al); this.blob.flush();
     fx.step(dt * hs, this.cam);
     this.w.aim(cx - dn[0] * 1.5, cz - dn[1] * 1.5);
-    this.part(dt);
+    this.part(dt); this.w.life?.step(dt, this);
     this.fowStep(dt);
   }
   // Grass parts around whoever walks in it, and closes again a moment later

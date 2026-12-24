@@ -29,7 +29,7 @@ const LOOKF = /* glsl */`
   uniform sampler2D t; uniform float uAdd; varying vec2 vU; varying vec4 vC, vF;
   void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a; if(vF.y>0.) a*=smoothstep(vF.y-.22,vF.y,k.b); if(a<.004) discard;
     float ad=vF.x*uAdd, hot=k.g*k.g*vF.z*(.55+.45*uAdd); vec3 q=vC.rgb*mix(.72,1.,uAdd);
-    vec3 c=mix(q*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),mix(q,vec3(1.,.97,.92)*max(1.,max(q.r,max(q.g,q.b))),.8),hot);
+    vec3 c=mix(q*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),mix(q,vec3(1.,.97,.92)*max(1.,max(q.r,max(q.g,q.b))),.58),hot);
     gl_FragColor=vec4(c*a,a*(1.-ad));\n#include <tonemapping_fragment>\n
     #include <colorspace_fragment> }`;
 
@@ -103,13 +103,13 @@ class Marks {
         void main(){ float a=0., w=max(fwidth(q.x),.012), g=0.; vec2 h=B.xy; float n=texture2D(uNoise,q*.11+uT*.03).b;
           if(kind<1.5){ float r=length(q)/h.x, e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-.03-e*2.,1.-.018,r); float in1=sm(1.,1.-e*1.5,r);
             float t=atan(q.y,q.x); float dash=step(.12,fract(t/6.28318*24.+uT*.12)); float rim2=sm(.90,.89,r)*sm(.878,.888,r)*dash;
-            float f=fill>=0.?sm(fill,fill-.03,r):1.; a=rim*.95+rim2*.5+in1*(.02+.20*pow(r,6.))*(.5+1.*n)+in1*f*step(0.,fill)*(.03+.15*r*r)*(.55+.9*n)+(fill>=0.?sm(fill+.012,fill,r)*sm(fill-.03,fill-.005,r)*in1*.8:0.); g=rim+rim2;
+            float f=fill>=0.?sm(fill,fill-.03,r):1.; a=rim*.95+rim2*.5+in1*(.015+.16*pow(r,6.))*(.5+1.*n)+in1*f*step(0.,fill)*(.02+.10*r*r)*(.55+.9*n)+(fill>=0.?sm(fill+.012,fill,r)*sm(fill-.03,fill-.005,r)*in1*.8:0.); g=rim+rim2;
             if(kind>.5){ a=rim+in1*r*r*r*r*.18; } }
           else if(kind<2.5){ float x=q.x/h.x*.5+.5; float y=abs(q.y)/h.y; float e=w/h.y; float tip=1.-sm(.93,1.,x+y*.05); float side=sm(1.,1.-e*1.6,y)*sm(.86-e*2.,.93,y);
             float chev=fract((q.x-abs(q.y)*.55)*.42-uT*.9); chev=sm(.0,.12,chev)*sm(.42,.30,chev); a=(sm(1.,1.-e*1.5,y)*(.13+.10*y+chev*.16)+side*.85)*sm(0.,.10,x)*tip; float head=sm(1.,.97,x)*sm(.955,.97,x)*sm(1.,.95,y); a=max(a,head*.9*tip); g=side+head+chev*.3; }
           else if(kind<3.5){ float r=length(q)/h.x; float t=abs(atan(q.y,q.x)); float an=B.z; float e=w/h.x; float in1=sm(1.,1.-e*1.5,r)*sm(an,an-e*1.5/max(r,.05),t); float rim=in1*max(sm(.955-e,.97,r),sm(an-.05/max(r,.1),an-.03/max(r,.1),t)); a=in1*(.12+.18*r*r)+rim*.8*sm(.03,.12,r); g=rim; }
           else if(kind<4.5){ float r=length(q)/h.x; float e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-e*2.5-.004,1.-e*1.5,r); a=rim*.75+sm(1.,.9,r)*sm(.82,1.,r)*.10; g=rim; }
-          else if(kind<5.5){ float r=length(q)/h.x; float t=atan(q.y,q.x); float seg=step(.20,abs(fract(t/1.5708+.5)-.5)*2.*1.); float rim=sm(1.,.95,r)*sm(.80,.86,r); a=rim*(.45+.55*seg)+sm(.86,.1,r)*.10; g=rim; }
+          else if(kind<5.5){ float r=length(q)/h.x; float t=atan(q.y,q.x); float rim=sm(1.,.965,r)*sm(.885,.915,r), soft=sm(1.,.88,r)*sm(.45,.93,r); a=rim*.9+soft*.20; g=rim*.6; }
           else if(kind>7.5){ // a snowstorm seen from above: blue ice under it, snow torn round and round, a ragged wall at the edge
             float r=length(q)/h.x, t=atan(q.y,q.x)/6.28318, T=uT*B.z; float s1=textureLod(uNoise,vec2(t+r*.42-T*.42,r*1.15+.1),0.).b, s2=textureLod(uNoise,vec2(t*2.+r*.9-T*.62+.3,r*2.3-.2),0.).b, s3=textureLod(uNoise,q*.16+vec2(.2,T*.02),0.).b;
             float ed=r+(s1-.5)*.16; float body=sm(1.,.93,ed); if(body<.004) discard;
@@ -180,6 +180,8 @@ export class Fx {
       if (p.y < 0.04 && p.vy < 0 && p.g > 0) { p.y = 0.04; p.vy *= -0.32; p.vx *= 0.6; p.vz *= 0.6; p.vr *= 0.5; }
       const t = p.t / p.life, e = p.se === 1 ? 1 - (1 - t) * (1 - t) : p.se === 2 ? 1 - (1 - t) ** 4 : t, s = p.s0 + (p.s1 - p.s0) * e;
       let a = p.a * (t < p.in ? t / p.in : 1) * (t > 1 - p.out ? (1 - t) / p.out : 1); if (p.fl) a *= 0.75 + 0.25 * Math.sin(p.t * 40 + i);
+      // big soft light would lie over the fighters like a sheet: the larger it is, the thinner it gets; painted wheels on the ground stay faint
+      const wide = s * Math.max(p.w, p.h); if (p.add > 0.5 && wide > 0.8) a /= 1 + (wide - 0.8) * (p.m === 1 ? 0.28 : 0.55); if (p.m === 1 && (p.f === F.circle || p.f === F.rune)) a *= 0.5;
       let r = p.cr, g = p.cg, b = p.cb; if (p.c2) { r += (p.er - r) * t; g += (p.eg - g) * t; b += (p.eb - b) * t; }
       let x = p.x, y = p.y, z = p.z; if (p.fol) { x += p.fol.x; z += p.fol.z; y += p.fol.y || 0; }
       sp.add(x, y, z, p.r, s * p.w, s * p.h, p.f, p.m, r, g, b, a, p.add, p.ero ? p.ero * t * 1.25 + 0.001 : 0, p.heat, p.z0, p.vx, p.vy, p.vz);
@@ -230,7 +232,7 @@ export class Fx {
     const L = this.lights, U = this.U; let w = 0;
     for (const l of L) { l.t += dt; if (l.t < l.life && l.life > 0) L[w++] = l; } L.length = w;
     const now = L.map((l) => [l.k * (1 - l.t / l.life) ** 1.4, l]).sort((a, b) => b[0] * b[1].r - a[0] * a[1].r);
-    for (let i = 0; i < U.uLP.value.length; i++) { const e = now[i], p = U.uLP.value[i], c = U.uLC.value[i]; if (!e) { p.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } const l = e[1]; p.set(l.x + (l.fol ? l.fol.x : 0), l.y, l.z + (l.fol ? l.fol.z : 0), l.r); c.set(l.c[0], l.c[1], l.c[2]).multiplyScalar(e[0] * (0.3 + 0.7 * ADD.value)); }
+    for (let i = 0; i < U.uLP.value.length; i++) { const e = now[i], p = U.uLP.value[i], c = U.uLC.value[i]; if (!e) { p.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } const l = e[1]; p.set(l.x + (l.fol ? l.fol.x : 0), l.y, l.z + (l.fol ? l.fol.z : 0), l.r); c.set(l.c[0], l.c[1], l.c[2]).multiplyScalar(e[0] * (0.3 + 0.7 * ADD.value) * 0.72); }
   }
 }
 export { R as rnd, rr };
