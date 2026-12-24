@@ -53,8 +53,10 @@ if __name__ == '__main__':
             for q in n.node_tree.nodes:
                 if q.type == 'ATTRIBUTE' and q.attribute_name == 'tintc': q.attribute_type = 'GEOMETRY'
         pl = mesh('dark', np.array([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], np.float32), np.array([[0, 1, 2, 3]]), None); m = NT('dk'); pl.data.materials.append(m.skin(srgb('#26331a'), 0.95)); pl.visible_camera = False; sky(k=0.9); sun(3.2); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
+        only = os.environ.get('ONLY', '').split(',')
         for (k, v), o in O.items():
-            o.hide_render = False; pl.hide_render = k in ('crown', 'palm', 'vine', 'lily'); W = 5.2 if k in ('crown', 'palm') else 3.2; eye(0, 0, W, W / SP, ppu); s = sc.render.image_settings; s.file_format = 'PNG'; s.color_mode = 'RGBA'; s.color_depth = '8'; sc.render.filepath = '%s/plant_%s_%d.png' % (OUT, k, v); bpy.ops.render.render(write_still=True); o.hide_render = True
+            if only != [''] and k not in only: continue
+            o.hide_render = False; pl.hide_render = k in ('crown', 'palm', 'vine', 'lily'); W = 5.2 if k in ('crown', 'palm', 'bana') else 3.2; eye(0, 0, W, W / SP, ppu); s = sc.render.image_settings; s.file_format = 'PNG'; s.color_mode = 'RGBA'; s.color_depth = '8'; sc.render.filepath = '%s/plant_%s_%d.png' % (OUT, k, v); bpy.ops.render.render(write_still=True); o.hide_render = True
     if part == 'light':
         W = full('scene'); see(W['grove'], False); see(W['floor'], False); see(W['stand'], False); [setattr(o, 'hide_render', True) for o in W['floor']]
         m = NT('white'); wm = m.skin(np.array([.8, .8, .8]), 1.0, spec=0.0); pl = mesh('plane', np.array([(-60, -27, 0.04), (60, -27, 0.04), (60, 27, 0.04), (-60, 27, 0.04)], np.float32), np.array([[0, 1, 2, 3]]), wm); sc.render.film_transparent = False

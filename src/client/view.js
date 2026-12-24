@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { parse, geometry, figureMaterial, figure, slices, tipOf } from './figure.js';
 import { Body, Beast, Cart, HERO_MOVES, CREEP_MOVES, CLIPS } from './rig.js';
+import { Person } from './person.js';
+import { figOf } from './who.js';
 import { World, LOOK } from './world.js';
 import { Wild } from './wild.js';
-import { Fx, C, F, MK, ADD } from './fx.js';
+import { Fx, C, F, MK, ADD, KEEP } from './fx.js';
 import { Vfx, TRAIL } from './vfx.js';
 import { K, CREEP, MON, SIGHT } from '../sim/sim.js';
 import { HERO } from '../sim/registry.js';
@@ -37,7 +39,7 @@ export class View {
 
   async load(map, heroes) {
     this.map = map; this.M = getMap(map); const L = this.L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
-    for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
+    for (const h of heroes) { const k = HERO[h].key; need.push(figOf(k)); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
     const [w, bits, fx, lit, amb] = await Promise.all([
       (L.wild ? Wild : World).load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens, aa: this.q.aa }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
@@ -66,7 +68,7 @@ export class View {
   sees(u) { return this.me < 0 || u.t === this.me || (u.vis & (1 << this.me)) !== 0 || u.k === K.TOWER || u.k === K.CORE; }
 
   key(u) {
-    if (u.k === K.HERO) return 'heroes/' + HERO[u.h].key;
+    if (u.k === K.HERO) return figOf(HERO[u.h].key);
     if (u.k === K.CREEP) return 'creeps/' + CREEP[u.n].replace('boss', 'super');
     if (u.k === K.TOWER) return `maps/${LOOK[this.map].key}_tower`;
     if (u.k === K.CORE) return `maps/${LOOK[this.map].key}_core`;
@@ -76,21 +78,21 @@ export class View {
   spawn(u) {
     const name = u.k === K.CREEP && u.n === 4 ? 'beasts/boss' : this.key(u); let e = this.pool.get(name)?.pop();
     if (!e) {
-      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
+      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
       const r = LOOK[this.map].rim; mat.userData.u.uRim.value.set(r[0], r[1], r[2], 0.34);
       let body = null;
-      if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);
+      if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig === 'human') body = new Person(f, HERO[u.h].key); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);
       e = { o: f.mesh, f, mat, u: mat.userData.u, body, rig, name, q: b, B: f.B };
-      if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = 0.62; }
+      if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = rig === 'human' ? 0.60 : 0.62; }
       this.scene.add(e.o);
     }
     e.id = u.id; e.k = u.k; e.n = u.n; e.h = u.h; e.t = u.t; e.team = this.team(u.t); e.u.uTeam.value.set(e.team); e.u.uGone.value = 0; e.u.uCut.value = 99; e.u.uFlash.value.w = 0; e.u.uTint.value.w = 0; e.u.uFade.value = 1;
-    e.scale = u.k === K.HERO ? HS : u.k === K.MON ? MONS[MONF[u.n]] : u.k === K.CREEP ? [0.84, 0.82, 1.15, 1.12, 1.0][u.n] : u.k === K.PET ? { bear: 1.15, little: 0.9, coil: 1, greg: 0.95, double: HS }[u.n] || 1 : 1;
-    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0; e.ox = e.oy = 0; e.lift = 0; e.big = 1; e.riding = ''; e.hid = 0; for (const n of ['weapR', 'weapL']) e.B[n]?.scale.setScalar(1);
+    e.scale = u.k === K.HERO ? HS * (e.rig === 'human' ? 1.42 : 1) : u.k === K.MON ? MONS[MONF[u.n]] : u.k === K.CREEP ? [0.84, 0.82, 1.15, 1.12, 1.0][u.n] : u.k === K.PET ? { bear: 1.15, little: 0.9, coil: 1, greg: 0.95, double: HS }[u.n] || 1 : 1;
+    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0; e.ox = e.oy = 0; e.lift = 0; e.big = 1; e.riding = ''; e.hid = 0; for (const n of ['weapR', 'weapL']) e.B[n]?.scale.setScalar(e.rig === 'human' ? 1.15 : 1);
     if (e.body) { e.body.dead = 0; e.body.a = null; e.body.act = null; e.body.flinch = 0; e.body.sp?.reset(); }
     e.o.visible = true; e.o.castShadow = this.q.shadow > 0; e.o.rotation.set(0, e.a, 0); this.ents.set(u.id, e); return e;
   }
-  figure2(k, t) { const mat = figureMaterial(k.t, { team: this.team(t), U: this.U, rim: 0.32 }), f = figure(k.d, mat, k.g); this.scene.add(f.mesh); f.mesh.castShadow = this.q.shadow > 0; return { o: f.mesh, f, u: mat.userData.u, B: f.B }; }
+  figure2(k, t) { const mat = figureMaterial(k.t, { team: this.team(t), U: this.U, rim: 0.32, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g); this.scene.add(f.mesh); f.mesh.castShadow = this.q.shadow > 0; return { o: f.mesh, f, u: mat.userData.u, B: f.B }; }
   // Which bones carry the steel, and how far it reaches: the trails follow these.
   arm(e, k, h) {
     e.arms = []; for (const n of ['weapR', 'weapL']) if (e.B[n]) { const t = tipOf(k.d, k.g, n); if (t) e.arms.push({ b: e.B[n], t: new V3(...t) }); }
@@ -211,7 +213,7 @@ export class View {
       e.o.visible = e.fade > 0.01 && this.near(e.x, e.y, 4, 4); if (e.body && e.o.visible) e.body.step(dt, {}); e.flash = Math.max(0, e.flash - dt * 6); e.u.uFlash.value.w = e.flash; e.o.castShadow = t < 0.6 && this.q.shadow > 0; return true;
     });
     this.vfx.frame(dt, al); this.blob.flush();
-    fx.step(dt * hs, this.cam);
+    this.keepClear(); fx.step(dt * hs, this.cam);
     this.w.aim(cx - dn[0] * 1.5, cz - dn[1] * 1.5);
     this.part(dt); this.w.life?.step(dt, this);
     this.fowStep(dt);
@@ -240,6 +242,12 @@ export class View {
   }
   fowStep(dt) { this.fowA = (this.fowA || 0) + dt; if (this.fowA < 0.05) return; const k = Math.min(1, this.fowA * 6), D = this.fowD, T = this.fowT; this.fowA = 0; for (let i = 0; i < T.length; i++) { const v = D[i * 4] + (T[i] * 255 - D[i * 4]) * k; D[i * 4] = v; } this.fow.needsUpdate = true; }
   // screen place of a point in the world, in picture parts 0..1
+  // where the two fighters stand on the screen, so big smoke and glow can thin out in front of them
+  keepClear() {
+    let i = 0; const v = this._k || (this._k = new V3());
+    for (const e of this.ents.values()) { if (i > 1) break; if (e.k !== K.HERO || e.dead || !e.o.visible) continue; const h = (e.rig === 'human' ? 2.66 : 1.95) * HS, k = KEEP.value[i++], g = e.gh || 0; v.set(e.sx, g, e.sy).project(this.cam); const x = v.x, y = v.y; v.set(e.sx, g + h, e.sy).project(this.cam); const ry = Math.abs(v.y - y) * 0.62; k.set((x + v.x) / 2, (y + v.y) / 2, ry * 0.82 / this.cam.aspect, ry); }
+    for (; i < 2; i++) KEEP.value[i].set(9, 9, 1, 1);
+  }
   spot(x, y, z, out = {}) { const v = this._v || (this._v = new V3()); v.set(x, y, z).project(this.cam); out.x = v.x * 0.5 + 0.5; out.y = 0.5 - v.y * 0.5; out.z = v.z; return out; }
   // where a finger or the mouse touches the ground
   ground(px, py) { const v = new V3(px * 2 - 1, 1 - py * 2, 0.5).unproject(this.cam).sub(this.cam.position), p = this.cam.position, t = -p.y / v.y; return [p.x + v.x * t, p.z + v.z * t]; }

@@ -13,8 +13,11 @@ export const C = {
 
 // how much of a glow is light on top (1) and how much covers what is behind it (0): bright maps need cover, or everything burns to white
 export const ADD = { value: 1 };
+// The two fighters keep a clear place on the screen: big smoke and glow thin out where they stand (x, y, half width, half height, in clip space).
+export const KEEP = { value: [new THREE.Vector4(9, 9, 1, 1), new THREE.Vector4(9, 9, 1, 1)] };
+const CLEAR = 'uniform vec4 uKeep[2]; varying vec4 vN; float clear_(float k){ vec2 n=vN.xy/vN.z; float s=1.; for(int i=0;i<2;i++) s=min(s,mix(k,1.,smoothstep(.40,1.25,length((n-uKeep[i].xy)/uKeep[i].zw)))); return s; }';
 const LOOKV = /* glsl */`
-  attribute vec4 iP, iS, iC, iF; attribute vec3 iD; varying vec2 vU; varying vec4 vC, vF; varying vec2 vQ;
+  attribute vec4 iP, iS, iC, iF; attribute vec3 iD; varying vec2 vU; varying vec4 vC, vF, vN; varying vec2 vQ;
   void main(){
     vec2 q=position.xy; vQ=q; vC=iC; vF=iF; float m=iS.w; vec3 w;
     vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
@@ -24,10 +27,10 @@ const LOOKV = /* glsl */`
     else if(m<2.5){ vec3 d=iD; float l=length(d); d/=max(l,1e-4); vec3 v=normalize(cameraPosition-iP.xyz); vec3 h=normalize(cross(v,d)); w=iP.xyz+d*q.x*iS.x+h*q.y*iS.y; } // along its way
     else { vec3 v=cameraPosition-iP.xyz; v.y=0.; v=normalize(v); vec3 h=vec3(v.z,0.,-v.x); w=iP.xyz+h*p.x+vec3(0.,p.y,0.); }       // standing up
     float f=iS.z; vec2 cell=vec2(mod(f,8.),floor(f/8.)); vec2 g=q*.5+.5; vU=(cell+vec2(g.x,1.-g.y)*.984+.008)/vec2(8.,6.);
-    vec4 e=viewMatrix*vec4(w,1.); e.xyz*=1.-iF.w/max(1.,length(e.xyz)); gl_Position=projectionMatrix*e; }`;
+    vec4 e=viewMatrix*vec4(w,1.); e.xyz*=1.-iF.w/max(1.,length(e.xyz)); gl_Position=projectionMatrix*e; vN=vec4(gl_Position.xy,gl_Position.w,smoothstep(.30,.80,max(iS.x,iS.y))); }`;
 const LOOKF = /* glsl */`
-  uniform sampler2D t; uniform float uAdd; varying vec2 vU; varying vec4 vC, vF;
-  void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a; if(vF.y>0.) a*=smoothstep(vF.y-.22,vF.y,k.b); if(a<.004) discard;
+  ${CLEAR} uniform sampler2D t; uniform float uAdd; varying vec2 vU; varying vec4 vC, vF;
+  void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a*mix(1.,clear_(.26),vN.w); if(vF.y>0.) a*=smoothstep(vF.y-.22,vF.y,k.b); if(a<.004) discard;
     float ad=vF.x*uAdd, hot=k.g*k.g*vF.z*(.55+.45*uAdd); vec3 q=vC.rgb*mix(.72,1.,uAdd);
     vec3 c=mix(q*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),mix(q,vec3(1.,.97,.92)*max(1.,max(q.r,max(q.g,q.b))),.58),hot);
     gl_FragColor=vec4(c*a,a*(1.-ad));\n#include <tonemapping_fragment>\n
@@ -39,7 +42,7 @@ class Sprites {
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const b = this.b = new THREE.InstancedInterleavedBuffer(this.d = new Float32Array(max * 19), 19, 1); b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iS', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(b, 4, 8)); g.setAttribute('iF', new THREE.InterleavedBufferAttribute(b, 4, 12)); g.setAttribute('iD', new THREE.InterleavedBufferAttribute(b, 3, 16));
-    const m = this.m = new THREE.ShaderMaterial({ uniforms: { t: { value: tex }, uAdd: ADD }, vertexShader: LOOKV, fragmentShader: LOOKF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, premultipliedAlpha: true, side: THREE.DoubleSide });
+    const m = this.m = new THREE.ShaderMaterial({ uniforms: { t: { value: tex }, uAdd: ADD, uKeep: KEEP }, vertexShader: LOOKV, fragmentShader: LOOKF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, premultipliedAlpha: true, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   add(x, y, z, rot, w, h, f, mode, r, g, b, a, add, ero, heat, z0, dx = 0, dy = 0, dz = 0) {
@@ -57,10 +60,10 @@ class Ribbons {
     for (const [k, a, n] of [['position', this.p, 3], ['aC', this.c, 4], ['aU', this.u, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(this.ix, 1).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({
-      uniforms: { t: { value: tex }, uAdd: ADD, uNoise: { value: null }, uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: 'attribute vec4 aC; attribute vec3 aU; varying vec4 vC; varying vec3 vU; void main(){ vC=aC; vU=aU; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+      uniforms: { t: { value: tex }, uAdd: ADD, uNoise: { value: null }, uT: { value: 0 }, uKeep: KEEP }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'attribute vec4 aC; attribute vec3 aU; varying vec4 vC, vN; varying vec3 vU; void main(){ vC=aC; vU=aU; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); vN=vec4(gl_Position.xy,gl_Position.w,1.); }',
       // kind 0: a blade's sweep (bright lip, torn tail) · 1: soft beam · 2: rope · 3: dark ink or smoke
-      fragmentShader: `uniform sampler2D uNoise; uniform float uT, uAdd; varying vec4 vC; varying vec3 vU; void main(){ float k=vU.z, v=vU.y, a=vC.a, add=1.; vec3 c=vC.rgb;
+      fragmentShader: `${CLEAR} uniform sampler2D uNoise; uniform float uT, uAdd; varying vec4 vC; varying vec3 vU; void main(){ float k=vU.z, v=vU.y, a=vC.a*clear_(.55), add=1.; vec3 c=vC.rgb;
         if(k<.5){ float n=texture2D(uNoise,vec2(vU.x*.8-uT*.6,v*.9)).b; float lip=smoothstep(.70,.96,v); a*=pow(v,1.6)*(.35+.85*n)*smoothstep(1.,.965,v); c=mix(c,vec3(1.,.97,.92)*1.25,lip*.75); a=min(1.,a*(1.+lip)); }
         else if(k<1.5){ float e=1.-abs(v*2.-1.); a*=e*e; c=mix(c,vec3(1.3),smoothstep(.6,1.,e)); }
         else if(k<2.5){ float e=abs(v*2.-1.); a*=smoothstep(1.,.8,e); c*=.55+.6*(1.-e)+.25*sin(vU.x*70.+v*5.); add=0.; }

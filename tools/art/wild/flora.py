@@ -126,6 +126,64 @@ def lily(seed, ma, mb):
     return two('lily', A, B, ma, mb)
 
 
+def slit(L, W, seed, lobes=7, deep=0.42, gap=1, per=5, curl=0.5, lean=0.32, torn=1.0, fold=0.16, base=0.55):
+    """A big leaf cut from its edge toward the rib, along +X: (V, F, t). torn: how many of the cuts are open."""
+    r = np.random.default_rng(seed); n = lobes * per; m = 8; V, F, T = [], [], []; t = np.linspace(0, 1, n + 1); open_ = r.random(lobes) < torn; hw = W * np.sin(PI * np.clip(base * 0.42 + t * (1 - base * 0.42), 0, 1)) ** 0.62; hw[-1] = 0.004; u = np.linspace(0, 1, m + 1)
+    for s in (-1, 1):
+        k0 = len(V)
+        for i in range(n + 1):
+            j = min(lobes - 1, i // per); q = (i % per) / per; tipn = 1 - 0.10 * (2 * q - 1) ** 2 if i < n else 1.0; sag = (0.10 + 0.10 * math.sin(j * 2.3 + seed)) * W
+            for v in u: w = hw[i] * tipn; x = t[i] * L + v * w * lean * (1 - 0.6 * t[i]); V.append((x, s * v * w, fold * v * w - sag * v ** 3 - curl * L * t[i] ** 2 * (1 + 0.15 * v))); T.append(0.15 + 0.85 * (1 - abs(2 * q - 1) * 0.45) * (0.35 + 0.65 * (1 - v * 0.55)) if v > 0.06 else 1.0)
+        for i in range(n):
+            j, q = divmod(i, per)
+            for a in range(m):
+                if j < lobes - 1 and q >= per - gap and u[a] >= deep * (0.85 + 0.3 * ((j * 7 + seed) % 5) / 5) and open_[j]: continue
+                e = k0 + i * (m + 1) + a; f = (e, e + m + 1, e + m + 2, e + 1); F.append(f if s > 0 else f[::-1])
+    return np.array(V, np.float32), F, np.clip(np.array(T, np.float32), 0, 1)
+
+
+def stalks(seed, mat, n, L, W, up, stalk, **k):
+    """Slit leaves standing on stalks round one foot: monstera low and wide, banana tall."""
+    r = np.random.default_rng(seed); B = []
+    for i in range(n):
+        a = TAU * i * 0.382 + r.normal(0, 0.16); g = i / max(1, n - 1); l = L * r.uniform(0.72, 1.08); u = up[0] + (up[1] - up[0]) * g + r.normal(0, 0.06); h = stalk * r.uniform(0.75, 1.2) * (0.7 + 0.5 * g); V, F, T = slit(l, W * l / L * r.uniform(0.9, 1.1), seed * 31 + i, **k); c, s = math.cos(u), math.sin(u); bx, bz = h * c * 0.75, h * s; V = turn(V, r.normal(0, 0.18), -(u - 0.62), 0) + np.array([bx, 0, bz]); B.append((turn(V, 0, 0, a), F, T))
+        w = 0.016 * L; S = np.array([(0, -w, 0), (0, w, 0), (bx, w * .7, bz + .01), (bx, -w * .7, bz + .01), (0, 0, w * 1.6), (bx, 0, bz + w)]); B.append((turn(S, 0, 0, a), [(0, 1, 2, 3), (0, 4, 5, 3), (1, 4, 5, 2)], np.full(6, 0.75)))
+    V, F, T = gather(B); return mesh('slit', V, F, mat, {'t': T})
+
+
+def snowball(seed, ma, mb, heads=15):
+    """A round shrub covered with balls of small flowers."""
+    r = np.random.default_rng(seed); o = clump(seed, ma, R=0.80, H=0.74, leaves=430, leaf=0.25, wide=0.52, lobes=5); me = o.data; V = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3); A = [(V, [tuple(p.vertices) for p in me.polygons], np.array([d.value for d in me.attributes['t'].data], np.float32))]; B = []; bpy.data.objects.remove(o); C = []
+    for i in range(400):
+        a, e = r.uniform(0, TAU), math.asin(r.uniform(0.12, 1.0)); d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]); q = np.linalg.norm(V @ np.eye(3) - (V @ d)[:, None] * d, axis=1); near = V[q < 0.10]
+        if not len(near): continue
+        c = d * ((near @ d).max() - 0.02); R = r.uniform(0.105, 0.17)
+        if any(np.linalg.norm(c - x) < (R + y) * 1.12 for x, y in C): continue
+        C.append((c, R))
+        for j in range(72):
+            y = 1 - 1.8 * (j + .5) / 72; w = math.sqrt(max(0, 1 - y * y)); an = j * 2.39996; n = np.array([math.cos(an) * w, math.sin(an) * w, y]); z = R * r.uniform(0.36, 0.44); b1 = np.cross(n, [0.3, 0.2, 0.9]); b1 /= np.linalg.norm(b1) + 1e-6; b2 = np.cross(n, b1); ph = r.uniform(0, 1.57); p = c + n * R * r.uniform(0.93, 1.03); W_ = [p + n * 0.004]; tt = [0.42]
+            for h in range(8): f = ph + TAU * h / 8; rr = z * (1.0 if h % 2 == 0 else 0.74); W_.append(p + (b1 * math.cos(f) + b2 * math.sin(f)) * rr + n * (0.010 if h % 2 == 0 else 0)); tt.append(0.72 + 0.28 * y + r.normal(0, 0.05))
+            B.append((np.array(W_), [(0, 1 + h, 1 + (h + 1) % 8) for h in range(8)], np.clip(tt, 0, 1)))
+        if len(C) >= heads: break
+    return two('snowball', A, B, ma, mb)
+
+
+def umbels(seed, ma, mb, n=8, tall=(1.6, 2.8), wide=(0.09, 0.21), dots=7):
+    """Mushrooms with a stem, a skirt and a wide hat that hangs at the rim, pale dots on top."""
+    r = np.random.default_rng(seed); A, B, C = [], [], []; m = 18; fc = lambda n: [(j * m + k, j * m + (k + 1) % m, (j + 1) * m + (k + 1) % m, (j + 1) * m + k) for j in range(n - 1) for k in range(m)]
+    for i in range(60):
+        if len(C) >= n: break
+        a = r.uniform(0, TAU); q = 0.42 * math.sqrt(r.random()) * (1 if C else 0); R = wide[1] * 1.12 if not C else r.uniform(*wide); c = np.array([math.cos(a) * q, math.sin(a) * q])
+        if any(np.linalg.norm(c - x) < (R + y) * 0.72 for x, y in C): continue
+        C.append((c, R)); h = R * r.uniform(*tall) * (0.8 if R > 0.17 else 1); lean = r.normal(0, 0.16, 2) + c * 0.5
+        ring = lambda rs, zs: np.array([[c[0] + lean[0] * z + math.cos(TAU * k / m) * w, c[1] + lean[1] * z + math.sin(TAU * k / m) * w, z] for w, z in zip(rs, zs) for k in range(m)])
+        A.append((ring([R * .24, R * .15, R * .13, R * .16], [0, h * .25, h * .7, h]), fc(4), np.repeat([.35, .7, .9, .5], m))); A.append((ring([R * .15, R * .34, R * .31], [h * .74, h * .60, h * .62]), fc(3), np.repeat([.9, 1, .6], m)))
+        rs = np.array([.18, .90, 1.0, .985, .86, .62, .34, .004]); zs = np.array([.02, -.10, -.06, .06, .27, .43, .53, .57]); wb = 1 + 0.05 * np.sin(np.arange(m) * TAU / m * 3 + i); H_ = ring(R * rs, h + R * zs); B.append((H_, fc(8), np.repeat([0, .1, .95, .9, .55, .35, .25, .2], m))) 
+        for j in range(dots):
+            aa, v = r.uniform(0, TAU), r.uniform(0.12, 0.85); zz = np.interp(v, [.004, .34, .62, .86, .985], [.57, .53, .43, .27, .06]); p = np.array([c[0] + lean[0] * h + math.cos(aa) * v * R, c[1] + lean[1] * h + math.sin(aa) * v * R, h + R * zz]); z = R * r.uniform(.05, .10); A.append((np.concatenate([[p + (0, 0, z * .55)], [p + (math.cos(f) * z, math.sin(f) * z, -z * .55 * v + .002) for f in np.arange(7) * TAU / 7]]), [(0, 1 + f, 1 + (f + 1) % 7) for f in range(7)], np.full(8, 1.0)))
+    return two('umbels', A, B, ma, mb)
+
+
 def palm(seed, mat): return fern(seed, mat, n=15, L=1.75)
 
 
@@ -139,7 +197,12 @@ def make(M):
         O['fern', v] = fern(600 + v, M['fern'], n=9 + v, L=0.95); O['taro', v] = broad(700 + v, M['broad'], n=9 + v % 3, L=0.72, w=0.21, stalk=0.34)
     for v in range(3): O['vine', v] = vine(900 + v, M['ivy'], strands=9 + v)
     for v, c in enumerate(('blue', 'white', 'blue', 'gold')): O['bloom', v] = bloom(920 + v, M['fern'], M[c], n=(20, 14, 13, 16)[v], size=(0.085, 0.10, 0.115, 0.09)[v], petals=(5, 6, 5, 6)[v])
-    for v in range(3): O['caps', v] = caps(940 + v, M['stem'], M['cap'], n=7 + 2 * v)
+    for v in range(3): O['caps', v] = umbels(940 + v, M['stem'], M['cap'], n=6 + 2 * v)
+    for v in range(2): O['glow', v] = umbels(970 + v, M['pale'], M['glow'], n=9 + 2 * v, tall=(2.4, 4.2), wide=(0.06, 0.15), dots=4)
+    for v in range(3): O['mons', v] = stalks(1000 + v, M['mons'], 10 + v, 0.78, 0.36, (0.45, 1.15), 0.42, lobes=7, deep=0.40, curl=0.42)
+    for v in range(2): O['bana', v] = stalks(1010 + v, M['bana'], 8 + v, 1.75, 0.27, (0.55, 1.30), 0.95, lobes=15, per=4, deep=0.12, curl=0.40, lean=0.55, torn=0.5, base=0.4)
+    for v in range(3): O['snow', v] = snowball(1020 + v, M['bush'], M['white' if v == 0 else 'rose' if v == 1 else 'sky'], heads=13 + v)
+    for v in range(2): O['crot', v] = clump(1030 + v, M['crot'], R=0.72, H=0.82, leaves=560, leaf=0.30, wide=0.36, spiky=0.25, lobes=4)
     for v in range(2): O['lily', v] = lily(950 + v, M['pad'], M['white' if v else 'rose'])
     for (k, v), o in O.items(): o.name = '%s_%d' % (k, v)
     return O
@@ -178,5 +241,7 @@ def leafmats():
     def leaf(name, dark, light, trans=0.35, rough=0.42, spec=0.4):
         t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); n = t.noise(1.7, 3); c = t.mix(h, srgb(dark), srgb(light)); c = t.mix(1.0, c, v, 'MULTIPLY'); c = t.mix(t.ramp(n, 0.35, 0.65, 0, 0.35), c, t.mix(1.0, c, np.array([1.25, 1.1, 0.6]), 'MULTIPLY')); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.5, 1.5, 0.5]), 'MULTIPLY'), spec=spec)
     leaf('fern', '#1c4a2a', '#79a83c'); leaf('broad', '#2c6a40', '#5f9c50', 0.3, 0.3, 0.5); leaf('bush', '#12372a', '#4f8c45', 0.35, 0.45); leaf('teal', '#103a3a', '#3f8a72', 0.3, 0.38, 0.5); leaf('ivy', '#17402a', '#5b8f3a', 0.2, 0.35, 0.5); leaf('palm', '#1d4a30', '#6da046', 0.4, 0.4); leaf('crown', '#0f3327', '#5a9440', 0.4, 0.45); leaf('reed', '#143222', '#8aa845', 0.35, 0.45, 0.35)
-    leaf('blue', '#2f5fae', '#9fd0ff', 0.3, 0.6, 0.2); leaf('white', '#c9b36a', '#f6f1e2', 0.3, 0.6, 0.2); leaf('gold', '#b56a1c', '#ffd95e', 0.3, 0.6, 0.2); leaf('rose', '#d98aa0', '#fbe6ea', 0.3, 0.6, 0.2); leaf('stem', '#8c7f62', '#d8ccad', 0.1, 0.7, 0.2); leaf('cap', '#5a2f1e', '#a8683c', 0.1, 0.45, 0.4); leaf('pad', '#1f5a3c', '#5fa04c', 0.1, 0.35, 0.6)
+    leaf('blue', '#2f5fae', '#9fd0ff', 0.3, 0.6, 0.2); leaf('white', '#c9b36a', '#f6f1e2', 0.3, 0.6, 0.2); leaf('sky', '#6f8fd0', '#e3ecff', 0.3, 0.6, 0.2); leaf('gold', '#b56a1c', '#ffd95e', 0.3, 0.6, 0.2); leaf('rose', '#d98aa0', '#fbe6ea', 0.3, 0.6, 0.2); leaf('stem', '#8c7f62', '#d8ccad', 0.1, 0.7, 0.2); leaf('cap', '#7d2415', '#d98a4a', 0.15, 0.35, 0.5); leaf('mons', '#12452f', '#4d9a4e', 0.3, 0.24, 0.6); leaf('bana', '#2f6e34', '#a4c653', 0.45, 0.3, 0.5);  leaf('coral', '#d8694f', '#ffd7bd', 0.3, 0.6, 0.2); leaf('glow', '#1c8f9c', '#c9fff2', 0.6, 0.3, 0.5); leaf('pale', '#7fb8b4', '#e6fff8', 0.4, 0.5, 0.3); leaf('pad', '#1f5a3c', '#5fa04c', 0.1, 0.35, 0.6)
+    # the painted bush: young leaves green and gold, old ones wine red, mixed leaf by leaf
+    t = NT('crot'); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); a = t.mix(h, srgb('#173f28'), srgb('#a9b843')); b = t.mix(h, srgb('#4a1420'), srgb('#c2573a')); c = t.mix(t.ramp(t.noise(5.5, 2), 0.50, 0.60, 0, 1), a, b); c = t.mix(1.0, c, v, 'MULTIPLY'); M['crot'] = t.skin(c, 0.3, trans=0.35, tcol=t.mix(1.0, c, np.array([1.5, 1.4, 0.5]), 'MULTIPLY'), spec=0.5)
     return M

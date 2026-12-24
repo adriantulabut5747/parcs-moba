@@ -7,6 +7,7 @@ import { K, MON } from '../sim/sim.js';
 import { HERO } from '../sim/registry.js';
 import { TRAIL2, QUIET, more } from './vfx2.js';
 
+const WAKE = [0.16, 0.44, 1.25];
 const PI = Math.PI, TAU = PI * 2, V3 = THREE.Vector3, R = Math.random, cos = Math.cos, sin = Math.sin;
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -85,7 +86,7 @@ export class Vfx {
     if (!n.arms || !n.arms.length) return; const T = TRAIL[n.h], fx = this.fx, arm = n.arms; n.trN = (n.trN || 0) + 1; const id = n.trN;
     fx.after(from, () => {
       if (n.trN !== id || n.dead || !n.o.visible) return;
-      for (const m of arm) { const p = new V3(), q = new V3(); const t = fx.trail((o) => { if (n.trN !== id || n.dead || !n.on) { t.on = false; return false; } m.b.updateWorldMatrix(true, false); q.copy(m.t).multiplyScalar(0.34).applyMatrix4(m.b.matrixWorld); p.copy(m.t).multiplyScalar(1.12).applyMatrix4(m.b.matrixWorld); o[0] = q.x; o[1] = q.y; o[2] = q.z; o[3] = p.x; o[4] = p.y; o[5] = p.z; return true; }, T.a, { kind: T.k, a: 0.85 * a, life: 0.17 }); fx.after(Math.max(0.05, to - from), () => (t.on = false)); }
+      for (const m of arm) { const p = new V3(), q = new V3(), hu = n.rig === 'human'; const t = fx.trail((o) => { if (n.trN !== id || n.dead || !n.on) { t.on = false; return false; } m.b.updateWorldMatrix(true, false); q.copy(m.t).multiplyScalar(hu ? 0.55 : 0.34).applyMatrix4(m.b.matrixWorld); p.copy(m.t).multiplyScalar(1.12).applyMatrix4(m.b.matrixWorld); o[0] = q.x; o[1] = q.y; o[2] = q.z; o[3] = p.x; o[4] = p.y; o[5] = p.z; return true; }, T.a, { kind: T.k, a: (hu ? 0.7 : 0.85) * a, life: 0.17 }); fx.after(Math.max(0.05, to - from), () => (t.on = false)); }
     });
   }
   e_cast(e, v, fx) {
@@ -193,7 +194,7 @@ export class Vfx {
   x_windhit(e) { this.petals(e.x, e.y, 1, 6); this.slashAt(e.x, 0.9, e.y, 0, C.petal, 0.9, { m: 1 }); }
   x_catch(e) { this.petals(e.x, e.y, 1, 8); this.ring(e.x, e.y, 1.1, C.petal, 0.3); }
   x_fold(e) { this.petals(e.x, e.y, 1, 7); }
-  x_lampfall(e, v, fx) { const last = e.n >= 5; this.ring(e.x, e.y, e.r * (last ? 1.2 : 0.95), C.amber, 0.4, { a: last ? 1 : 0.7 }); for (let i = 0; i < (last ? 7 : 3); i++) { const a = R() * TAU, r = Math.sqrt(R()) * e.r * 0.85, x = e.x + cos(a) * r, y = e.y + sin(a) * r; this.flash(x, 0.4, y, C.amber, 0.8, 0.22); fx.many(6, () => ({ x, y: 0.2, z: y, vx: rr(-1.6, 1.6), vz: rr(-1.6, 1.6), vy: rr(1, 3.4), f: R() < 0.5 ? F.flame : F.flame2, s: [0.2, 0.42], c: C.amber, c2: C.fire, k: 1.5, life: rr(0.3, 0.55), r: rr(-0.4, 0.4), add: 0.8 })); this.mark(x, y, 0.5, F.scorch, [0.02, 0.01, 0.01], 1.6, { a: 0.7 }); this.petals(x, y, 1, 3, { f: F.paper, c: C.paper }); } fx.light(e.x, 1.6, e.y, C.amber, last ? 13 : 7, 8, 0.35); fx.kick(last ? 0.7 : 0.25); }
+  x_lampfall(e, v, fx) { const last = e.n >= 5; this.ring(e.x, e.y, e.r * (last ? 1.2 : 0.95), C.amber, 0.4, { a: last ? 1 : 0.7 }); for (let i = 0; i < (last ? 7 : 3); i++) { const a = R() * TAU, r = Math.sqrt(R()) * e.r * 0.85, x = e.x + cos(a) * r, y = e.y + sin(a) * r; this.flash(x, 0.4, y, C.amber, 0.8, 0.22); fx.many(6, () => ({ x, y: 0.2, z: y, vx: rr(-1.6, 1.6), vz: rr(-1.6, 1.6), vy: rr(1, 3.4), f: R() < 0.5 ? F.flame : F.flame2, s: [0.2, 0.42], c: C.amber, c2: C.fire, k: 1.5, life: rr(0.3, 0.55), r: rr(-0.4, 0.4), add: 0.8 })); this.mark(x, y, 0.5, F.scorch, [0.02, 0.01, 0.01], 1.6, { a: 0.7 }); this.petals(x, y, 1, 3, { f: F.paper, c: C.paper }); } fx.light(e.x, 1.6, e.y, C.amber, last ? 9 : 3.6, 8, 0.35); fx.kick(last ? 0.7 : 0.25); }
   x_lunge(e, v, fx) { const c = TRAIL[8].a; fx.many(6, (t) => ({ x: e.x, y: rr(0.5, 1.4), z: e.y, vx: cos(e.a) * rr(8, 14), vz: sin(e.a) * rr(8, 14), f: F.spark, m: 2, s: [0.9, 0.4], h: 0.08, c, k: 1.4, life: 0.16 })); this.dust(e.x, e.y, 3); }
   x_iai(e, v, fx) { const a = e.a + PI / 2; fx.rope({ x: e.x - cos(a) * 1.7, y: 0.7, z: e.y - sin(a) * 1.7, x2: e.x + cos(a) * 1.7, y2: 1.5, z2: e.y + sin(a) * 1.7, w: 0.12, c: C.white, kind: 1, life: 0.2, taper: 1 }); this.slashAt(e.x, 1.05, e.y, e.a, TRAIL[8].b, 1.5, { life: 0.28 }); this.hit(e.x, 1, e.y, C.white, 1.3); fx.kick(0.3); }
   x_leap(e) { this.dust(e.x, e.y, 9, { k: 1.6 }); this.ring(e.x, e.y, 1.6, C.silver, 0.35); }
@@ -257,7 +258,10 @@ export class Vfx {
         case 'snuff': this.use('feather', p.t, x, 1, y, a, 1.5, 0, t * 9); tr(C.silver, 0.08, 0.7); this.every('b' + p.id, dt, 30, () => fx.put({ x, y: 1, z: y, f: F.wisp, s: [0.2, 0.5], r: R() * 6, c: C.crow, a: 0.7, add: 0, ero: 1, life: 0.35 })); break;
         case 'greg': this.greg(p, x, y, a); this.every('b' + p.id, dt, 18, () => this.dust(x, y, 1)); break;
         case 'wind': { this.use('umbrella', p.t, x, 0.75, y, t * 22, 1.0); fx.put({ x, y: 0.7, z: y, f: F.arc2, m: 1, s: [1.05, 1.15], c: C.petal, k: 1, a: 0.55, life: 0.12, r: t * 22 }); this.every('b' + p.id, dt, 24, () => this.petals1(x, y)); break; }
-        case 'star': this.use('star', p.t, x, 0.95, y, t * 30, 1.15); fx.put({ x, y: 0.95, z: y, f: F.arc, m: 1, s: [0.5, 0.5], c: C.silver, k: 1.1, a: 0.6, life: 0.08, r: -t * 30 }); break;
+        case 'star': { // a great shuriken: flat, spinning, with a blue wake and light on its points
+          const g = Math.min(1, 0.5 + q.t * 5), sp = -t * 26 + p.id, m = this.use('star', p.t, x, 0.98, y, PI / 2, 2.05 * g, -PI / 2 + 0.22, sp); m.rotation.order = 'XYZ'; const b = p.keep ? 0.7 : 1;
+          fx.put({ x, y: 0.96, z: y, f: F.arc2, m: 1, s: [0.95 * g, 1.0 * g], c: WAKE, k: 1.5 * b, a: 0.65, life: 0.09, in: 0.01, r: -sp }); fx.put({ x, y: 0.96, z: y, f: F.arc2, m: 1, s: [0.9 * g, 0.95 * g], c: C.silver, k: 1.0 * b, a: 0.5, life: 0.07, in: 0.01, r: -sp + PI });
+          tr(WAKE, 0.34, 1.5); fx.sp.add(x, 0.98, y, 0, 0.9, 0.9, F.glow, 0, 0.12 * b, 0.35 * b, 1.0 * b, 0.55, 1, 0, 0.6, 0.1); this.every('b' + p.id, dt, 34, () => fx.put({ x: x - dx * 0.3, y: 0.98 + rr(-0.1, 0.1), z: y - dy * 0.3, vx: -dx * 1.4 + rr(-0.6, 0.6), vz: -dy * 1.4 + rr(-0.6, 0.6), f: F.spark, m: 2, s: [0.34, 0.06], h: 0.35, c: C.silver, k: 1.2, life: 0.22 })); break; }
         case 'tide': case 'surge': { const r = p.r, ink = hn === 9, n = Math.round(r * 2.6); for (let i = 0; i < n; i++) { const o = ((i + 0.5) / n - 0.5) * 2 * r, b = Math.cos((o / r) * 1.2) * 0.5; const wx = x - dy * o + dx * b, wy = y + dx * o + dy * b, wob = sin(t * 9 + i * 1.7) * 0.12; const c = ink ? [0.05, 0.055, 0.13] : C.sea; fx.sp.add(wx, 0.62 + wob, wy, 0, 0.62, 0.72, F.crown, 3, c[0], c[1], c[2], 0.95, ink ? 0 : 0.2, 0, ink ? 0.45 : 0.6, 0.2); } fx.sp.add(x - dx * 0.4, 0.08, y - dy * 0.4, a, r * 0.9, r, F.surf, 1, ...(ink ? [0.04, 0.045, 0.1] : [0.3, 0.8, 0.85]), 0.95, ink ? 0 : 0.2, 0, 0.5, 0.05); this.every('b' + p.id, dt, 40, () => { const o = rr(-r, r); if (ink) fx.put({ x: x - dy * o - dx, y: 0.04, z: y + dx * o - dy, f: R() < 0.5 ? F.ink : F.ink2, m: 1, s: [0.4, 0.75], r: R() * 6, c: C.ink, a: 0.85, add: 0, ero: 1, life: 1.2, z0: 0.02 }); this.drops(x - dy * o, 0.7, y + dx * o, ink ? C.inkb : C.foam, 1, { add: ink ? 0 : 0.3, gl: ink ? 0.7 : 1 }); }); fx.kick(0.18); break; }
         default: if (!this.shot2(p, q, x, y, a, dx, dy, t, hn, src, tr, dt)) tr(C.white);
       }
@@ -283,7 +287,7 @@ export class Vfx {
         }
         case 'brolly': { const m = this.use('umbrella', z.t, x, 0.62 + sin(t * 2.4) * 0.05, y, t * 1.6, Math.min(1, 0.5 + z.age / 8)); mk.add(MK.ring, x, y, 0, 0.8, 0.8, C.pink, 0.8 * end); fx.sp.add(x, 0.05, y, t * 0.7, 1.0, 1.0, F.rune, 1, 1, 0.55, 0.62, 0.55 * end, 1, 0, 0.6, 0.02); this.every('z' + z.id, dt, 5, () => this.petals1(x, y)); break; }
         case 'fall': {
-          mk.add(MK.disc, x, y, 0, z.r, z.r, mine ? C.amber : C.red, 0.85 * end, k); const ev = 11;
+          mk.add(MK.disc, x, y, 0, z.r, z.r, mine ? C.amber : C.red, 0.62 * end, k); const ev = 11;
           for (let i = 0; i < 4; i++) { const n = Math.floor(z.age / ev) + (i > 1 ? 1 : 0), ph = (z.age % ev) / ev - (i > 1 ? 1 : 0) * 1, g = Math.sin(n * 91.7 + i * 47.3 + z.id) * 43758.5; const q = g - Math.floor(g), w = ((g * 7.13) % 1 + 1) % 1; const a = q * TAU, r = Math.sqrt(w) * z.r * 0.8, h = (1 - ph) * 5; if (h > 7 || ph > 1) continue; this.use('lantern', z.t, x + cos(a) * r, h * 0.9 + 0.1, y + sin(a) * r, n + i, 1.15, sin(t * 6 + i) * 0.2); fx.sp.add(x + cos(a) * r, h * 0.9 + 0.35, y + sin(a) * r, 0, 0.8, 0.8, F.glow, 0, 2, 1, 0.35, 0.8, 1, 0, 0.8, 0.3); } break;
         }
         case 'log': this.use('log', 2, x, 0.02, y, z.f || 0, 1); mk.add(MK.ring, x, y, 0, 0.75, 0.75, C.silver, 0.6 * end); this.every('z' + z.id, dt, 5, () => fx.put({ x: x + rr(-0.4, 0.4), y: 0.3, z: y + rr(-0.4, 0.4), vy: 0.5, f: F.wisp, s: [0.25, 0.6], r: R() * 6, c: C.smoke, a: 0.4, add: 0, ero: 1, life: 0.8 })); break;

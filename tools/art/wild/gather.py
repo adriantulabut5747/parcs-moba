@@ -53,8 +53,19 @@ def ground(a):
     i, w, sfx = a; A, m = flat('ground', w, PIECE[i]); C = bleed(A) if (A[..., 3] < 0.99).any() else A[..., :3]; return 'land%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_land%d%s.webp' % (i, sfx), 80), float((~m).mean())
 
 
-# the blue-leaved bush reads best as a quiet guest among the greens
-TINT = {('teal', 0): (1.36, 1.06, .62), ('teal', 1): (1.12, 1.03, .84)}
+# the blue-leaved bush reads best as a quiet guest among the greens; white blossoms are held back so the sun does not burn them out
+TINT = {('teal', 0): (1.36, 1.06, .62), ('teal', 1): (1.12, 1.03, .84), ('snow', 0): (.90, .88, .80), ('snow', 1): (.98, .80, .80)}
+
+
+def mixed(kind, x, z, y):
+    """A richer jungle from the same planting: some of the common bushes give way to rarer plants, in small drifts, the same way every time."""
+    k, v = kind; q = lambda n: (math.sin(math.floor(x * 1.0 + n) * 127.1 + math.floor(z * 1.0 + n) * 311.7 + n * 74.7) * 43758.5453) % 1.0; d = 0.5 + 0.25 * math.sin(x * .41 + z * .23 + 1.3) + 0.25 * math.sin(z * .37 - x * .19 + 4.1); a = q(1); b = int(q(2) * 6)
+    if k == 'teal': return ('teal', v, 1) if a < .30 else ('mons', b % 3, 1.05) if a < .30 + .45 * d else ('snow', b % 3, .95) if a < .90 else ('crot', b % 2, .8)
+    if k == 'bush': return ('mons', b % 3, 1.1) if a < .26 * d else ('snow', b % 3, .95) if a < .26 * d + .12 * (1 - d) + .03 else ('crot', b % 2, .72) if a > .975 else ('bush', v, 1)
+    if k == 'palm': return ('bana', b % 2, 1.0) if a < .42 else ('palm', v, 1)
+    if k == 'taro': return ('mons', b % 3, .85) if a < .22 else ('taro', v, 1)
+    if k == 'caps': return ('glow', b % 2, 1.0) if d > .56 else ('caps', v, .92)
+    return (k, v, 1)
 
 
 def cards(ppu=88.0):
@@ -152,11 +163,11 @@ if __name__ == '__main__':
     if 'light' in what: t = lights(); json.dump(t, open(IN + '/lights.json', 'w')); print('light', t, masks())
     if 'shape' in what:
         K, S = cards(); print('cards', S); Z = np.load(IN + '/shape.npz'); kinds = [tuple(k) for k in json.load(open(IN + '/shape.json'))['kinds']]; names = sorted(K); ix = {k: i for i, k in enumerate(names)}; V, F, C, vis = Z['V'], Z['F'], Z['C'], Z['vis']; g = np.random.default_rng(8); sc = float(np.abs(V).max()) * 1.0001
-        R = reeds(); rows = [(x, y, z, s, ix[kinds[int(k)]], h, d, *v) for (x, y, z, s, k, h, d), v in zip(C, vis)]; sun = np.asarray(Image.open(OUT + '_b.webp').convert('L').resize((416, 184)), np.float32) / 255
+        R = reeds(); rows = [(x, y, z, s * m[2], ix[m[:2]], h, d, *v) for (x, y, z, s, k, h, d), v in zip(C, vis) for m in [mixed(kinds[int(k)], x, z, y)]]; sun = np.asarray(Image.open(OUT + '_b.webp').convert('L').resize((416, 184)), np.float32) / 255
         for x, z, b in R: q = float(sun[int(np.clip((z + 23) * 4, 0, 183)), int(np.clip((x + 52) * 4, 0, 415))]); s = g.uniform(0.86, 1.2) * (0.82 + 0.25 * min(1, b / 0.6)); rows.append((x, 0, z, s, ix['reed', int(g.integers(4))], g.normal(0, 1), 1.0, q, q, min(1, q + .15), min(1, q + .15)))
         A = np.array(rows, np.float32); A = A[np.argsort(A[:, 0] - A[:, 2])]; cp = np.round(np.concatenate([A[:, :3] * 400, A[:, 3:4] * 8000], 1)).astype(np.int16); ck = np.stack([A[:, 4], np.clip(128 + A[:, 5] * 40, 0, 255), A[:, 6] * 255, g.integers(0, 256, len(A))], 1).astype(np.uint8); cv = np.clip(A[:, 7:] * 255, 0, 255).astype(np.uint8)
         # one row a sprite: where it lies on the sheet, how big it is, how it stands (0 on the ground, 1 up in a tree, 2 tall grass)
-        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm') else 2 if k[0] == 'reed' else 3 if k[0] == 'vine' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
+        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm', 'bana') else 2 if k[0] == 'reed' else 3 if k[0] == 'vine' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
         t = json.load(open(IN + '/lights.json')); st = stones(Z['Q']); sh = shades(Z); gr = great(Z['Q'])
         i16 = lambda a, k: np.round(a * k).astype(np.int16); arr = dict(pos=np.round(V / sc * 32767).astype(np.int16), idx=F.astype(np.uint16) if len(V) < 65536 else F.astype(np.uint32), cp=cp, ck=ck, cv=cv, wp=i16(Z['WV'], 400), wu=i16(Z['WU'], 1024), wn=np.round(np.pad(Z['WN'], ((0, 0), (0, 1))) * 127).astype(np.int8), wi=Z['WF'].astype(np.uint16) if len(Z['WV']) < 65536 else Z['WF'].astype(np.uint32), **st[0], **gr[0], sh=sh.reshape(-1, 4))
         write(OUT + '.bin', arr, dict(scale=sc, piece=[list(p) for p in PIECE], stone=st[1], great=gr[1], foot=gr[2], shw=sh.shape[1], mist=air()[0], rays=air()[1], sp=sp, spm=spm, tint=t[0], sky=t[2], full=t[1], sun=[-0.85, 1.18, -0.50], ik=t[3], wild=1)); print('shape', len(V), len(F), 'wood', len(Z['WF']), 'cards', len(A), 'reeds', len(R), os.path.getsize(OUT + '.bin'))

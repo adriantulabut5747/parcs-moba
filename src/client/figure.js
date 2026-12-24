@@ -25,6 +25,7 @@ export function geometry({ meta, A }) {
   g.setAttribute('uv', new THREE.BufferAttribute(A.uv.a, 2, true));
   g.setAttribute('team', new THREE.BufferAttribute(team, 1, true));
   if (A.uv2) g.setAttribute('uv1', new THREE.BufferAttribute(A.uv2.a, 2, true));
+  if (A.ex) g.setAttribute('ex', new THREE.BufferAttribute(A.ex.a, 4, true)); // people: how shut in, skin, hair, cloth
   if (A.ji) {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(A.ji.a, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(A.jw.a, 4, true));
@@ -44,7 +45,7 @@ export function figureMaterial(tex, o = {}) {
     map: tex.c, normalMap: tex.n || null, roughnessMap: tex.r, metalnessMap: tex.r, roughness: 1, metalness: 1,
     envMapIntensity: o.env ?? 1,
   });
-  m.normalScale.set(1, -1);
+  if (o.human) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } else m.normalScale.set(1, -1);
   const u = m.userData.u = {
     uTeam: { value: new THREE.Color(o.team || '#ffffff') }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
     uRim: { value: new THREE.Vector4(0.55, 0.72, 1.0, o.rim ?? 0.38) }, uGone: { value: 0 }, uGlow: { value: o.glow ?? 2.2 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) },
@@ -95,9 +96,59 @@ export function figureMaterial(tex, o = {}) {
           outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a * (.2 + .7 * f));
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
+    if (o.human) human(s, o.fine);
   };
-  m.customProgramCacheKey = () => 'fig6';
+  m.customProgramCacheKey = () => (o.human ? 'fig10i' + (o.fine ? 'f' : '') : 'fig6');
   return m;
+}
+
+// Real people: skin that lets light sink in and come back red, hair that shines in two bands along the strands,
+// cloth with a soft bloom at its edges, and folds that stay dark inside.
+function human(s, fine) {
+  s.vertexShader = s.vertexShader.replace('attribute float team;', 'attribute float team; attribute vec4 ex; varying vec4 vEx; varying vec3 vDome;').replace('vTeam = team;', 'vTeam = team; vEx = ex;')
+    .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n#ifdef USE_SKINNING\n vDome = normalMatrix * (skinMatrix * vec4(normalize(position - vec3(0., 1.60, -.01)), 0.)).xyz;\n#endif');
+  s.fragmentShader = s.fragmentShader.replace('float gEdge, gGem;', 'float gEdge, gGem, gFar, gAo; varying vec4 vEx; varying vec3 vDome;').replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+    vec3 gStr, gFlat; float gShift, gPore;
+    void RE_Direct_Human(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 CN, const in PhysicalMaterial M, inout ReflectedLight R) {
+      float sk = vEx.y, hr = smoothstep(.2, .6, vEx.z), nl = dot(N, L.direction), nv = saturate(dot(N, V)); vec3 H = normalize(L.direction + V); float nh = saturate(dot(N, H)), vh = saturate(dot(V, H));
+      vec3 w = mix(vec3(.10 * vEx.w), vec3(.42, .17, .10), sk); float nd = mix(nl, dot(gFlat, L.direction), .45 * sk);
+      vec3 soft = clamp((nd + w) / ((1. + w) * (1. + w)), 0., 1.); soft = mix(soft, vec3(saturate(nl * .55 + .38) * .92), hr);
+      vec3 li = L.color * mix(1., mix(.22, 1., smoothstep(-.35, .15, dot(L.direction, V))), sk); R.directDiffuse += soft * li * BRDF_Lambert(M.diffuseContribution) * mix(1., gAo, .45) * smoothstep(.0, .22, gAo);
+      vec3 irr = saturate(nl) * li;
+      if (hr < .99) { vec3 sp = BRDF_GGX(L.direction, V, N, M); if (sk > .01) { float a = M.roughness; float d1 = D_GGX(max(.2, a * .9) * max(.2, a * .9), nh), d2 = D_GGX(a * a * 2.2, nh); float f = .028 + .972 * pow(1. - vh, 5.); sp = mix(sp, vec3((d1 * .45 + d2 * .55) * f * .25 / max(.18, mix(nv, 1., .3))), sk); } R.directSpecular += irr * sp * mix(1., gAo, .6) * (1. - hr); }
+      if (vEx.w > .01) R.directDiffuse += irr * M.diffuseContribution * pow(1. - nv, 3.) * .55 * vEx.w;
+      if (hr > .01) { vec3 t1 = normalize(gStr + N * (gShift * 1.15 - .12)), t2 = normalize(gStr + N * (gShift * 1.35 + .16)); float a1 = dot(t1, H), a2 = dot(t2, H); float s1 = pow(max(0., 1. - a1 * a1), 90.), s2 = pow(max(0., 1. - a2 * a2), 16.); float g = (1. - .6 * gFar) * smoothstep(-.35, .55, nl) * smoothstep(.02, .42, abs(dot(gFlat, V))) * hr * gAo * (gl_FrontFacing ? 1. : mix(.12, 1., gFar));
+        R.directSpecular += li * g * (vec3(.075, .070, .064) * s1 + (M.diffuseContribution * .9 + .010) * s2 * .42); }
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Human`)
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n gFlat = normal;')
+    .replace('outgoingLight += uRim.rgb * k * uRim.a;', 'outgoingLight += uRim.rgb * k * uRim.a * (1. - .55 * vEx.y) * (1. - .42 * smoothstep(.75, 1., vEx.w));')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n gStr = normalize(tbn[0]); gFlat = normalize(mix(gFlat, normalize(vDome), gFar * .9)); normal = normalize(mix(normal, gFlat, gFar * .92));')
+    // from the play camera a lock of hair is a pixel or two: fill it in and calm its shine, or it sparkles
+    .replace('#include <map_fragment>', '#include <map_fragment>\n { float px = min(length(dFdx(vWp)), length(dFdy(vWp))); float fr = smoothstep(.0035, .0075, px); gFar = fr * smoothstep(.2, .6, vEx.z); gAo = mix(vEx.x, .82, gFar); diffuseColor.rgb *= mix(vec3(1.), vec3(1.20, 1.02, .90), vEx.y * fr); { float l = dot(diffuseColor.rgb, vec3(.3, .6, .1)); vec3 up = max(vec3(0.), mix(vec3(l), diffuseColor.rgb, mix(.62, 1.36, smoothstep(.012, .075, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))))) * pow(max(l, .006), -.36) * .86 * mix(.62, 1., smoothstep(.25, .85, vEx.x)) + vec3(.004, .008, .018); diffuseColor.rgb = mix(diffuseColor.rgb, up, fr * (1. - vEx.y)); } vec4 sf = texture2D(map, vMapUv, 2.); diffuseColor.rgb = mix(diffuseColor.rgb, sf.rgb * 1.15, gFar); diffuseColor.a = mix(diffuseColor.a, smoothstep(.04, .5, sf.a), gFar); }')
+    .replace('float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11));', 'float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11)); gShift = lumT * 5. - .5;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n { float q = 1. - .78 * vEx.w * (1. - metalnessFactor); material.specularColor *= q; material.specularColorBlended *= q; material.specularF90 *= q; }')
+    .replace('pow(1. - saturate(dot(normal, geometryViewDir)), 3.2) * (1. - gGem)', 'pow(1. - min(1., abs(dot(normalize(mix(normal, gFlat, .8)), geometryViewDir))), 3.2) * (1. - .7 * smoothstep(.2, .6, vEx.z)) * (.4 + .6 * gAo)')
+    .replace('reflectedLight.indirectDiffuse *= uAmb;', 'reflectedLight.indirectDiffuse *= 1.28 * gAo * mix(vec3(1.), vec3(1.08, .99, .95), vEx.y); reflectedLight.indirectSpecular *= (.25 + .75 * gAo) * (1. - .72 * smoothstep(.2, .6, vEx.z)) * (1. - .7 * gFar); reflectedLight.indirectDiffuse *= uAmb;');
+  if (fine) weave(s);
+}
+
+// Close up, a painted sheet runs out of dots. Straw, cloth and steel get their threads and scratches drawn here instead,
+// each line as wide as a dot of the screen, and gone again before it could sparkle.
+function weave(s) {
+  s.fragmentShader = s.fragmentShader.replace('void main() {', `
+    float ln(float x, float w) { float f = fwidth(x); return (1. - smoothstep(w - f, w + f, abs(fract(x) - .5))) * smoothstep(.75, .30, f); }
+    void main() {`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { float w = vEx.w, straw = step(abs(w - .3), .06), cl = smoothstep(.9, 1., w), me = step(w, .05) * step(vEx.z, .1) * step(vEx.y, .1); vec3 q = vObj - vec3(0., 1.752, .020);
+        if (straw > .5) { vec3 n = vec3(0., .98769, -.15643), e = vec3(1., 0., 0.), f = cross(n, e); float x = dot(q, e), y = dot(q, f), r = length(vec2(x, y)), a = atan(y, x) / 6.2831853;
+          float lv = floor(log2(max(r, .012) / .012)), nn = 28. * exp2(lv), id = floor(a * nn), u = fract(a * nn) - .5, fw = fwidth(a * nn); fw = min(fw, 1.); float on = smoothstep(.62, .22, fw);
+          float h1 = fract(sin(id * 12.9898 + lv * 78.233) * 43758.5453), sh = 1. - 3.2 * u * u; float k = fract(r / .0098), hop = ln(r / .0098 + .5 + .06 * sin(a * nn * 3.1416), .10);
+          float side = mod(id + floor(r / .0098), 2.); diffuseColor.rgb *= mix(1., (.74 + .36 * sh) * (.84 + .32 * h1) * (.90 + .16 * side), on); diffuseColor.rgb *= 1. - .42 * hop * on; roughnessFactor = mix(roughnessFactor, .52 + .3 * h1, .5 * on); }
+        else if (cl > .01) { vec2 u = vMapUv * 760.; float a = ln(u.x + u.y, .30), b = ln((u.x - u.y) * .5, .16); diffuseColor.rgb *= 1. + cl * (.13 * a - .07 - .06 * b); }
+        else if (me > .5) { vec2 u = vMapUv * vec2(60., 1400.); float a = noi3(vec3(u, 1.)) - .5, f = max(fwidth(u.y), fwidth(u.x)); roughnessFactor = clamp(roughnessFactor + .16 * a * smoothstep(1.2, .4, f), .12, 1.); diffuseColor.rgb *= 1. + .10 * a * smoothstep(1.2, .4, f); }
+      }`);
 }
 
 export function skeleton(meta) {

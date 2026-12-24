@@ -67,7 +67,9 @@ function floorMaterial(U, t, reg, q) {
           // rings running out from whoever wades here
           for(int i=0;i<RN;i++){ vec4 r=uRip[i]; if(r.z<1.6){ vec2 d=vP.xz-r.xy; float l=length(d)+1e-3, R=.12+r.z*1.35, e=(l-R)*4.6, k=exp(-e*e)*r.w*(1.-r.z/1.6); g+=uTurn*d/l*sin((l-R)*21.)*k*1.05; rf+=k*smoothstep(.2,.9,cos((l-R)*21.))*(1.-r.z*.5); } }
           off+=g*(.05+.20*saturate(w))*wet; }
-        vec3 c=hues(look(texture2D(tG,(o+off-uReg.xy)*uReg.zw).rgb),o);
+        // where people walk and fight the floor is quieter than the wild around it: softer grain, calmer green, a touch lighter
+        vec2 gu=(o+off-uReg.xy)*uReg.zw; float calm=smoothstep(.1,2.2,(M.b-.5)*10.)*(1.-wet); vec3 t0=mix(texture2D(tG,gu).rgb,texture2D(tG,gu,2.2).rgb,calm*mix(.08,.36,gr));
+        vec3 c=hues(look(t0),o); c=mix(vec3(dot(c,vec3(.34,.52,.14))),c,1.-.17*calm*gr)*(1.+.07*calm)*mix(vec3(1.),vec3(1.05,.985,1.03),calm*gr);
         #if HIGH
           float dt=texture2D(uNoise,o*1.55).b*.6+texture2D(uNoise,o*3.7+.3).b*.4; c*=1.+(dt-.5)*.34*(1.-wet);
         #endif
@@ -104,7 +106,7 @@ function landMaterial(U, t, reg) {
       ${COMMON} ${PAINT} ${SHADE}
       uniform sampler2D tG,tM; uniform vec4 uReg; varying vec3 vP; varying vec2 vG,vO;
       void main(){ vec3 c=texture2D(tG,(vG-uReg.xy)*uReg.zw).rgb; float cl=drift(vP), l=dot(c,vec3(.3,.55,.15)); c=hues(look(c),vO); c*=mix(vec3(1.),uDark,smoothstep(.03,.18,l)*(1.-cl)*.72); c=pools(c,vO,vP.y,cl);
-        float fr=(texture2D(tM,(vO+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.; float edge=edgeOf(vO,fr); c*=1.-.45*edge;
+        float fr=(texture2D(tM,(vO+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.; float edge=edgeOf(vO,fr); c*=(1.-.45*edge)*mix(vec3(1.),vec3(.80,.93,1.02),smoothstep(-.2,-2.6,fr));
         c+=lamps(c,vP); vec4 o=done(c,vP,mist(vP,edge)); gl_FragColor=vec4(o.rgb,1.); ${END} }`,
   });
 }
@@ -208,10 +210,10 @@ function woodMaterial(U, t) {
       uniform sampler2D tC,tM,tF; varying vec3 vP,vL,vN; varying vec2 vT;
       void main(){ veil(vP);
         vec4 a=texture2D(tC,vT); vec3 n=normalize(vN); vec3 dx=dFdx(vL), dy=dFdy(vL); float hx=dFdx(a.a), hy=dFdy(a.a); vec3 r1=cross(dy,n), r2=cross(n,dx); float dt=dot(dx,r1); n=normalize(abs(dt)*n-sign(dt)*(hx*r1+hy*r2)*.07); vec3 N=mat3(modelMatrixInv)*n;
-        float n1=texture2D(uNoise,vL.xz*.16+vL.y*.09).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y)*.31).g; vec3 c=a.rgb; float mo=smoothstep(.10,.75,n.y+(n2-.45)*1.3-vL.y*.05)*smoothstep(.34,.50,n1*.5+n2*.5); float fm=texture2D(tF,vL.xz*.3+vL.y*.2).r; mo=smoothstep(.18,.85,mo)*.72; c=mix(vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.12,.98,.78),c,.55); c*=vec3(.74,.78,.82); c=mix(c,mix(vec3(.050,.112,.030),vec3(.170,.215,.050),n2)*(.62+fm*.62),mo);
+        float n1=texture2D(uNoise,vL.xz*.16+vL.y*.09).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y)*.31).g; vec3 c=a.rgb; float mo=smoothstep(.10,.75,n.y+(n2-.45)*1.3-vL.y*.05)*smoothstep(.34,.50,n1*.5+n2*.5); float fm=texture2D(tF,vL.xz*.3+vL.y*.2).r; mo=smoothstep(.18,.85,mo)*.72; c=mix(vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.12,.98,.78),c,.55); c*=vec3(.74,.78,.82); float gv=texture2D(uNoise,vec2(vT.x*1.9+n1*.35,vT.y*.17)).g*.55+texture2D(uNoise,vec2(vT.x*4.3,vT.y*.42)).b*.45; c*=mix(.52,1.62,smoothstep(.36,.64,gv)); c=mix(c,mix(vec3(.050,.112,.030),vec3(.170,.215,.050),n2)*(.62+fm*.62)*mix(.62,1.42,smoothstep(.36,.64,gv)),mo);
         float ao=mix(.35,1.,a.a)*mix(.5,1.,smoothstep(-.1,.9,vL.y)); vec4 h=heights(vL.xz+n.xz*.5); float cl=drift(vP), v=lit(h,vL,n), nl=saturate(dot(N,uSun)); vec3 V=normalize(cameraPosition-vP);
         vec3 E=mix(mix(vec3(.10,.15,.075),vec3(.44,.56,.50),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.9;
-        c*=1.35; vec3 r=c*(vec3(1.,.85,.60)*2.05*nl*v*mix(.34,1.,cl)+E*vec3(.86,.96,1.12)*1.25*ao*mix(.45,.95,h.z)); r+=vec3(.12,.21,.20)*pow(1.-saturate(dot(N,V)),3.)*ao*h.z;
+        c*=1.35; vec3 r=c*(vec3(1.,.85,.60)*2.05*nl*v*mix(.34,1.,cl)+E*vec3(.86,.96,1.12)*1.25*ao*mix(.58,.95,h.z)); r+=vec3(.12,.21,.20)*pow(1.-saturate(dot(N,V)),2.6)*ao*(.35+.65*h.z);
         r=look(toe(r)); vec2 vO=vL.xz; float fr=(texture2D(tM,(vO+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.; r+=lamps(r,vP); vec4 o=done(r,vP,mist(vP,edgeOf(vO,fr))); gl_FragColor=vec4(o.rgb,1.); ${END} }`.replace('mat3(modelMatrixInv)*n', 'vec3(n.x*uTurn,n.y,n.z*uTurn)'),
   });
 }
@@ -319,7 +321,7 @@ export class Wild {
   }
   // Every fall is the same sheet of water, set over its own stone, with foam and spray where it lands.
   falls(U, t, A, meta, put) {
-    const [, , , , m0, mn] = meta.great[5], W = A.gm.w || 10, L = []; for (let i = 0; i < mn; i++) { const r = A.gm.a.subarray((m0 + i) * W, (m0 + i + 1) * W); L.push([r[0], r[1], r[2], r[4], r[3], r[8]]); }
+    const [, , , , m0, mn] = meta.great[5], W = A.gm.w || 10, L = []; for (let i = 0; i < mn; i++) { const r = A.gm.a.subarray((m0 + i) * W, (m0 + i + 1) * W); if (r[4] > 0.5) L.push([r[0], r[1], r[2], r[4], r[3], r[8]]); }   // the two small ones stand dry: mossy springs
     const V = Object.assign({ tB: { value: t.b }, uFoot: { value: new V2(...meta.foot) } }, U), inst = (g, list) => { const a = new Float32Array(list.length * 4), y = new Float32Array(list.length * 2); list.forEach((r, i) => { a.set([r[0], r[1], r[2], r[3]], i * 4); y.set([r[4], r[5]], i * 2); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iY', new THREE.InstancedBufferAttribute(y, 2)); g.instanceCount = list.length; return g; };
     { const g = new THREE.InstancedBufferGeometry(), n = A.fp.n, P = new Float32Array(n * 3), T = new Float32Array(n * 2), K = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) P[i * 3 + c] = A.fp.a[i * 3 + c] / 3000; T.set([A.fu.a[i * 4], A.fu.a[i * 4 + 1]], i * 2); K.set([A.fu.a[i * 4 + 2], A.fu.a[i * 4 + 3]], i * 2); }
       g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('k', new THREE.BufferAttribute(K, 2)); g.setIndex(new THREE.BufferAttribute(A.fi.a, 1)); put(inst(g, L), fallMaterial(V, 0), 7, 'fall'); }

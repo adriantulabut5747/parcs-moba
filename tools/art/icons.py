@@ -4,7 +4,8 @@ import numpy as np, json, sys, os
 from PIL import Image, ImageFilter
 from scipy.ndimage import gaussian_filter as G, map_coordinates, zoom
 IC, SH = os.environ.get('IC', '/tmp/work/ic/'), os.environ.get('SH', '/tmp/work/sh/')
-ROOT = os.path.abspath(os.path.dirname(__file__) + '/../../assets') + '/'
+ROOT = os.path.abspath(os.path.dirname(__file__) + '/../../assets') + '/'; OUT = os.environ.get('OUT', ROOT + 'ui/')
+REAL = set(os.environ.get('REAL', '').split(','))  # heroes drawn as real people, cut out by tools/look/cut.mjs
 S = 256
 lin = lambda h: (np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255.) ** 2.2
 y, x = np.mgrid[0:S, 0:S].astype(float); x = (x + .5) / S * 2 - 1; y = (y + .5) / S * 2 - 1; r = np.hypot(x, y)
@@ -68,7 +69,7 @@ def icons():
     w = lambda k: D['at_' + k]
     w('onyx').fx('arc', '#ffd27a', .9, 0, 0, 20, .5).put('w_onyx', .96, 0, 0, 12); w('ken').put('w_ken', .84); w('emman').fx('arc2', '#ff8a4a', 1., .02, -.05, -30, .8).put('w_emman', .92, -.03, .03, -8); w('bourbon').fx('crack', '#b8ff8a', 1., 0, .1, 0, .7).put('w_bourbon', .92, 0, 0)
     w('harry').fx('arc', '#8ff0ff', .95, 0, 0, -20, .6).put('w_harry', .98, 0, 0, 22); w('shade').fx('cuts', '#d5e6ff', .95, 0, 0, -20, .8).put('w_shade', .88); w('william').fx('zapring', '#7fd8ff', .9, 0, 0, 0, .6).put('w_william', .94, 0, 0, 38); w('mae').fx('swirl', '#ff8a6a', 1.05, 0, 0, 0, .8).put('w_mae', .86)
-    w('kalpe').fx('arc2', '#a8d0ff', 1.05, 0, 0, 10, 1.).put('w_kalpe', .95, 0, 0, 6); w('calli').fx('brush', '#e8eef8', .95, 0, .1, -35, .5, .2).put('w_calli', .95, 0, 0, 22); w('henry').fx('crack2', '#8fd0ff', 1., 0, 0, 0, .7).put('w_henry', .94, 0, 0, 18)
+    w('kalpe').fx('arc2', '#a8d0ff', 1.05, 0, 0, 10, 1.).put('w_kalpe', *((1.1, 0, 0, -40) if 'kalpe' in REAL else (.95, 0, 0, 6))); w('calli').fx('brush', '#e8eef8', .95, 0, .1, -35, .5, .2).put('w_calli', .95, 0, 0, 22); w('henry').fx('crack2', '#8fd0ff', 1., 0, 0, 0, .7).put('w_henry', .94, 0, 0, 18)
     w('allam').fx('bolt', '#ffe680', .9, 0, -.05, 90, 1.2).put('w_allam', .95, 0, 0).fx('zapring', '#fff0a8', .5, .55, -.1, 0, .9).fx('zapring', '#fff0a8', .5, -.55, .2, 90, .9); w('shifter').fx('hit', '#ffd0dc', .95, 0, 0, 0, .8).put('w_shifter', .95); w('santa').fx('glint', '#fff0c0', .5, .5, -.5).put('d_gift', .84, 0, .02, -10, trail=(-.14, .1, 2)); w('aquilles').fx('arc', '#ffd890', .95, 0, 0, -20, .6).put('w_aquilles', .96)
     w('euan').fx('arc', '#ffe8a8', 1., 0, 0, -30, .9).put('d_card0', .8, .04, -.02, 24, trail=(-.15, .08, 3)); w('rime').fx('zapring', '#d8f6ff', .7, .3, -.3, 0, .5).put('w_rime', .98, 0, 0, 22); w('tether').fx('cuts', '#c8d4ff', .95, 0, 0, -20, .8).put('w_tether', .9); w('seedea').fx('bubble', '#a8fff4', .5, .44, .42, 0, .9).fx('bubble', '#a8fff4', .26, -.6, -.2, 0, .9).put('w_seedea', 1., 0, 0, 30, gain=1.4)
     w('cassio').fx('hit', '#ffc890', .9, .1, .1, 0, .8).put('s_cassio_fist', .92); w('dextar').fx('streak', '#ff8a90', 1., 0, 0, 8, 1.2).put('w_dextar', .94, 0, 0, -6); w('vi').fx('seal', '#d8b0ff', .95, 0, 0, 0, .5).put('d_facet', .8, 0, 0, -20, trail=(-.12, .06, 2))
@@ -114,10 +115,10 @@ def icons():
     P('mae', 'step', style='streak').put('s_mae_step', .94, .02, 0, 0, trail=(-.14, .06, 3)).fx('wind', '#ffd8d0', .9, -.3, .4, -20, .6)
     P('mae', 'fall', style='rays', power=1.2).put('b_lantern', .5, -.46, -.34, 8, trail=(0, -.13, 2)).put('b_lantern', .56, .46, -.2, -8, trail=(0, -.13, 2)).put('b_lantern', .72, -.02, .2, 0, trail=(0, -.14, 2)).fx('burst', '#ff7a3a', .6, 0, .9, 0, .8, .6, sy=.5).fx('spark', '#ffe8b0', .5, 0, .3)
     # Kalpe, the swordsman
-    P('kalpe', 'p', style='streak').fx('arc2', '#bfe0ff', 1.1, .0, .0, 20, 1.2).fx('arc', '#7fb0ff', .85, -.05, .05, 200, .9).put('w_kalpe', .92, 0, 0, 10)
+    P('kalpe', 'p', style='streak').fx('arc2', '#bfe0ff', 1.1, .0, .0, 20, 1.2).fx('arc', '#7fb0ff', .85, -.05, .05, 200, .9).put('w_kalpe', *((1.12, 0, 0, -32) if 'kalpe' in REAL else (.92, 0, 0, 10)))
     P('kalpe', 'star', style='streak').put('b_star', .5, -.46, .4, 10, trail=(-.1, .09, 2)).put('b_star', .6, .4, .26, 40, trail=(-.1, .09, 2)).put('b_star', .76, .05, -.24, 0, trail=(-.12, .1, 3)).fx('glint', '#e8f4ff', .4, .15, -.5)
     P('kalpe', 'log', style='cloud').fx('smoke', '#b8c4d8', 1., 0, .05, 0, .6, .1).put('b_log', .8, 0, 0, 14).fx('smoke2', '#a8b4c8', .75, -.45, .5, 0, .6, .1, solid=.4).fx('smoke', '#a8b4c8', .65, .5, .55, 90, .6, .1, solid=.4).fx('leaf', '#a8d06a', .16, .6, -.5, 40, .9, .3)
-    P('kalpe', 'hawk', style='rays', power=1.25).fx('beam', '#6aa8ff', 1., 0, -.2, 180, 1.2, .6).put('s_kalpe_hawk', .96, 0, .02, 18, trail=(-.03, -.15, 3)).fx('arc2', '#d8ecff', 1.05, .05, .1, 60, 1.2)
+    P('kalpe', 'hawk', style='rays', power=1.25).fx('beam', '#6aa8ff', 1., 0, -.2, 180, 1.2, .6).put('s_kalpe_hawk', *((1.34, -.06, .20, 8) if 'kalpe' in REAL else (.96, 0, .02, 18)), trail=(-.03, -.15, 3)).fx('arc2', '#d8ecff', 1.05, .05, .1, 60, 1.2)
     # Calli, who paints
     P('calli', 'p').fx('ink', '#0a0b10', .62, -.3, .2, 0, .1, .02, solid=1).fx('ink2', '#0a0b10', .6, .36, -.22, 60, .1, .02, solid=1).put('w_calli', .92, 0, 0, 26)
     P('calli', 'stroke', style='streak').fx('brush', '#07080c', 1.05, .0, .1, -28, .1, .02, solid=1).fx('brush', '#e84a3a', .7, .1, -.2, -28, .5, .1).put('w_calli', .8, .3, -.22, 30)
@@ -197,11 +198,11 @@ def icons():
 def sheet(o, px, name, q, w=None):
     n = 16 if px == 128 else 4; ks = list(o); im = Image.new('RGB', (n * px, -(-len(ks) // n) * px)); m = {}
     for i, k in enumerate(ks): im.paste(cap(o[k], px), (i % n * px, i // n * px)); m[k] = [i % n * px, i // n * px, px, px]
-    im.save(ROOT + f'ui/{name}.webp', quality=q, method=6); json.dump(m, open(ROOT + f'ui/{name}.json', 'w'), separators=(',', ':')); print(name, len(ks), im.size, os.path.getsize(ROOT + f'ui/{name}.webp') // 1024, 'KB')
+    im.save(OUT + f'{name}.webp', quality=q, method=6); json.dump(m, open(OUT + f'{name}.json', 'w'), separators=(',', ':')); print(name, len(ks), im.size, os.path.getsize(OUT + f'{name}.webp') // 1024, 'KB')
 def faces():
     o = {}
     for i, (k, c) in enumerate(HC.items()):
-        im = np.asarray(Image.open(SH + f'f_{k}.png').convert('RGBA')) / 255.; im = im.copy(); im[..., :3] = im[..., :3] ** 2.2 * im[..., 3:]; o[k] = Pic(lin(c) * .8, 300 + i, 0, -.1, .75, 'cloud').put(im, .985, 0, .03, rim=.8, glow=.45, dark=.35, gain=1.18).done(.35)
+        im = np.asarray(Image.open(SH + f'f_{k}.png').convert('RGBA')) / 255.; im = im.copy(); im[..., :3] = im[..., :3] ** 2.2 * im[..., 3:]; o[k] = Pic(lin(c) * (.45 if k in REAL else .8), 300 + i, 0, -.1, .75, 'cloud').put(im, **(dict(sz=1.03, rim=.35, glow=.22, dark=.2, gain=.92) if k in REAL else dict(sz=.985, cy=.03, rim=.8, glow=.45, dark=.35, gain=1.18))).done(.35)
     sheet(o, 256, 'faces', 88)
 def cards():
     ks = list(HC); card(ks[:11], 'cards', 0); card(ks[11:], 'cards2', 11)
@@ -214,7 +215,7 @@ def card(ks, name, i0):
         a = cut('c_' + k if os.path.exists(SH + f'c_{k}.png') else k); h, w = a.shape[:2]; al = a[..., 3]; ys, xs = np.where(al > .05); a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = a.shape[:2]; s = min(560 / h, 456 / w); A = np.stack([zoom(G(a[..., j], max(0, .4 / s - .3)) if s < 1 else a[..., j], s, order=1) for j in range(4)], -1); h, w = A.shape[:2]; Q = np.zeros((H, W, 4)); y0 = H - 34 - h; x0 = (W - w) // 2; Q[y0:y0 + h, x0:x0 + w] = A; al = np.clip(Q[..., 3], 0, 1)
         fl = np.exp(-(((yy - H / W * .93) / .10) ** 2 + (xx / .62) ** 2)); o = o * (1 - .85 * fl)[..., None]; o = o + c * (G(al, 26) * .55 + G(al, 8) * .3)[..., None]; e = np.clip(al - np.roll(G(al, 2), (4, -4), (0, 1)), 0, 1) * al; o = o * (1 - al)[..., None] + Q[..., :3] * 1.15 + (c + .2) * (e * .8)[..., None]
         o *= (1 - .7 * sm(.9, 1.7, np.hypot(xx, yy * .85)))[..., None]; o = np.clip(1 - np.exp(-o * 1.7), 0, 1) ** (1 / 2.2); im.paste(Image.fromarray((o * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(1, 50, 0)), (i % n * W, i // n * H)); m[k] = [i % n * W, i // n * H, W, H]
-    im.save(ROOT + f'ui/{name}.webp', quality=84, method=6); json.dump(m, open(ROOT + f'ui/{name}.json', 'w'), separators=(',', ':')); print(name, im.size, os.path.getsize(ROOT + f'ui/{name}.webp') // 1024, 'KB')
+    im.save(OUT + f'{name}.webp', quality=84, method=6); json.dump(m, open(OUT + f'{name}.json', 'w'), separators=(',', ':')); print(name, im.size, os.path.getsize(OUT + f'{name}.webp') // 1024, 'KB')
 def maps():
     o = Image.new('RGB', (1536, 288)); m = {}
     for i, k in enumerate(['crownfall', 'lanterndeep', 'rootwild']):
