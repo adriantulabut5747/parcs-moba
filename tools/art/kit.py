@@ -933,7 +933,7 @@ def plain(name, col, rgh=0.5, met=0.0, emi=0.0, wear=0.0, ao=0.5, bump=0.3, scal
     return surface(name, b, wear=wear, ao=ao, wearcol=wearcol, grad=not emi, top=0 if emi else top)
 
 
-def stone(name, col='#7c7469', dark='#3b352e', moss=None, rgh=0.86, scale=1.0, crack=1.0, glow=None, wear=0.6, wearcol=None):
+def stone(name, col='#7c7469', dark='#3b352e', moss=None, rgh=0.86, scale=1.0, crack=1.0, glow=None, wear=0.6, wearcol=None, **kw):
     """Cut or wild stone: layers, pits, cracks, moss on top."""
     def b(g, P, W):
         a = g.noise(W, 4 * scale, 8, 0.62, 0.3)
@@ -962,7 +962,7 @@ def stone(name, col='#7c7469', dark='#3b352e', moss=None, rgh=0.86, scale=1.0, c
             emi = g.mul(line, g.rng(g.noise(W, 3), 0.45, 0.6))
             c = g.mix(emi, c, glow)
         return dict(col=c, rgh=rg, h=ht, hs=0.012 / scale ** 0.5, emi=emi)
-    return surface(name, b, wear=wear, wearcol=wearcol, bev=0.03, ao=0.75, aod=0.35)
+    return surface(name, b, wear=wear, wearcol=wearcol, **{**dict(bev=0.03, ao=0.75, aod=0.35), **kw})
 
 
 # ---------------------------------------------------------------- the body every hero starts from

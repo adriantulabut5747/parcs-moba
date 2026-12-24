@@ -445,6 +445,7 @@ export class Beast {
     setE(B.body, bp, 0, roll); setE(B.chest, cp, 0, 0); setE(B.neck, hp * 0.5, hy * 0.5, 0); setE(B.head, hp * 0.5 - bp * 0.5, hy * 0.5, 0);
     if (B.jaw) setE(B.jaw, jaw, 0, 0);
     ['lFL', 'lFR', 'lBL', 'lBR'].forEach((n, i) => { setE(B[n], -fl[i] - bp * 0.9, 0, 0); setE(B['s' + n.slice(1)], kn[i], 0, 0); });
+    if (B.lML) for (let i = 0; i < 2; i++) { const j = i ^ 1, n = 'lM' + 'LR'[i]; setE(B[n], -fl[j] - bp * 0.4, 0, 0); setE(B['s' + n.slice(1)], kn[j], 0, 0); } // a beetle's middle pair steps with the far front leg
     for (let i = 0; i < 3; i++) if (B['tail' + i]) setE(B['tail' + i], 0.05 * br, Math.sin(this.t * (o.wag || 2.4) - i * 0.7) * (o.wag ? 0.35 : 0.18), 0);
   }
 }

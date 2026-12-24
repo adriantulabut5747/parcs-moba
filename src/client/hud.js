@@ -179,7 +179,7 @@ export class Hud {
       ['Tap the + to learn your first skill', () => u.sk[0] + u.sk[1] + u.sk[2] > 0], [t ? 'Tap the glowing item to buy it' : 'Press P for the shop, or click the glowing item', () => u.inv.some((n) => n)],
       [t ? 'Hold the gold button to attack. The last hit on a creep gives the gold' : 'Hold the left mouse button to attack. The last hit on a creep gives the gold', () => u.lh > 2],
       [t ? 'Drag a skill to aim it, let go to use it' : 'Hold a skill key to aim with the mouse, let go to use it', () => this.used > 1], ['Let your creeps walk under the tower first: it shoots them before you', () => S.tick > 30 * 100]];
-    if (st >= T.length) { this.tip = ''; if (!this.tipEnd) { this.tipEnd = 1; this.G.saveSet({ tips: false }); } return; } this.tip = u.dead || u.rec > 0 || this.G.net?.wait || this.err ? '' : T[st][0]; if (T[st][1]()) { this.tipN = st + 1; }
+    if (st >= T.length) { this.tip = ''; if (!this.tipEnd) { this.tipEnd = 1; this.G.saveSet({ tips: false }); } return; } this.tip = u.dead || u.rec > 0 || this.G.net?.wait || this.err ? '' : T[st][0]; this.tipT = (this.tipT || 0) + (this.tip ? dt : 0); if (T[st][1]() || this.tipT > (st ? 22 : 9) || (!st && S.tick > 30 * 45)) { this.tipN = st + 1; this.tipT = 0; }
   }
   dTip([x, y, w, h]) { const U = this.ui, L = U.lines(this.tip, w - 36, 12, 'ui', 600), hh = 14 + L.length * 15, W = Math.min(w - 8, Math.max(...L.map((l) => U.width(l, 12, 'ui', 600))) + 34); U.panel(x + (w - W) / 2, y + h - hh - 2, W, hh, { cut: 8, top: 'rgba(34,27,18,.9)' }); L.forEach((l, i) => U.text(l, x + w / 2, y + h - hh - 2 + 14 + i * 15, 12, { al: 'center', c: P.goldL })); }
 

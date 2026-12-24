@@ -14,7 +14,7 @@ const V3 = THREE.Vector3, PI = Math.PI, TAU = PI * 2;
 export const HS = 1.15; // heroes stand a little larger than life
 export const SIDE = ['#2f7dff', '#ff3a2c'];
 const MONF = { [MON.TIDE]: 'tide', [MON.EMBER]: 'ember', [MON.PACK]: 'pack', [MON.LURK]: 'lurk', [MON.BOSS]: 'boss' };
-const BEAST = { tide: { heavy: 1.6, stride: 0.9 }, ember: { heavy: 1.5, stride: 1.0 }, pack: { heavy: 0.8, stride: 1.0, wag: 2 }, lurk: { heavy: 1.2, stride: 0.9 }, boss: { heavy: 3, stride: 1.8 }, bear: { heavy: 1.5, stride: 1.2 }, little: { heavy: 1.2, stride: 0.6 }, greg: { heavy: 0.8, stride: 0.8, wag: 9 } };
+const BEAST = { tide: { heavy: 1.6, stride: 0.9 }, ember: { heavy: 1.5, stride: 1.0 }, pack: { heavy: 0.8, stride: 1.0, wag: 2 }, lurk: { heavy: 1.2, stride: 0.9 }, boss: { heavy: 3, stride: 1.8 }, bear: { heavy: 1.5, stride: 1.2 }, little: { heavy: 1.2, stride: 0.6 }, greg: { heavy: 0.8, stride: 0.8, wag: 9 }, siege: { heavy: 1.4, stride: 0.75 } };
 const MONS = { tide: 1.3, ember: 1.2, pack: 1.1, lurk: 1.15, boss: 1.15 };
 const wrap = (a) => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -193,7 +193,7 @@ export class View {
       if (u.k === K.HERO && u.dead) { if (!e.dead) this.kill(e); } else if (e.dead && u.k === K.HERO && !u.dead) { e.dead = 0; e.u.uGone.value = 0; e.body.stop(0.01); e.fade = 1; e.o.castShadow = this.q.shadow > 0; }
       const h = lerp(e.h0, e.h1, al); let gy = 0;
       if (e.up > 0) { e.up = Math.max(0, e.up - dt * 2.6); }
-      const turn = wrap((e.ov ? PI / 2 - e.ov[2] : PI / 2 - u.f) - e.a); if (u.k !== K.TOWER && u.k !== K.CORE) e.a += turn * Math.min(1, dt * (u.k === K.HERO ? 20 : 12)); else e.a = this.flip < 0 ? PI : 0;
+      const turn = wrap((e.ov ? PI / 2 - e.ov[2] : PI / 2 - u.f) - e.a); if (u.k !== K.TOWER && u.k !== K.CORE) e.a += turn * Math.min(1, dt * (u.k === K.HERO ? 20 : 12)); else e.a = (this.flip < 0 ? PI : 0) + (this.L.watch ? -PI / 4 + (u.k === K.CORE ? 0 : (u.x < 0) === (this.flip > 0) ? this.L.watch : -this.L.watch) : 0);
       const mv = e.ov || (e.spd > 0.6 && !(u.m && (u.m.stun || u.m.root))) ? 1 : 0; e.mv = mv; e.gh = h;
       if (u.k === K.HERO && !e.dead) this.guise(e, u, dt, al);
       const s = e.scale * e.big * (e.up > 0 ? 1 - e.up * e.up * 0.6 : 1);
