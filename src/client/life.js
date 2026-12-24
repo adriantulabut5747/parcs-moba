@@ -16,17 +16,17 @@ function birdShape() {
   ring.forEach(([z, r, y], j) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; P.push(cos(a) * r, y + sin(a) * r, z); K.push(0, j > 5 ? 2 : j / 7, sin(a)); } }); for (let j = 0; j < ring.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + ((i + 1) % n); I.push(a, b, a + n, b, b + n, a + n); }
   const quad = (v, k) => { const o = P.length / 3; v.forEach((q) => P.push(...q)); k.forEach((q) => K.push(...q)); for (let i = 0; i < v.length - 2; i += 2) I.push(o + i, o + i + 1, o + i + 2, o + i + 1, o + i + 3, o + i + 2); };
   quad([[-0.045, 0.03, -0.24], [0.045, 0.03, -0.24], [-0.09, 0.02, -0.46], [0.09, 0.02, -0.46], [-0.05, 0, -0.64], [0.05, 0, -0.64]], [[3, 0, 0], [3, 0, 0], [3, 0.6, 0], [3, 0.6, 0], [3, 1, 0], [3, 1, 0]]);
-  for (const s of [-1, 1]) quad([[0.05 * s, 0.06, 0.13], [0.05 * s, 0.06, -0.15], [0.30 * s, 0.06, 0.17], [0.30 * s, 0.06, -0.15], [0.48 * s, 0.06, 0.08], [0.50 * s, 0.06, -0.14], [0.66 * s, 0.06, -0.10], [0.62 * s, 0.06, -0.18]], [[s, 0, 0], [s, 0, 1], [s, 0.42, 0], [s, 0.42, 1], [s, 0.75, 0], [s, 0.75, 1], [s, 1, 0], [s, 1, 1]]);
+  for (const s of [-1, 1]) quad([[0.04, 0.12, -0.17], [0.16, 0.165, -0.20], [0.29, 0.175, -0.20], [0.42, 0.135, -0.20], [0.54, 0.055, -0.21], [0.64, -0.055, -0.22], [0.70, -0.17, -0.235]].flatMap(([x, f, b]) => [[x * s, 0.06, f], [x * s, 0.06, b]]), [0, 0.18, 0.38, 0.57, 0.75, 0.90, 1].flatMap((u) => [[s, u, 0], [s, u, 1]]));
   return quadsOf(P, K, I);
 }
 const BIRDV = /* glsl */`
-  attribute vec3 k; attribute vec4 iP,iA; attribute vec3 iC,iD; attribute float iY; varying vec3 vP,vC;
-  void main(){ vec3 p=position; float wing=step(.5,abs(k.x))*step(abs(k.x),1.5);
+  attribute vec3 k; attribute vec4 iP,iA; attribute vec3 iC,iD; attribute float iY; varying vec3 vP,vC,vK,vD;
+  void main(){ vec3 p=position; vK=k; vD=iD; float wing=step(.5,abs(k.x))*step(abs(k.x),1.5);
     if(wing>.5){ float s=k.x, l=abs(p.x)-.05, a=sin(iA.y)*.85+.12, b=a+sin(iA.y-1.0)*.75, m=min(l,.27), o=max(0.,l-.27); vec3 fl=vec3(s*(.05+cos(a)*m+cos(b)*o),p.y+sin(a)*m+sin(b)*o,p.z-o*.25*(1.-sin(iA.y))); vec3 fo=vec3(s*(.085+.030*(1.-k.y)-.05*k.y),p.y+.02-(.5-k.z)*-.06-k.y*.03,.12-l*.80-k.z*.12); p=mix(fl,fo,iA.x); }
     if(k.x>2.5) p.x*=mix(1.5,.55,iA.x);
     if(k.x==0.&&p.z>.14) { p.y-=iA.x*max(0.,-iA.w)*.0; }
     float c=cos(iA.z), s=sin(iA.z); p=vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z); c=cos(iA.w); s=sin(iA.w); p=vec3(p.x,c*p.y+s*p.z,-s*p.y+c*p.z); c=cos(iY); s=sin(iY); p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)*iP.w+iP.xyz;
-    vC=k.x==0.?mix(mix(iC*.72,iC,k.y),vec3(.55,.36,.10),step(1.5,k.y))*(k.z<-.2?1.25:1.):mix(iC,iD,smoothstep(.25,.9,k.y+(wing>.5?k.z*.3:0.)));
+    vC=k.x==0.?mix(mix(iC*.72,iC,k.y),vec3(.10,.08,.06),step(1.5,k.y))*(k.z<-.2?1.25:1.):iC;
     #ifdef SHADE
       p.xz-=uSun.xz/uSun.y*p.y; vC=vec3(.40*smoothstep(12.,1.,p.y)); p.y=.05;
     #endif
@@ -35,7 +35,7 @@ const BIRDV = /* glsl */`
 function butterflyShape() { const P = [], K = [], I = []; for (const s of [-1, 1]) { const o = P.length / 3; for (const [x, z] of [[0, -1], [1, -1], [0, 1], [1, 1]]) { P.push(x * s, 0, z); K.push(s, x, z); } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } return quadsOf(P, K, I); }
 function fishShape() { const P = [], K = [], I = [], n = 9; for (let i = 0; i <= n; i++) { const t = i / n; for (const s of [-1, 1]) { P.push(s, 0, t); K.push(s, t, 0); } if (i) { const o = i * 2; I.push(o - 2, o - 1, o, o - 1, o + 1, o); } } return quadsOf(P, K, I); }
 
-const COLS = [[[0.80, 0.07, 0.04], [0.04, 0.12, 0.42]], [[0.86, 0.50, 0.05], [0.10, 0.22, 0.10]], [[0.16, 0.42, 0.08], [0.62, 0.10, 0.05]], [[0.05, 0.24, 0.55], [0.02, 0.05, 0.12]]], WHITE = [[0.95, 0.95, 0.88], [0.80, 0.86, 0.86]];
+const COLS = [[[0.62, 0.045, 0.03], [0.03, 0.10, 0.36]], [[0.13, 0.34, 0.06], [0.05, 0.16, 0.22]], [[0.04, 0.20, 0.46], [0.02, 0.05, 0.14]], [[0.20, 0.36, 0.05], [0.42, 0.08, 0.03]]], WHITE = [[0.95, 0.95, 0.88], [0.80, 0.86, 0.86]];
 const WINGS = [[0.95, 0.36, 0.02], [0.05, 0.36, 0.95], [0.92, 0.58, 0.02], [0.85, 0.12, 0.10], [0.04, 0.55, 0.42]];
 
 export class Life {
@@ -45,8 +45,12 @@ export class Life {
     // birds and the shadows they throw
     const N = this.nb = hi ? 26 : 18, g = birdShape(); this.bb = inst(g, N, [['iP', 4], ['iA', 4], ['iC', 3], ['iD', 3], ['iY', 1]]); this.bg = g;
     put(g, mat({ u, side: THREE.DoubleSide, v: BIRDV, f: `#include <common>
-      ${COMMON} ${w.paint} varying vec3 vP,vC; void main(){ vec3 V=normalize(cameraPosition-vP), N=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(N,V)<0.) N=-N; vec3 c=look(vC)*.74*(vec3(1.,.86,.62)*1.55*saturate(dot(N,uSun))+mix(vec3(.16,.20,.12),vec3(.50,.66,.72),N.y*.5+.5)); c+=lamps(c,vP); gl_FragColor=vec4(done(c,vP,0.).rgb,1.); ${END} }` }), 3);
-    put(g, mat({ u, side: THREE.DoubleSide, transparent: true, depthWrite: false, defines: { SHADE: 1 }, v: 'uniform vec3 uSun;' + BIRDV, f: 'varying vec3 vP,vC; void main(){ gl_FragColor=vec4(0.,.01,.015,vC.r); }' }), 4);
+      ${COMMON} ${w.paint} varying vec3 vP,vC,vK,vD; void main(){ vec3 V=normalize(cameraPosition-vP), N=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(N,V)<0.) N=-N; vec3 b=vC;
+        // the wing: small feathers on the shoulder, a bright bar, long dark ones with pale edges and a cut hem
+        if(abs(vK.x)>.5&&abs(vK.x)<1.5){ float u=vK.y, v=vK.z, q=u*11.+v*u*1.6, f=fract(q), hem=abs(f-.5)*2.; if(v>1.-.20*hem*hem*(.35+u)||u>1.-.10*hem) discard; float sh=smoothstep(.60,.50,v+u*.34), bar=smoothstep(.72,.62,v+u*.34)*(1.-sh); vec3 fl=mix(vD,vD*.28,smoothstep(.25,.85,u*.8+v*.3))*(.72+.45*smoothstep(.0,.35,f)); fl=mix(fl,vD*1.7+.04,smoothstep(.12,.0,f)*.35); b=mix(fl,mix(vD,vec3(.80,.62,.16),.40),bar*.8); b=mix(b,vC*(.80+.32*step(.5,fract(q*.5+floor(v*9.)*.5))),sh); }
+        if(vK.x>2.5){ float v=vK.y, x=abs(fract(vK.y*2.+.5)-.5); b=mix(vC*.8,vD*.7,smoothstep(.15,.8,v)); }
+        vec3 c=look(b)*.74*(vec3(1.,.86,.62)*1.55*saturate(dot(N,uSun))+mix(vec3(.16,.20,.12),vec3(.50,.66,.72),N.y*.5+.5)); c+=lamps(c,vP); gl_FragColor=vec4(done(c,vP,0.).rgb,1.); ${END} }` }), 3);
+    put(g, mat({ u, side: THREE.DoubleSide, transparent: true, depthWrite: false, defines: { SHADE: 1 }, v: 'uniform vec3 uSun;' + BIRDV, f: 'varying vec3 vP,vC,vK,vD; void main(){ gl_FragColor=vec4(0.,.01,.015,vC.r); }' }), 4);
     // butterflies and dragonflies find their own way, no work for the processor
     const B = this.spots(hi ? 38 : 20, 0.1, 1.8, 0), D = this.spots(0, -99, 99, 1), A = [], c = []; B.forEach(([x, z], i) => { A.push(x, z, R(), 0); c.push(...WINGS[i % WINGS.length]); }); D.forEach(([x, z], i) => { A.push(x, z, R(), 1); c.push(...(i % 2 ? [0.10, 0.75, 0.85] : [0.95, 0.25, 0.12])); });
     { const g = butterflyShape(); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(c), 3)); g.instanceCount = A.length / 4;
@@ -59,13 +63,22 @@ export class Life {
           else { float w1=abs(q.y-.30-q.x*.10), w2=abs(q.y+.02+q.x*.06); float r=min(w1*(3.4+2.6*(1.-q.x)),w2*(3.1+2.6*(1.-q.x))); bool bd=q.x<.075; if(!bd&&(r>1.||q.x>.97)) discard; if(bd&&abs(q.y)>.98) discard; c=bd?vC*(.8+.5*step(.5,fract(q.y*5.))):mix(vC*.30+vec3(.05,.13,.12),vec3(.02,.05,.06),smoothstep(.45,.9,r)); }
           vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; c=look(c)*(vec3(1.,.88,.66)*1.25*max(.25,abs(dot(n,uSun)))+vec3(.34,.42,.40)); c+=lamps(c,vP); gl_FragColor=vec4(done(c,vP,0.).rgb,1.); ${END} }` }), 3); this.uS = this.fly.material.uniforms.uSide = { value: 1 }; }
     // fish: long soft shapes under the skin of the water
-    this.fish = this.spots(hi ? 12 : 9, -99, 99, 2).map(([x, z], i) => ({ x, z, a: R() * TAU, v: 0.5, ph: R() * 9, fl: 0, s: rr(0.30, 0.44), c: i % 4 === 1 ? 1 : i % 4 === 3 ? 0.2 : R() }));
+    this.fish = this.spots(hi ? 12 : 9, -99, 99, 2).map(([x, z], i) => ({ x, z, a: R() * TAU, v: 0.5, ph: R() * 9, fl: 0, s: rr(0.24, 0.36), c: i % 4 === 1 ? 1 : i % 4 === 3 ? 0.2 : R() }));
     { const g = fishShape(), n = this.fish.length; this.fb = inst(g, n, [['iP', 4], ['iA', 4]]); this.fg = g;
-      put(g, mat({ u, transparent: true, depthWrite: false, side: THREE.DoubleSide, v: `attribute vec3 k; attribute vec4 iP,iA; varying vec2 vK; varying vec3 vP; varying vec2 vA; void main(){ float t=k.y, w=(sin(min(1.,t*1.10)*2.9)*.17+.012)*step(t,.86)+step(.86,t)*(t-.80)*1.05; vec2 p=vec2(k.x*w+sin(iA.x-t*4.2)*.105*(t*t+.12),.42-t)*iP.w*2.; float C=cos(iP.z), S=sin(iP.z); vec2 o=vec2(C*p.x+S*p.y,-S*p.x+C*p.y); vP=vec3(iP.x+o.x,.035,iP.y+o.y); vK=vec2(k.x,t); vA=iA.yz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, f: `#include <common>
-        ${COMMON} ${w.paint} varying vec2 vK,vA; varying vec3 vP; void main(){ float n=texture2D(uNoise,vK*vec2(.11,.42)+vA.x*7.).r, m=smoothstep(.44,.50,n*.7+vA.x*.30); vec3 c=mix(vec3(.93,.88,.78),vec3(.98,.30,.03),m); c=mix(c,vec3(.05,.06,.07),smoothstep(.62,.66,texture2D(uNoise,vK*vec2(.2,.7)+vA.x*3.+.5).g)*.8); c*=mix(1.12,.45,vK.x*vK.x)*vec3(.72,.95,.88); float w=texture2D(uNoise,vP.xz*.3+uTime*vec2(.01,.05)).g; float a=vA.y*(1.-smoothstep(.72,1.,abs(vK.x)))*mix(1.,.55,step(.86,vK.y))*mix(.50,.95,smoothstep(.35,.6,w)); c=look(c)*.85; gl_FragColor=vec4(done(c,vP,0.).rgb,a); ${END} }` }), 2.5); }
+      const V = `attribute vec3 k; attribute vec4 iP,iA; uniform float uTime; varying vec2 vK; varying vec3 vP; varying vec2 vA; void main(){ float t=k.y, w=(sin(min(1.,t*1.10)*2.9)*.15+.012)*step(t,.86)+step(.86,t)*(t-.80)*.95; vec2 p=vec2(k.x*w+sin(iA.x-t*4.2)*.105*(t*t+.12),.42-t)*iP.w*2.; float C=cos(iP.z), S=sin(iP.z); vec2 o=vec2(C*p.x+S*p.y,-S*p.x+C*p.y);
+        vP=vec3(iP.x+o.x,.035,iP.y+o.y); vP.xz+=vec2(sin(vP.z*7.+uTime*2.1),cos(vP.x*6.+uTime*1.8))*.022;
+        #ifdef BED
+          vP.xz+=vec2(.30,.16)*uSide;
+        #endif
+        vK=vec2(k.x,t); vA=iA.yz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+      put(g, mat({ u: { ...u, uSide: this.uS }, transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: { BED: 1 }, v: 'uniform float uSide;' + V, f: 'varying vec2 vK,vA; varying vec3 vP; void main(){ gl_FragColor=vec4(.0,.018,.020,vA.y*.34*(1.-smoothstep(.2,1.,abs(vK.x)))); }' }), 2.4);
+      put(g, mat({ u, transparent: true, depthWrite: false, side: THREE.DoubleSide, v: V, f: `#include <common>
+        ${COMMON} ${w.paint} varying vec2 vK,vA; varying vec3 vP; void main(){ float n=texture2D(uNoise,vK*vec2(.11,.42)+vA.x*7.).r, m=smoothstep(.40,.52,n*.7+vA.x*.34); vec3 c=mix(vec3(.62,.60,.50),vec3(.80,.20,.025),m); c=mix(c,vec3(.05,.07,.07),smoothstep(.62,.68,texture2D(uNoise,vK*vec2(.2,.7)+vA.x*3.+.5).g)*.7); c*=mix(1.05,.35,vK.x*vK.x);
+          // the water lies over them: green takes the red out, light nets slide across, ripples break the shape
+          float w=texture2D(uNoise,vP.xz*.30+uTime*vec2(.012,.05)).g, r=abs(texture2D(uNoise,vP.xz*.42-uTime*vec2(.03,.018)).r-.5); c=mix(c*vec3(.62,.92,.82),vec3(.035,.175,.150),.40); c*=.80+.75*smoothstep(.045,.0,r); float a=vA.y*(1.-smoothstep(.55,1.,abs(vK.x)))*mix(1.,.5,step(.86,vK.y))*mix(.34,.80,smoothstep(.38,.62,w)); c=look(c)*.80; gl_FragColor=vec4(done(c,vP,0.).rgb,a); ${END} }` }), 2.5); }
     // the flocks
-    this.birds = []; this.perch = this.spots(260, 0.35, 2.6, 0); const fl = Math.floor((N - 5) / 3); for (let k = 0; k < fl; k++) { const p = this.perch[(R() * this.perch.length) | 0], col = COLS[k % COLS.length]; for (let i = 0; i < 3; i++) this.birds.push({ fk: k, m: 0, x: p[0] + rr(-0.7, 0.7), y: 0, z: p[1] + rr(-0.7, 0.7), a: R() * TAU, t: R() * 3, ph: R() * 9, s: rr(0.80, 1.0), c: col, roll: 0, pit: 0, hop: 0 }); }
-    this.flocks = Array.from({ length: fl }, () => ({ p: null, wait: 0 })); this.over = { t: -rr(4, 9), n: 0 }; this.high = Array.from({ length: 5 }, (_, i) => ({ c: WHITE, s: rr(1.35, 1.6), ph: i * 1.3, i }));
+    this.birds = []; this.perch = this.spots(260, 0.35, 2.6, 0); const fl = Math.floor((N - 5) / 3); for (let k = 0; k < fl; k++) { const p = this.perch[(R() * this.perch.length) | 0], col = COLS[k % COLS.length]; for (let i = 0; i < 3; i++) this.birds.push({ fk: k, m: 0, x: p[0] + rr(-0.7, 0.7), y: 0, z: p[1] + rr(-0.7, 0.7), a: R() * TAU, t: R() * 3, ph: R() * 9, s: rr(0.58, 0.70), c: col, roll: 0, pit: 0, hop: 0 }); }
+    this.flocks = Array.from({ length: fl }, () => ({ p: null, wait: 0 })); this.over = { t: -rr(4, 9), n: 0 }; this.high = Array.from({ length: 5 }, (_, i) => ({ c: WHITE, s: rr(1.15, 1.35), ph: i * 1.3, i }));
   }
   // art place → what the painted map says: depth of water, how far inside the walls
   look(x, z) { const { M } = this, i = (((x * this.s + 54) / 108) * 540) | 0, j = (((z * this.s + 20) / 40) * 200) | 0; if (i < 0 || j < 0 || i > 539 || j > 199) return [-2, -5, 0]; const o = (j * 540 + i) * 4; return [(M[o] / 255 - 0.5) * 4, (M[o + 2] / 255 - 0.5) * 10, M[o + 1] / 255]; }

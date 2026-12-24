@@ -110,6 +110,8 @@ def rocks(seed=7, box=(-58, 58, -27, 27)):
         s = g.uniform(0.28, 0.75) * (1 if f < 0.1 else 0.7); return dict(k=4, s=int(g.integers(10)), x=x, z=z, y=-0.08 * s, yaw=g.uniform(0, 6.28), sx=s * g.uniform(0.9, 1.4), sy=s * g.uniform(0.8, 1.2), sz=s * g.uniform(0.6, 0.95), lean=0, f=f)
     put(pick(inb & (FREE < 0.22) & (FREE > -0.55), 0.95, seed + 4), foot)
     for q in L: q['s'] %= NV[q['k']]
+    for q in L:   # one stone turned so its split doesn't gape at the eye
+        if abs(q['x'] + 25.82) < .05 and abs(q['z'] + 6.82) < .05: q['yaw'] += math.pi
     D = room(np.array([q['x'] for q in L]), np.array([q['z'] for q in L]))[0]; L = [q for q, d in zip(L, D) if d < (-0.28 * min(q['sx'], q['sy']) if q['k'] != 4 else 0.75)]
     return L + [dict(k=5, s=s, x=x, z=z, y=y, yaw=a, sx=k, sy=k, sz=k, lean=0.0, f=float(free_at(x, z))) for s, x, z, a, k, y in GREAT]
 
@@ -142,7 +144,7 @@ def plants(L, S, seed=21, box=(-63, 63, -33, 33)):
             a = a0 + 6.28 * i / max(1, n - 1); q = 0 if i == 0 else s * g.uniform(0.75, 1.1); add('crown', top[0] + math.cos(a) * q, top[1] + math.sin(a) * q, top[2] - (0.15 if i == 0 else g.uniform(0.35, 0.85) * s), s * (1.0 if i == 0 else g.uniform(0.62, 0.9)), k)
     def drift(x, z, lo=0.455):   # leaves gather in groups of a kind, a big one with small ones round it, and leave stone bare between
         n = float(fbm(np.array(x), np.array(z), 0.36, 2, 91)); q = float(fbm(np.array(x), np.array(z), 0.20, 2, 92)) + g.normal(0, 0.035)
-        return (None, 0) if n < lo else ('teal' if q < 0.44 else 'bush' if q < 0.51 else 'fern' if q < 0.585 else 'taro', 0.72 + min(1.0, (n - lo) / 0.16) * 0.62)
+        return (None, 0) if n < lo else ('bush' if q < 0.44 else 'teal' if q < 0.475 else 'fern' if q < 0.55 else 'taro', 0.72 + min(1.0, (n - lo) / 0.16) * 0.62)
     # the back wall: great old trees with roots over the rock, then roof after roof of leaves
     for x, z in pick(inb & (FARSIDE > 0.6) & (FREE < -2.4) & (FREE > -5.0), 4.6, seed + 1): y = float(land(x, z)); tree(x, z, y - 0.2, g.uniform(4.2, 6.4), g.uniform(0.34, 0.58), g.uniform(1.0, 1.35), int(g.integers(4, 7)), int(g.integers(4, 7)))
     for x, z in pick(inb & (FARSIDE > 0.6) & (FREE < -5.2) & (FREE > -17), lambda x, z: 2.7, seed + 2): d = -float(free_at(x, z)); y = float(land(x, z)); add('crown' if g.random() < 0.86 else 'palm', x, z, y + g.uniform(1.6, 3.6) + 0.1 * d, g.uniform(1.0, 1.6), 0.95)

@@ -121,7 +121,7 @@ function rockMaterial(U, t, q) {
       uniform sampler2D tC,tN,tM,tF; varying vec3 vP,vL,vR; varying vec2 vT,vH; varying vec4 vQ;
       void main(){ veil(vP);
         vec4 a=texture2D(tC,vT); vec3 n=texture2D(tN,vT).xyz*2.-1.; n=n/vR; n=normalize(vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z)); vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
-        vec3 c=a.rgb; float g0=c.g-max(c.r,c.b), n1=texture2D(uNoise,vL.xz*.11+vL.y*.07).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.7)*.23+.3).g, up=vL.y-vH.y;
+        vec3 c=a.rgb; float dk=smoothstep(.085,.012,dot(c,vec3(.33))); c=mix(c,vec3(.088,.090,.070),dk*.78); a.a=mix(a.a,1.,dk*.35); float g0=c.g-max(c.r,c.b), n1=texture2D(uNoise,vL.xz*.11+vL.y*.07).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.7)*.23+.3).g, up=vL.y-vH.y;
         c*=1.+vH.x*vec3(.075,.050,.030); c*=mix(vec3(.86,.98,1.10),vec3(1.16,1.03,.84),smoothstep(.35,.62,n1));
         // layers laid down one on another: sand, iron and blue clay, bent a little; paler and warmer toward the crown
         float ht=saturate(vQ.w/max(vR.y,.1)), be=vL.y*1.55+n1*2.6+n2*.55+vH.x*1.7, bd=texture2D(uNoise,vec2(be*.115,.37+vH.x*.13)).r, bf=texture2D(uNoise,vec2(be*.52,.81)).g; c*=mix(vec3(.70,.80,.90),vec3(1.34,1.17,.92),smoothstep(.36,.62,bd))*(.86+.30*smoothstep(.36,.60,bf)); c*=mix(vec3(.72,.82,.92),vec3(1.34,1.24,1.06),ht*ht);
@@ -134,7 +134,7 @@ function rockMaterial(U, t, q) {
         // sunlight thrown back by the ground warms the lower faces
         E+=vec3(.34,.30,.13)*saturate(.55-N.y*.75)*exp(-max(up,0.)*.55)*(.35+.65*cl)*h.z;
         vec3 L=vec3(1.,.83,.55)*2.55*nl*v*mix(.30,1.,cl);
-                vec3 r=c*(L+E*vec3(1.16,1.26,1.38)*1.22*ao*mix(.46,1.,h.z));
+                vec3 r=c*(L+E*vec3(1.16,1.26,1.38)*1.32*ao*mix(.60,1.,h.z));
         float fr=pow(1.-saturate(dot(N,V)),3.); r+=vec3(.16,.26,.27)*fr*ao*h.z*(.35+.65*smoothstep(-.2,.6,N.y));
         #if HIGH
           vec3 H=normalize(uSun+V); r+=vec3(1.,.90,.70)*pow(saturate(dot(N,H)),26.)*.10*v*cl*(1.-mo);
