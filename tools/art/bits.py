@@ -317,11 +317,12 @@ def _():  # what the tide brings
         ball((0.075 * s, -0.17, 0.03), 0.022, ink, n=8, m=6, bone='hips')
 
 
-if __name__ == '__main__':
+def out(sheet='bits', cols=6, gap=7.0, spp=(10, 6, 4)):
+    """Lay every piece out on a grid, bake one sheet for all, and write them as one file with a named group each."""
     names = [w[0] for w in WHO]
     off = {}
     for i, (n, a, b) in enumerate(WHO):
-        off[i] = (i % 6 * 7.0, i // 6 * 7.0)
+        off[i] = (i % cols * gap, i // cols * gap)
         for o in PARTS[a:b]:
             o.location.x += off[i][0]; o.location.y += off[i][1]
             at = o.data.attributes.new('grp', 'INT', 'FACE'); at.data.foreach_set('value', [i] * len(o.data.polygons))
@@ -331,13 +332,17 @@ if __name__ == '__main__':
     unwrap(ob)
     size = int(os.environ.get('SIZE', 2048))
     if not os.environ.get('NOBAKE'):
-        bake(ob, size, 'bits', (10, 6, 4))
+        bake(ob, size, sheet, spp)
     q = gather(ob, None, names)
     vg = np.zeros(len(q['P']), np.int32); vg[q['I'].reshape(-1)] = np.repeat(q['G'], 3)
     O = np.array([[off[i][0], 0, -off[i][1]] for i in range(len(WHO))], np.float32)
     q['P'] = q['P'] - O[vg]
     c, m = pack_mesh(q, False)
     m['groups'] = names
-    write(f'{OUT}/bits.bin', c, m)
+    write(f'{OUT}/{sheet}.bin', c, m)
     for v, s, k in m['parts']:
         print(names[v], k // 3)
+
+
+if __name__ == '__main__':
+    out()

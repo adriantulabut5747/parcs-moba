@@ -24,7 +24,7 @@ for (const [row, n] of names.entries()) {
   const cam = new THREE.PerspectiveCamera(28, W / H, .05, 80);
   for (const [i, [a, e]] of [[.05, .05], [.7, .5]].entries()) {
     const l = rad / Math.sin(0.2443) * .92;
-    cam.position.set(c.x + Math.sin(a) * Math.cos(e) * l, c.y + Math.sin(e) * l, c.z + Math.cos(a) * Math.cos(e) * l); c.y = box.max.y - 0.75; cam.position.multiplyScalar(.55); cam.position.y += .6; cam.lookAt(c);
+    cam.position.set(c.x + Math.sin(a) * Math.cos(e) * l, c.y + Math.sin(e) * l, c.z + Math.cos(a) * Math.cos(e) * l); c.y = box.max.y - 0.75; const q = +(process.env.Z || .55); c.y = box.max.y - +(process.env.Y || .75); cam.position.set(c.x + Math.sin(a) * Math.cos(e) * l * q, c.y + Math.sin(e) * l * q, c.z + Math.cos(a) * Math.cos(e) * l * q); cam.lookAt(c);
     r.render(s, cam); g.drawImage(shot(R), i * W, row * H);
   }
   console.log(n, d.meta.tris, 'tris', 'size', box.getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(2)).join(' '));

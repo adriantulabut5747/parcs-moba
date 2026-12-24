@@ -20,7 +20,6 @@ bone_ = plain('bone', '#e6dcc4', rgh=0.5)
 
 head(skn)
 eyes(z=1.315)
-brows(hr, z=1.405, tilt=-0.05, h=0.028)
 neck(skn)
 cap(hr, grow=1.05, edge=lambda a: 0.60 if math.sin(a) > -0.2 else 0.36, nv=10, fn=lambda d, u, v: 1 - 0.07 * smooth((d.z - 0.4) / 0.25))
 nape(hr, z=(1.36, 1.2, 1.04), n=9, w=0.085)
@@ -55,10 +54,10 @@ band((0, 0, 0.04), (0.366, 0.355), 0.062, 0.012, red, bone='head', n=40, M=H)
 for z in (0.014, 0.066):
     band((0, 0, z), (0.375, 0.364), 0.007, 0.006, bone_, bone='head', n=40, M=H)
 bow_knot(H @ Matrix.Translation((0.05, 0.372, 0.04)) @ Matrix.Rotation(PI, 4, 'Z'), 0.12, 0.06, red, 'head')
-F0 = H @ Matrix.Translation((0.365, 0.04, 0.05)) @ Matrix.Rotation(math.radians(158), 4, 'X') @ Matrix.Rotation(math.radians(90), 4, 'Z')
+F0 = H @ Matrix.Translation((0.365, 0.04, 0.05)) @ Matrix.Rotation(math.radians(158), 4, 'X') @ Matrix.Rotation(math.radians(52), 4, 'Z')
 fe = plain('fea', '#efe6d2', rgh=0.8); fd = plain('fed', '#4a2f1d', rgh=0.8)
-feather(F0, 0.34, 0.075, fe, 'head', bend=0.25, quill=bone_)
-feather(F0 @ Matrix.Translation((0.03, 0.012, 0.0)) @ Matrix.Rotation(0.22, 4, 'Y'), 0.26, 0.065, fd, 'head', bend=0.25, quill=bone_)
+plume(F0, 0.36, 0.088, fe, 'head', 0.25, bone_)
+plume(F0 @ Matrix.Translation((0.03, 0.012, 0.0)) @ Matrix.Rotation(0.22, 4, 'Y'), 0.27, 0.072, fd, 'head', 0.25, bone_)
 # body
 T = torso(shirt, w=0.182, d=0.142)
 # neckerchief

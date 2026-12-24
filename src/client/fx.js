@@ -89,7 +89,7 @@ class Ribbons {
 }
 
 // Marks on the ground, cut from distance formulas so they stay sharp.
-export const MK = { disc: 0, ring: 1, line: 2, cone: 3, range: 4, foot: 5, bar: 6, water: 7 };
+export const MK = { disc: 0, ring: 1, line: 2, cone: 3, range: 4, foot: 5, bar: 6, water: 7, storm: 8 };
 class Marks {
   constructor(max = 48) {
     this.max = max; this.n = 0; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -110,6 +110,15 @@ class Marks {
           else if(kind<3.5){ float r=length(q)/h.x; float t=abs(atan(q.y,q.x)); float an=B.z; float e=w/h.x; float in1=sm(1.,1.-e*1.5,r)*sm(an,an-e*1.5/max(r,.05),t); float rim=in1*max(sm(.955-e,.97,r),sm(an-.05/max(r,.1),an-.03/max(r,.1),t)); a=in1*(.12+.18*r*r)+rim*.8*sm(.03,.12,r); g=rim; }
           else if(kind<4.5){ float r=length(q)/h.x; float e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-e*2.5-.004,1.-e*1.5,r); a=rim*.75+sm(1.,.9,r)*sm(.82,1.,r)*.10; g=rim; }
           else if(kind<5.5){ float r=length(q)/h.x; float t=atan(q.y,q.x); float seg=step(.20,abs(fract(t/1.5708+.5)-.5)*2.*1.); float rim=sm(1.,.95,r)*sm(.80,.86,r); a=rim*(.45+.55*seg)+sm(.86,.1,r)*.10; g=rim; }
+          else if(kind>7.5){ // a snowstorm seen from above: blue ice under it, snow torn round and round, a ragged wall at the edge
+            float r=length(q)/h.x, t=atan(q.y,q.x)/6.28318, T=uT*B.z; float s1=textureLod(uNoise,vec2(t+r*.42-T*.42,r*1.15+.1),0.).b, s2=textureLod(uNoise,vec2(t*2.+r*.9-T*.62+.3,r*2.3-.2),0.).b, s3=textureLod(uNoise,q*.16+vec2(.2,T*.02),0.).b;
+            float ed=r+(s1-.5)*.16; float body=sm(1.,.93,ed); if(body<.004) discard;
+            float st=sm(.50,.72,s1*.62+s2*.42)*sm(.06,.3,r), fine=sm(.60,.74,s2)*sm(.1,.4,r), wall=sm(.74,.95,ed)*(.35+.65*sm(.36,.62,s2)), eye=sm(.26,.05,r);
+            vec3 ice=mix(vec3(.045,.15,.31),vec3(.15,.34,.53),s3*.8+r*.3); vec3 c=mix(ice,vec3(.74,.86,.95),clamp(st*.72+fine*.35+wall*.8,0.,1.)); a=body*clamp((1.-fill)*(.40+.18*r)+st*.42+fine*.22+wall*.42-eye*.15,0.,.94)*K.a;
+            gl_FragColor=vec4(c*K.rgb*a,a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return; }
           else if(kind>6.5){ // standing water: a deep body, light netting on the floor of it, a torn lip of foam
             float r=length(q)/h.x, t=atan(q.y,q.x), T=uT; vec2 sw=vec2(cos(T*.35),sin(T*.35)); vec2 p=q*.23; float n1=texture2D(uNoise,p*1.3+vec2(T*.05,-T*.03)).b, n2=texture2D(uNoise,vec2(p.x*sw.x-p.y*sw.y,p.x*sw.y+p.y*sw.x)*1.2-vec2(T*.04,T*.045)+.37).b;
             float ed=r+(n1-.5)*.13; float body=sm(1.,.955,ed); if(body<.004) discard;

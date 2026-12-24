@@ -31,6 +31,9 @@ export class View {
   }
   async bits() { let k = this.kit.get('bits'); if (k) return k; const s = this.q.tex; const [b, c, n, r] = await Promise.all([this.A.bin('bits.bin'), this.A.tex('bits_c' + s + '.webp', true), this.A.tex('bits_n' + s + '.webp'), this.A.tex('bits_r' + s + '.webp')]); const d = parse(b); k = { d, p: slices(d), t: { c, n, r } }; this.kit.set('bits', k); return k; }
 
+  // the second eleven's things: gifts, cards, horses, ice, a motorcycle
+  async bits2(kit) { const s = this.q.tex; const [b, c, n, r] = await Promise.all([this.A.bin('bits2.bin'), this.A.tex('bits2_c' + s + '.webp', true), this.A.tex('bits2_n' + s + '.webp'), this.A.tex('bits2_r' + s + '.webp')]); const p = slices(parse(b)); for (const k in p) p[k].userData = { ...p[k].userData, s: 1 }; Object.assign(kit.p, p); return { t: { c, n, r } }; }
+
   async load(map, heroes) {
     this.map = map; this.M = getMap(map); const L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
     for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
@@ -39,7 +42,7 @@ export class View {
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
     ]);
     this.w = w; this.U = w.U; this.bit = bits; this.lit = lit; this.amb = amb; this.scene = w.scene;
-    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group); ADD.value = this.fx.add = [0.38, 0.8, 0.6][map] ?? 0.6;
+    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group); if (heroes.some((h) => h > 10)) this.bit2 = await this.bits2(bits); ADD.value = this.fx.add = [0.38, 0.8, 0.6][map] ?? 0.6;
     this.blob = this.blobs(); this.scene.add(this.blob.mesh);
     // what the team can't see is dimmed
     this.fowN = [104, 46]; this.fowD = new Uint8Array(104 * 46 * 4).fill(255); this.fowT = new Float32Array(104 * 46).fill(1); this.fow = new THREE.DataTexture(this.fowD, 104, 46); this.fow.minFilter = this.fow.magFilter = THREE.LinearFilter; this.fow.needsUpdate = true; this.U.uFow.value = this.fow; this.U.uFowK.value = 0.55;
@@ -66,7 +69,7 @@ export class View {
     if (u.k === K.TOWER) return `maps/${LOOK[this.map].key}_tower`;
     if (u.k === K.CORE) return `maps/${LOOK[this.map].key}_core`;
     if (u.k === K.MON) return 'beasts/' + MONF[u.n];
-    return 'beasts/' + u.n;
+    return u.n === 'double' ? 'heroes/euan' : 'beasts/' + u.n;
   }
   spawn(u) {
     const name = u.k === K.CREEP && u.n === 4 ? 'beasts/boss' : this.key(u); let e = this.pool.get(name)?.pop();
@@ -74,14 +77,14 @@ export class View {
       const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
       const r = LOOK[this.map].rim; mat.userData.u.uRim.value.set(r[0], r[1], r[2], 0.34);
       let body = null;
-      if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : CREEP_MOVES[b]);
+      if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);
       e = { o: f.mesh, f, mat, u: mat.userData.u, body, rig, name, q: b, B: f.B };
       if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = 0.62; }
       this.scene.add(e.o);
     }
     e.id = u.id; e.k = u.k; e.n = u.n; e.h = u.h; e.t = u.t; e.team = this.team(u.t); e.u.uTeam.value.set(e.team); e.u.uGone.value = 0; e.u.uCut.value = 99; e.u.uFlash.value.w = 0; e.u.uTint.value.w = 0; e.u.uFade.value = 1;
-    e.scale = u.k === K.HERO ? HS : u.k === K.MON ? MONS[MONF[u.n]] : u.k === K.CREEP ? [0.84, 0.82, 1.15, 1.12, 1.0][u.n] : u.k === K.PET ? { bear: 1.15, little: 0.9, coil: 1, greg: 0.95 }[u.n] || 1 : 1;
-    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0; e.ox = e.oy = 0;
+    e.scale = u.k === K.HERO ? HS : u.k === K.MON ? MONS[MONF[u.n]] : u.k === K.CREEP ? [0.84, 0.82, 1.15, 1.12, 1.0][u.n] : u.k === K.PET ? { bear: 1.15, little: 0.9, coil: 1, greg: 0.95, double: HS }[u.n] || 1 : 1;
+    e.x = e.px = u.x; e.y = e.py = u.y; e.a = PI / 2 - u.f; e.h0 = e.h1 = 0; e.fade = this.sees(u) ? 1 : 0; e.dead = 0; e.age = 0; e.spd = 0; e.mv = 0; e.idle = Math.random() * 4; e.tr = null; e.mode = ''; e.flash = 0; e.sq = 0; e.hold = 0; e.up = 0; e.ox = e.oy = 0; e.lift = 0; e.big = 1; e.riding = ''; e.hid = 0; for (const n of ['weapR', 'weapL']) e.B[n]?.scale.setScalar(1);
     if (e.body) { e.body.dead = 0; e.body.a = null; e.body.act = null; e.body.flinch = 0; e.body.sp?.reset(); }
     e.o.visible = true; e.o.castShadow = this.q.shadow > 0; e.o.rotation.set(0, e.a, 0); this.ents.set(u.id, e); return e;
   }
@@ -132,9 +135,23 @@ export class View {
     const b = e.body; if (!(b instanceof Body) || e.dead) return;
     const st = u.m || {}; let m = '';
     if (u.dash && u.dash.hop < 3 && u.dash.h !== 'reeled' && u.dash.h !== 'glide' && u.dash.h !== 'recoil') m = 'DASH'; else if (st.air || (u.dash && u.dash.h === 'reeled')) m = 'AIR'; else if (st.stun) m = 'STUN'; else if (u.rec > 0) m = 'RECALL'; else if (this.S.over && u.k === K.HERO && this.S.win === u.t) m = 'WIN';
-    for (const s of u.st) if (s.k === 'air') m = 'AIR';
-    if (m !== e.mode) { if (m) b.play(CLIPS[m], { loop: m === 'STUN' || m === 'RECALL' || m === 'WIN', hold: true, solid: true }); else if (b.act && Object.values(CLIPS).includes(b.act.cl)) b.stop(); e.mode = m; }
+    for (const s of u.st) if (s.k === 'air' || s.k === 'lifted') m = 'AIR'; else if (s.k === 'bike') m = 'RIDE'; else if (s.k === 'chariot') m = 'STAND';
+    if (m !== e.mode) { if (m) b.play(CLIPS[m], { loop: m === 'STUN' || m === 'RECALL' || m === 'WIN' || m === 'RIDE' || m === 'STAND', hold: true, solid: true }); else if (b.act && Object.values(CLIPS).includes(b.act.cl)) b.stop(); e.mode = m; }
     e.idle = !m && !b.act && e.mv < 0.1 ? e.idle + dt : 0; if (e.idle > 7) { b.play(CLIPS.STUDY); e.idle = -5; }
+  }
+  // Things the rules do to a body: grown, shrunk, lifted onto a bike, rolled up in a shell, wrapped in silk, gone behind a card
+  guise(e, u, dt) {
+    let big = 1, lift = 0, hid = 0, ice = 0, bare = 0, ride = '';
+    for (const s of u.st) switch (s.k) {
+      case 'small': big = 0.55; break; case 'swell': big = 1.35; break; case 'rolling': case 'cocoon': case 'gone': hid = 1; break; case 'iced': ice = 0.7; break; case 'frost': ice = Math.max(ice, 0.1 * s.v); break; case 'cold': case 'iceboots': ice = Math.max(ice, 0.25); break;
+      case 'nospear': bare = 1; break; case 'bike': lift = 0.4; ride = 'bike'; break; case 'chariot': lift = 0.6; ride = 'chariot'; break;
+    }
+    if (u.dash && u.dash.h === 'bolt') hid = 1;
+    if (u.h === 13 || u.h === 20) for (const p of this.S.pr) if (p.src === u.id && (p.h === 'cane' || p.h === 'blade')) bare = u.h === 13 ? 1 : 2;
+    if (u.h === 20 && !bare) for (const o of this.S.u) if (o.k === K.HERO && o.t !== u.t && o.st.some((s) => s.k === 'marked')) bare = 2;
+    if (u.h >= 11) { const r = e.B.weapR, l = e.B.weapL; if (r) r.scale.setScalar(bare === 1 ? 0.001 : 1); if (l && u.h === 20) l.scale.setScalar(bare === 2 ? 0.001 : 1); }
+    e.big += (big - e.big) * Math.min(1, dt * 12); e.lift += (lift - e.lift) * Math.min(1, dt * 14); e.hid = hid; e.riding = ride;
+    const w = e.u.uTint.value; if (ice || w.w > 0.003) { w.x = 0.42; w.y = 0.8; w.z = 1.1; w.w += (ice - w.w) * Math.min(1, dt * 10); }
   }
   cam3(dt) {
     const S = this.S, me = this.me, c = this.cam; let tx = this.cx, tz = this.cz;
@@ -170,10 +187,12 @@ export class View {
       if (e.up > 0) { e.up = Math.max(0, e.up - dt * 2.6); }
       const turn = wrap((e.ov ? PI / 2 - e.ov[2] : PI / 2 - u.f) - e.a); if (u.k !== K.TOWER && u.k !== K.CORE) e.a += turn * Math.min(1, dt * (u.k === K.HERO ? 20 : 12)); else e.a = 0;
       const mv = e.ov || (e.spd > 0.6 && !(u.m && (u.m.stun || u.m.root))) ? 1 : 0; e.mv = mv; e.gh = h;
-      const s = e.scale * (this.big?.(e, u) ?? 1) * (e.up > 0 ? 1 - e.up * e.up * 0.6 : 1);
-      e.o.position.set(x, gy + h, y); e.o.rotation.y = e.a; e.o.scale.set(s, s, s);
+      if (u.k === K.HERO && !e.dead) this.guise(e, u, dt, al);
+      const s = e.scale * e.big * (e.up > 0 ? 1 - e.up * e.up * 0.6 : 1);
+      e.o.position.set(x, gy + h + e.lift, y); if (e.hid) e.o.visible = false; e.o.rotation.y = e.a; e.o.scale.set(s, s, s);
       if (e.dead) { e.dead += dt; if (e.dead > e.deadT * 0.5) e.u.uGone.value = Math.min(1, (e.dead - e.deadT * 0.5) / (e.deadT * 0.5)); e.o.castShadow = e.u.uGone.value < 0.5 && this.q.shadow > 0; if (e.dead > e.deadT) e.o.visible = false; }
       this.state(e, u, dt);
+      if (e.riding && !e.dead && (e.hum = (e.hum || 0) - dt) <= 0) { const q = e.riding === 'bike'; e.hum = q ? 0.5 : 0.19; if (q || mv) this.snd({ k: 'step', u: u.id, g: q ? 'purr' : 'trample', b: q ? 2 : 0.45 }, x, y); }
       if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; this.snd({ k: 'step', u: u.id, g: Math.abs(y) < 5.6 || this.map === 'lanterndeep' ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
       this.look1(e, u, dt, x, y, h, s);
     }

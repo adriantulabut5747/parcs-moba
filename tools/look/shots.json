@@ -255,9 +255,9 @@
 "c_mae": {
 "p": "heroes/mae",
 "h": 7,
-"sk": 2,
-"at": 0.5,
-"ry": 0.45,
+"sk": null,
+"at": 0,
+"ry": 0.5,
 "el": 0.03
 },
 "c_calli": {
@@ -291,5 +291,251 @@
 "at": 0.2,
 "ry": 0.45,
 "el": 0.03
+},
+"s_allam_bolt": {
+"p": "heroes/allam",
+"h": 11,
+"sk": 0,
+"at": 0.42,
+"ry": 1.0
+},
+"s_allam_over": {
+"p": "heroes/allam",
+"h": 11,
+"sk": 2,
+"at": 0.45,
+"ry": 0.5
+},
+"s_allam_arc": {
+"p": "heroes/allam",
+"h": 11,
+"sk": 1,
+"at": 0.42,
+"ry": 0.7
+},
+"s_shifter_splash": {
+"p": "heroes/shifter",
+"h": 12,
+"sk": 2,
+"at": 0.5,
+"ry": 0.4
+},
+"s_shifter_p": {
+"p": "heroes/shifter",
+"h": 12,
+"sk": null,
+"at": 0,
+"ry": 0.4
+},
+"s_santa_gift": {
+"p": "heroes/santa",
+"h": 13,
+"sk": 0,
+"at": 0.4,
+"ry": 0.6
+},
+"s_santa_ride": {
+"p": "heroes/santa",
+"h": 13,
+"clip": "RIDE",
+"at": 0.2,
+"ry": 0.8
+},
+"s_aquilles_guard": {
+"p": "heroes/aquilles",
+"h": 14,
+"sk": 1,
+"at": 0.35,
+"ry": 0.6
+},
+"s_aquilles_heel": {
+"p": "heroes/aquilles",
+"h": 14,
+"ry": 1.15,
+"bones": "^foot|^shin"
+},
+"s_aquilles_shield": {
+"p": "heroes/aquilles",
+"h": 14,
+"ry": 0.35,
+"bones": "^weapL"
+},
+"s_euan_deck": {
+"p": "heroes/euan",
+"h": 15,
+"sk": 0,
+"at": 0.42,
+"ry": 0.6
+},
+"s_euan_double": {
+"p": "heroes/euan",
+"h": 15,
+"sk": 1,
+"at": 0.4,
+"ry": 0.45
+},
+"s_rime_white": {
+"p": "heroes/rime",
+"h": 16,
+"sk": 2,
+"at": 0.5,
+"ry": 0.4
+},
+"s_rime_p": {
+"p": "heroes/rime",
+"h": 16,
+"sk": -1,
+"at": 0.42,
+"ry": 0.5
+},
+"s_tether_zip": {
+"p": "heroes/tether",
+"h": 17,
+"sk": 1,
+"at": 0.4,
+"ry": 0.9
+},
+"s_tether_line": {
+"p": "heroes/tether",
+"h": 17,
+"sk": 0,
+"at": 0.42,
+"ry": 0.7
+},
+"s_tether_pick": {
+"p": "heroes/tether",
+"h": 17,
+"ry": 0.6,
+"bones": "^weapR"
+},
+"s_seedea_call": {
+"p": "heroes/seedea",
+"h": 18,
+"sk": 2,
+"at": 0.45,
+"ry": 0.5
+},
+"s_seedea_lift": {
+"p": "heroes/seedea",
+"h": 18,
+"sk": 1,
+"at": 0.4,
+"ry": 0.5
+},
+"s_cassio_rev": {
+"p": "heroes/cassio",
+"h": 19,
+"sk": 1,
+"at": 0.45,
+"ry": 0.95
+},
+"s_cassio_boot": {
+"p": "heroes/cassio",
+"h": 19,
+"ry": 0.9,
+"bones": "^foot|^shin"
+},
+"s_cassio_ride": {
+"p": "heroes/cassio",
+"h": 19,
+"clip": "RIDE",
+"at": 0.2,
+"ry": 0.95
+},
+"s_dextar_red": {
+"p": "heroes/dextar",
+"h": 20,
+"sk": 1,
+"at": 0.42,
+"ry": 1.0
+},
+"s_dextar_last": {
+"p": "heroes/dextar",
+"h": 20,
+"sk": 2,
+"at": 0.5,
+"ry": 0.8
+},
+"s_dextar_rapier": {
+"p": "heroes/dextar",
+"h": 20,
+"ry": 0.5,
+"bones": "^weapR"
+},
+"s_vi_lance": {
+"p": "heroes/vi",
+"h": 21,
+"sk": 0,
+"at": 0.42,
+"ry": 0.6
+},
+"s_vi_levitate": {
+"p": "heroes/vi",
+"h": 21,
+"sk": 2,
+"at": 0.5,
+"ry": 0.4
+},
+"c_allam": {
+"p": "heroes/allam",
+"h": 11,
+"sk": 0,
+"at": 0.42,
+"ry": 0.8,
+"el": 0.03
+},
+"c_seedea": {
+"p": "heroes/seedea",
+"h": 18,
+"sk": 1,
+"at": 0.4,
+"ry": 0.55,
+"el": 0.03
+},
+"c_vi": {
+"p": "heroes/vi",
+"h": 21,
+"sk": null,
+"at": 0,
+"ry": 0.4,
+"el": 0.03
+},
+"c_cassio": {
+"p": "heroes/cassio",
+"h": 19,
+"sk": 1,
+"at": 0.42,
+"ry": 0.7,
+"el": 0.03
+},
+"c_aquilles": {
+"p": "heroes/aquilles",
+"h": 14,
+"sk": null,
+"at": 0,
+"ry": 0.5,
+"el": 0.03
+},
+"s_cassio_fist": {
+"p": "heroes/cassio",
+"h": 19,
+"sk": -1,
+"at": 0.42,
+"ry": 0.7,
+"bones": "^handR|^foreR|^weapR|chn"
+},
+"s_dextar_thrust": {
+"p": "heroes/dextar",
+"h": 20,
+"sk": -1,
+"at": 0.42,
+"ry": 0.75
+},
+"s_seedea_wave": {
+"p": "heroes/seedea",
+"h": 18,
+"sk": 0,
+"at": 0.42,
+"ry": 0.5
 }
 }

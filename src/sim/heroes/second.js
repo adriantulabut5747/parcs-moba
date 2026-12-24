@@ -168,7 +168,7 @@ hero(14, {
   wind: 0.4,
   build: ['boots_ar', 'drum', 'bramble', 'gravel', 'heartwood', 'leash'], spell: 5,
   skills: [
-    { key: 'p', name: 'The Heel', text: 'Hits from the front deal 14% less to him. Hits from behind deal 10% more. Turn to face what hurts.', n: {} },
+    { key: 'p', name: 'The Heel', text: 'Hits from the front deal 14% less to him. Hits from behind deal 10% more. His thrusts run on through the target into whoever stands behind it for half.', n: {} },
     { key: 'spear', name: 'Spear Throw', text: 'Throw the spear. It runs through creeps, deals {d} damage to the first hero and stuns for {s} s. Use it again within 4 s to leap to where it stands.', cast: 'dir', range: 8, ind: ['line', 0.45], cd: [12, -0.7], mp: [60, 5], wind: 0.3, hold: 1, n: { d: [190, 45], s: [0.5, 0.05] }, r: { d: { ad: 0.75 } },
       fire(S, u, lv, c) { shoot(S, u, { h: 'spear', dx: c.dx, dy: c.dy, sp: 19, r: 0.45, left: 8, lv, pierce: 99, big: 1 }); u.rc[0] = sec(4.6); u.p.sp = 0; add(S, u, u, 'nospear', 4.6); },
       re(S, u) {
@@ -186,6 +186,11 @@ hero(14, {
     { key: 'chariot', name: 'Chariot', text: 'The bronze chariot takes him. He rides down his aim, can’t be stopped, deals {d} damage to all he runs over and throws them up for {s} s.', cast: 'dir', range: 11, ind: ['line', 1.4], cd: [46, 40, 34], mp: [100, 10], wind: 0.35, solid: 1, moves: 1, n: { d: [300, 130], s: [0.85, 0.12] }, r: { d: { ad: 0.8, hp: 0.02 } },
       fire(S, u, lv, c) { add(S, u, u, 'chariot', 1.05); add(S, u, u, 'free', 1.1); dash(S, u, c.dx, c.dy, 11, 11.5, { h: 'chariot', lv, over: 1, solid: 1 }); u.cast = null; } },
   ],
+  basic(S, u, t, o, splash) {
+    if (B(t) || splash) return;
+    const l = dist(t, u) || 1, x = (t.x - u.x) / l, y = (t.y - u.y) / l;
+    for (const e of along(S, u, t.x, t.y, t.x + x * 2.2, t.y + y * 2.2, 0.55)) if (e.id !== t.id && !B(e)) hurt(S, u, e, u.s.ad * 0.5, 0, { proc: 1 });
+  },
   taken(S, u, by, a) {
     if (!by || by.x == null || a < 1) return null;
     const dx = by.x - u.x, dy = by.y - u.y, l = len(dx, dy) || 1, f = (cos(u.f) * dx + sin(u.f) * dy) / l;
@@ -296,7 +301,7 @@ hero(17, {
   wind: 0.3,
   build: ['boots_cd', 'shears', 'sundown', 'oath', 'splitter', 'drink'], spell: 6,
   skills: [
-    { key: 'p', name: 'Eight Eyes', text: 'He sees a hero he has hit for 3 s, wherever they go, and deals up to {m}% more the less HP they have.', n: { m: 24 } },
+    { key: 'p', name: 'Eight Eyes', text: 'He sees a hero he has hit for 3 s, wherever they go, and deals up to {m}% more the less HP they have. His second pick also cuts one enemy beside the target for half.', n: { m: 24 } },
     { key: 'line', name: 'Line Shot', text: 'Shoot a line for {d} damage and a 35% slow. If it sticks, use it again within 3 s to haul himself in, picks first, for {b} more.', cast: 'dir', range: 7.6, ind: ['line', 0.4], cd: [10.5, -0.6], mp: [50, 5], wind: 0.18, n: { d: [160, 40], b: [130, 34] }, r: { d: { ad: 0.6 }, b: { ad: 0.6 } },
       fire(S, u, lv, c) { shoot(S, u, { h: 'line', dx: c.dx, dy: c.dy, sp: 20, r: 0.4, left: 7.6, lv, z: 1 }); u.p.on = 0; },
       re(S, u, lv) {
@@ -307,13 +312,15 @@ hero(17, {
         dash(S, u, (t.x - u.x) / d, (t.y - u.y) / d, Math.max(0.1, d - 0.9), 20, { h: 'haul', lv, over: 1, n: t.id });
         return true;
       } },
-    { key: 'zip', name: 'Zip Line', text: 'Fire a line at a spot and fly along it, over walls. His next blow within 3 s comes at once and deals {d} more.', cast: 'point', range: 6.5, ind: ['circle', 0.7], cd: [14, -0.9], mp: [55, 5], wind: 0.08, moves: 1, n: { d: [110, 34] }, r: { d: { ad: 0.4 } },
+    { key: 'zip', name: 'Zip Line', text: 'Fire a line at a spot, fly along it, over walls, and land picks first: {d} damage to everyone there. His next blow within 3 s comes at once and deals {d} more.', cast: 'point', range: 6.5, ind: ['circle', 0.7], cd: [14, -0.9], mp: [55, 5], wind: 0.08, moves: 1, n: { d: [125, 36] }, r: { d: { ad: 0.45 } },
       fire(S, u, lv, c) { fx(S, 'zipline', { x: u.x, y: u.y, x2: c.ax, y2: c.ay }); dash(S, u, c.dx, c.dy, Math.max(0.4, c.l), 17, { h: 'zip', lv, over: 1, hop: 2.4 }); add(S, u, u, 'zipped', 3.5, power(u, this, 'd', lv)); u.cast = null; } },
     { key: 'cocoon', name: 'Cocoon', text: 'Wrap a hero from head to foot: {d} damage and a stun of {s} s. When it tears, it takes {m}% of their missing HP with it.', cast: 'unit', range: 3.6, heroes: 1, cd: [44, 38, 32], mp: [95, 10], wind: 0.16, n: { d: [220, 100], s: [1.1, 0.2], m: [14, 4] }, r: { d: { ad: 0.8 } },
       fire(S, u, lv, c) { const t = c.tgt; if (!canHit(t)) return; const s = val(this, 's', lv); fx(S, 'wrap', { x: t.x, y: t.y }); hurt(S, u, t, power(u, this, 'd', lv), 0, { skill: 1 }); if (cc(S, u, t, 'stun', s)) add(S, u, t, 'cocoon', s); later(S, u, s, 'tear', { id: t.id, lv }); } },
   ],
-  basic(S, u, t, o) {
-    if (B(t)) return;
+  basic(S, u, t, o, splash) {
+    if (B(t) || splash) return;
+    const by = around(S, u, t.x, t.y, 2).find((e) => e.id !== t.id && !B(e) && seen(e, u.t));
+    if (by) { hurt(S, u, by, u.s.ad * 0.5, 0, { proc: 1 }); fx(S, 'cut', { x: by.x, y: by.y, a: u.f }); }
     if (H(t)) add(S, u, t, 'reveal', 3);
     o.mul *= 1 + 0.24 * (1 - t.hp / t.mhp);
     const z = hasSt(u, 'zipped');
@@ -324,7 +331,7 @@ PR.line = { hit(S, p, t) { const u = byId(S, p.src); hurt(S, u, t, power(u, SK(u
 TM.haul = (S, u, d) => { const t = byId(S, d.n); if (!canHit(t)) return; const l = dist(t, u) || 1; if (l > 1) { const sp = len(d.vx, d.vy); d.vx = ((t.x - u.x) / l) * sp; d.vy = ((t.y - u.y) / l) * sp; u.f = atan2(d.vy, d.vx); } };
 TM.haulEnd = (S, u, d) => { const t = byId(S, d.n); u.ac = 0; if (!canHit(t) || dist(t, u) > 2.6) return; drop(t, 'lined'); hurt(S, u, t, power(u, SK(u, 1), 'b', d.lv), 0, { skill: 1 }); cc(S, u, t, 'stun', 0.35); fx(S, 'pickhit', { x: t.x, y: t.y, a: u.f }); };
 TM.zip = () => {};
-TM.zipEnd = (S, u) => { u.ac = 0; };
+TM.zipEnd = (S, u, d) => { u.ac = 0; for (const e of around(S, u, u.x, u.y, 1.8)) { hurt(S, u, e, power(u, SK(u, 2), 'd', d.lv), 0, { skill: 1, aoe: 1 }); fx(S, 'cut', { x: e.x, y: e.y, a: u.f }); } };
 TM.tear = (S, u, a) => { const t = byId(S, a.id); if (!canHit(t)) return; drop(t, 'cocoon'); fx(S, 'tear', { x: t.x, y: t.y }); hurt(S, u, t, ((t.mhp - t.hp) * val(SK(u, 3), 'm', a.lv)) / 100, 0, { skill: 1 }); };
 
 // ===== 18 · Seedea, the Tidekeeper =====

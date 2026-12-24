@@ -377,9 +377,13 @@ def ban():
     def f(u, v):
         return Vector((-0.30 + u * 0.68, -0.05 - 0.06 * math.sin(u * PI * 2 + v * 4) * (0.3 + v), 3.36 + u * 0.09 - v * (2.0 - 0.35 * abs(math.sin(u * 8.5 + 0.6)))))
     sheet(f, 10, 14, g['cl'], su=0.7, sv=2.0, solid=0.012, team=1)
-    c = Vector((0.05, -0.10, 2.55))
-    for a in range(5):
-        q = PI / 2 + TAU * a / 5; tube([tuple(c), tuple(c + Vector((math.cos(q) * 0.20, 0, math.sin(q) * 0.20))), tuple(c + Vector((math.cos(q + 0.5) * 0.25, 0, math.sin(q + 0.5) * 0.25)))], 0.020, g['br'], n=5, steps=5, team=1)
+    # the fort's sign: a young tree with a ring over it
+    c = Vector((0.04, -0.115, 2.50)); q = lambda x, z: tuple(c + Vector((x, 0, z)))
+    tube([q(0, -0.34), q(0.012, -0.10), q(0, 0.20)], lambda t: 0.026 * (1 - 0.45 * t), g['br'], n=5, steps=5, team=1)
+    for z, w, h in ((-0.16, 0.20, 0.17), (-0.02, 0.165, 0.15), (0.11, 0.11, 0.12)):
+        for sd in (-1, 1):
+            tube([q(0, z), q(sd * w * 0.62, z + h * 0.22), q(sd * w, z + h)], lambda t: 0.021 * (1 - 0.55 * t), g['br'], n=5, steps=5, team=1)
+    tube([q(math.sin(TAU * k / 14) * 0.055, 0.31 + math.cos(TAU * k / 14) * 0.055) for k in range(15)], 0.013, g['br'], n=5, steps=16, team=1)
 
 
 def dais():
@@ -448,7 +452,7 @@ def ground(X, Y, rm, ld, n1, n2, n3, cap, M):
     for py in (-15, 15):
         q = r(0, py); a = np.arctan2(Y - py, X)
         mos = np.maximum(mos, ss(3.4, 3.3, q) * ss(1.55, 1.65, q)); w1 = w1 * ss(3.7, 4.4, q); gr = gr * ss(3.3, 4.2, q)
-        s = np.where(q < 4.2, mx(0.06 - np.abs(q - 3.38), 0.05 - np.abs(q - 1.6), 0.035 - leafl(q, a, 3.62, 18, 0.26), 0.04 - np.abs(q - 1.05), np.where(q < 1.0, 0.09 - np.abs(np.sin(a * 2.5 + q * 2.2)) * q * 0.4, -9)), s)
+        s = np.where(q < 4.2, mx(0.06 - np.abs(q - 3.38), 0.05 - np.abs(q - 1.6), 0.035 - leafl(q, a, 3.62, 18, 0.26), 0.04 - np.abs(q - 1.05), 0.032 - np.abs(q - 0.36 - 0.44 * np.abs(np.cos(a * 3)) ** 0.8), 0.028 - np.abs(q - 0.20 - 0.24 * np.abs(np.sin(a * 3)) ** 0.8), 0.10 - q), s)
     for cx, cy, k in M['camps']:
         q = r(cx, cy); a = np.arctan2(Y - cy, X - cx); s = np.where(q < 2.6, mx(0.045 - np.abs(q - 2.1), 0.035 - leafl(q, a, 1.7, 12, 0.28), ringrow(X - cx, Y - cy, 2.38, 12, 0.07)), s); gr = gr * ss(1.5, 2.4, q); w1 = np.maximum(w1 * ss(1.6, 2.6, q), 0)
     s = s - ss(0.9, 2.1, n1 * 0.7 + n3 * 0.8) * 0.035 - gr * 0.03

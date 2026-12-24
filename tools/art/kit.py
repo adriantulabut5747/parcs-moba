@@ -324,8 +324,16 @@ def plate(outline, th, mat, bone='hips', bevel=0.006, M=None, bend=None, crown=0
     return part(V, F, mat, bone, M=M, bevel=bevel, seg=seg, angle=38, **k)
 
 
+FLIPS = []
+
+
 def lathe(prof, mat, n=24, bone='head', c=(0, 0, 0), M=None, fn=None, **k):
-    """Spins a profile [(r, z)...] round Z. Bottom to top for outward faces."""
+    """Spins a profile [(r, z)...] round Z. Bottom to top for outward faces; one closed on the axis is turned the right way by itself."""
+    if prof[0][0] < 1e-3 and prof[-1][0] < 1e-3:
+        q = list(prof) + [prof[0]]
+        if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:])) < 0:
+            prof = list(prof)[::-1]
+            FLIPS.append(getattr(mat, 'name', '?'))
     rings = [dict(p=(c[0], c[1], c[2] + z), r=max(r, 1e-4)) for r, z in prof]
     V, F, UV = [], [], []
     acc = [0]

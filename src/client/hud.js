@@ -63,7 +63,7 @@ export class Hud {
     add('news', { r: [cx - 190, 50, 380, 54], sig: () => (this.news.length ? 'n' + (this.time * 30 | 0) : ''), draw: () => this.dNews(cx, 74) });
     add('mid', { r: [cx - 130, h * 0.62, 260, 62], sig: () => this.sMid(), draw: (r) => this.dMid(cx, r[1]) });
     { const X = Math.min(b.talk.x - 66, R - 142), Y = b.talk.y + b.talk.r + 6; b.say = [X, Y, 134, PHRASES.length * 28 + 8]; add('say', { r: [X - 2, Y - 2, 138, b.say[3] + 4], sig: () => (this.talk ? 'o' : ''), draw: () => this.talk && this.dTalk(b.say) }); }
-    if (this.G.set.tips) add('tip', { r: [cx - 170, this.touch ? h - 84 : h - 178, 340, 46], sig: () => this.tip || '', draw: (r) => this.tip && this.dTip(r) });
+    if (this.G.set.tips) add('tip', { r: [cx - 170, this.touch ? h - 84 : h - 164, 340, 46], sig: () => this.tip || '', draw: (r) => this.tip && this.dTip(r) });
     this.redo();
   }
   redo() { this.sig.clear(); this.all = true; }
@@ -125,7 +125,7 @@ export class Hud {
       const s = i ? 1 : -1, c = i ? P.red : P.blue, u = S.u[t], px = cx + s * 104, H = HERO[u.h]; U.text(S.kills[t], cx + s * 48, y + 15, 21, { f: 'num', al: 'center', c: i ? '#ff8f80' : '#8cc6ff' });
       g.beginPath(); g.arc(px, y + 19, 17.5, 0, TAU); g.fillStyle = '#0b090c'; g.fill(); g.save(); g.beginPath(); g.arc(px, y + 19, 16, 0, TAU); g.clip(); U.icon('pt', H.key, px - 17, y + 2, 34, 34, { a: u.dead ? 0.35 : 1 }); g.restore(); g.beginPath(); g.arc(px, y + 19, 16.6, 0, TAU); g.lineWidth = 1.8; g.strokeStyle = c; g.stroke(); if (u.dead) U.text(Math.ceil(u.dead / 30), px, y + 19.5, 17, { f: 'num', al: 'center', ol: 3, c: '#ffd9d0' });
       // towers still standing, outer first
-      const b = S.u.filter((q) => (q.k === K.TOWER || q.k === K.CORE) && q.t === t); for (let k = 0; k < 3; k++) { const q = b.find((z) => (k < 2 ? z.k === K.TOWER && z.n === k : z.k === K.CORE)), up = q && !q.dead, X = cx + s * (24 + k * 16); U.glyph(k < 2 ? 'tower' : 'crown', X, y + 36, 11, up ? (q.hp < q.mhp * 0.35 ? '#ffcf6a' : c) : 'rgba(150,140,130,.32)'); }
+      const b = S.u.filter((q) => (q.k === K.TOWER || q.k === K.CORE) && q.t === t); for (let k = 0; k < 3; k++) { const q = b.find((z) => (k < 2 ? z.k === K.TOWER && z.n === k : z.k === K.CORE)), up = q && !q.dead, X = cx + s * (22 + k * 18); if (!k) { g.fillStyle = 'rgba(9,8,10,.6)'; g.fillRect(cx + (s < 0 ? -70 : 11), y + 28.5, 59, 15); } U.glyph(k < 2 ? 'tower' : 'crown', X, y + 36, 14, up ? (q.hp < q.mhp * 0.35 ? '#ffcf6a' : c) : 'rgba(160,150,140,.4)'); }
     });
   }
   dGold([x, y, w, h]) { const U = this.ui; U.shape(x + 0.5, y + 0.5, w - 1, h - 1, 6); U.g.fillStyle = 'rgba(14,12,15,.8)'; U.g.fill(); U.g.lineWidth = 0.9; U.g.strokeStyle = 'rgba(232,195,108,.6)'; U.g.stroke(); U.glyph('coin', x + 13, y + h / 2, 15, '#ffd36a'); U.text(this.u.gold | 0, x + 25, y + h / 2 + 0.5, 15.5, { f: 'num', w: 600, c: '#ffe9b4', max: w - 30 }); }
@@ -179,7 +179,7 @@ export class Hud {
       [t ? 'Drag a skill to aim it, let go to use it' : 'Hold a skill key to aim with the mouse, let go to use it', () => this.used > 1], ['Let your creeps walk under the tower first: it shoots them before you', () => S.tick > 30 * 100]];
     if (st >= T.length) { this.tip = ''; if (!this.tipEnd) { this.tipEnd = 1; this.G.saveSet({ tips: false }); } return; } this.tip = u.dead || u.rec > 0 || this.G.net?.wait || this.err ? '' : T[st][0]; if (T[st][1]()) { this.tipN = st + 1; }
   }
-  dTip([x, y, w, h]) { const U = this.ui, L = U.lines(this.tip, w - 36, 12, 'ui', 600), hh = 14 + L.length * 15; U.panel(x + 4, y + h - hh - 2, w - 8, hh, { cut: 8, top: 'rgba(34,27,18,.9)' }); L.forEach((l, i) => U.text(l, x + w / 2, y + h - hh - 2 + 14 + i * 15, 12, { al: 'center', c: P.goldL })); }
+  dTip([x, y, w, h]) { const U = this.ui, L = U.lines(this.tip, w - 36, 12, 'ui', 600), hh = 14 + L.length * 15, W = Math.min(w - 8, Math.max(...L.map((l) => U.width(l, 12, 'ui', 600))) + 34); U.panel(x + (w - W) / 2, y + h - hh - 2, W, hh, { cut: 8, top: 'rgba(34,27,18,.9)' }); L.forEach((l, i) => U.text(l, x + w / 2, y + h - hh - 2 + 14 + i * 15, 12, { al: 'center', c: P.goldL })); }
 
   // ---------- fingers, mouse, keys
   in(b, x, y, p = 4) { return b && hyp(x - b.x, y - b.y) <= b.r + p; }

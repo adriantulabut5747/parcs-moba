@@ -26,16 +26,16 @@ const USE = {
   kalpe: [{ w: 'poke' }, { w: 'in', d: 6, out: 1 }, { w: 'kill', hp: 0.62, d: 7 }],
   calli: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.72, d: 9 }],
   henry: [{ w: 'poke' }, { w: 'self', d: 2.6 }, { w: 'kill', hp: 0.75, d: 7 }],
-  allam: [{ w: 'in', d: 5.4, out: 1 }, { w: 'poke' }, { w: 'self', d: 5, hp: 0.85 }],
-  shifter: [{ w: 'in', d: 6, out: 1 }, { w: 'self', d: 2.7, out: 1 }, { w: 'kill', hp: 0.85, d: 7 }],
+  allam: [{ w: 'in', d: 5.4, out: 1, farm: 1 }, { w: 'poke' }, { w: 'self', d: 5, hp: 0.85 }],
+  shifter: [{ w: 'in', d: 6, out: 1 }, { w: 'self', d: 2.7, out: 1, farm: 1 }, { w: 'kill', hp: 0.85, d: 7 }],
   santa: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.8, d: 10 }],
-  aquilles: [{ w: 'hold', re: (S, u, h, d, fight) => fight && d > 2.4 }, { w: 'self', d: 3 }, { w: 'kill', hp: 0.85, d: 8 }],
+  aquilles: [{ w: 'hold', re: (S, u, h, d, fight) => fight && d > 2.4 }, { w: 'self', d: 3, farm: 1 }, { w: 'kill', hp: 0.85, d: 8 }],
   euan: [{ w: 'poke' }, { w: 'aside', d: 4, out: 1 }, { w: 'kill', hp: 0.65, d: 7.5 }],
   rime: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.85, d: 6.5 }],
-  tether: [{ w: 'poke', re: (S, u, h, d, fight) => fight && d > 2 }, { w: 'in', d: 6.5, out: 1 }, { w: 'kill', hp: 0.7, d: 3.6 }],
+  tether: [{ w: 'poke', re: (S, u, h, d, fight) => fight && d > 2 }, { w: 'in', d: 6.5, out: 1, farm: 1 }, { w: 'kill', hp: 0.7, d: 3.6 }],
   seedea: [{ w: 'poke' }, { w: 'aside', d: 3.4, out: 1 }, { w: 'kill', hp: 0.8, d: 9 }],
-  cassio: [{ w: 'self', d: 3.2 }, { w: 'in', d: 5.6, out: 1 }, { w: 'kill', hp: 0.85, d: 6, re: (S, u, h, d) => d < 3.6 && u.rc[2] < 75 }],
-  dextar: [{ w: 'poke', re: (S, u, h, d, fight) => fight }, { w: 'in', d: 4.4, out: 1, re: (S, u, h, d, fight) => fight && d < 4.6 }, { w: 'kill', hp: 0.65, d: 2.8 }],
+  cassio: [{ w: 'self', d: 3.2, farm: 1 }, { w: 'in', d: 5.6, out: 1 }, { w: 'kill', hp: 0.85, d: 6, re: (S, u, h, d) => d < 3.6 && u.rc[2] < 75 }],
+  dextar: [{ w: 'poke', re: (S, u, h, d, fight) => fight }, { w: 'in', d: 4.4, out: 1, farm: 1, re: (S, u, h, d, fight) => fight && d < 4.6 }, { w: 'kill', hp: 0.65, d: 2.8 }],
   vi: [{ w: 'poke' }, { w: 'hold' }, { w: 'kill', hp: 0.8, d: 6.8 }],
 };
 export const setUse = (k, v) => (USE[k] = v);
@@ -409,9 +409,11 @@ function farmSkill(S, u, B, t, n) {
   if (u.mp < u.mmp * (t.k === K.MON ? 0.35 : 0.55)) return null;
   for (const i of [0, 1]) {
     const sk = skillOf(u, i);
-    if (blocked(S, u, i) || u.rc[i] > 0 || !sk.n.d || (sk.moves && sk.key !== 'behind') || sk.cast === 'self') continue;
+    if (blocked(S, u, i) || u.rc[i] > 0 || !sk.n.d) continue;
+    const q = USE[HERO[u.h].key]?.[i];
+    if (sk.moves && sk.key !== 'behind' && !(q?.farm && (S.u[1 - u.t].dead || dist(S.u[1 - u.t], u) > 9) && !danger(S, u, t.x, t.y))) continue;
     if (t.k !== K.MON && n < 3) continue;
-    if (dist(t, u) > (sk.range || 3) - 0.3) continue;
+    if (sk.cast === 'self') { if (!q?.farm || dist(t, u) > 2.2) continue; } else if (dist(t, u) > (sk.range || 3) - 0.3) continue;
     B.wait = S.tick + 20;
     return [i + 1, t.x, t.y, t.id];
   }

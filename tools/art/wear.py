@@ -273,6 +273,21 @@ def feather(M, L, w, mat, bone, th=0.006, bend=0.12, quill=None, notch=0.0, n=7,
         tube([(0, -0.016, 0.0), (0, bend * L * 0.25 - 0.016, -L * 0.5), (0, bend * L * 0.72 - 0.014, -L * 0.85)], lambda t: 0.0042 * (1 - 0.7 * t), quill, n=5, steps=6, bone=bone, M=M)
 
 
+def plume(M, L, w, mat, bone, bend, quill, k=17, seed=4):
+    """A real feather: a quill and its barbs, a few of them parted."""
+    rnd = random.Random(seed); mid = lambda v: Vector((0.012 * math.sin(v * 3.0), bend * L * v * v, -v * L))
+    for s in (-1, 1):
+        for i in range(k):
+            v = 0.10 + 0.86 * i / (k - 1); wd = w * 0.62 * math.sin(min(1.0, (v - 0.04) * 1.9) * PI / 2) * (1 - 0.72 * smooth((v - 0.62) / 0.38)) * (0.90 if s < 0 else 1.0) * rnd.uniform(0.92, 1.06)
+            gap = 0.05 if rnd.random() < 0.18 else 0.0; a = 0.62 + 0.55 * v + rnd.uniform(-0.05, 0.05)
+            def f(p, q, v=v, wd=wd, a=a, s=s, gap=gap):
+                o = mid(min(1.0, v + 0.0)); up = L * 0.86 / (k - 1) * 1.55; t = (1 - q ** 2.2 * 0.75)
+                x = s * wd * (q * math.sin(a * 0.9) / math.sin(0.9)); z = -(wd * q * math.cos(a) * 1.25 + (p - 0.5) * up * t) + gap * q * 0.25 * s * 0
+                return o + Vector((x, -0.018 * math.sin(q * PI * 0.55) + bend * 0.10 * q * v + (i % 2) * 0.0012, z))
+            sheet(f, 2, 4, mat, bone=bone, su=w * 0.2, sv=w, solid=0.0035, M=M, flip=s > 0)
+    tube([mid(-0.12) + Vector((0, -0.006, 0)), mid(0.25) + Vector((0, -0.006, 0)), mid(0.6) + Vector((0, -0.006, 0)), mid(0.99) + Vector((0, -0.004, 0))], lambda t: 0.0058 * (1 - 0.72 * t), quill, n=6, steps=9, bone=bone, M=M)
+
+
 def coil(c, R, r, mat, bone, turns=4, M=None, sq=0.5, jit=0.01, seed=2):
     """A coil of rope hanging."""
     rnd = random.Random(seed)

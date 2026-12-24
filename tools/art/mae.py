@@ -26,7 +26,6 @@ for s in (1, -1):  # lashes
         y = -HEAD_R[1] * math.sqrt(1 - (x / HEAD_R[0]) ** 2 - ((z - HEAD_C.z) / HEAD_R[2]) ** 2)
         tube([(x * s, y - 0.012, z), ((x + 0.020) * s, y - 0.014, z + 0.012), ((x + 0.034) * s, y - 0.004, z + 0.028)], lambda t: 0.006 * (1 - 0.8 * t), lac, n=6, steps=5, bone='eyeL' if s > 0 else 'eyeR')
 neck(skn)
-brows(har, w=0.085, h=0.017, z=1.415, tilt=0.10, d=0.012)
 cap(har, grow=1.05, edge=lambda a: 0.60 if math.sin(a) > -0.15 else lerp(0.60, 0.27, smooth((-math.sin(a) - 0.15) / 0.5)), nv=14, th=0.022, fn=lambda d, u, v: 1 + 0.012 * math.sin(u * TAU * 15))
 # side-swept fringe
 for i, (x0, x1, z1, w, dy) in enumerate(((-0.06, -0.335, 1.33, 0.13, 0.010), (0.00, -0.235, 1.395, 0.13, 0.024), (0.07, -0.10, 1.44, 0.12, 0.030), (0.12, 0.05, 1.462, 0.11, 0.026), (0.15, 0.20, 1.425, 0.12, 0.024), (0.17, 0.315, 1.35, 0.12, 0.012))):

@@ -6,9 +6,9 @@ const PRE = { crownfall: 'crown', lanterndeep: 'deep', rootwild: 'root' }, NUM =
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), rr = (a, b) => a + (b - a) * Math.random(), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // skills whose sound comes with what they do rather than with the cast, and effects that borrow another's voice
 const CAST = { c6_2: 'bark', c8_2: 'puff', c8_3: '', c10_3: '' };
-const AS = { broad: ['ricohit', 0.7], back: ['crit', 0.6], bitehit: ['bite', 0.9], feathers: ['caw', 0.9], fold: ['petals', 0.8], slidehit: ['rollhit', 1], smoke: ['puff', 0.8], plant: ['trapset', 0.8], lunge: ['leap', 0.7], roar: ['roarbear', 1], lashhit: ['stonehit', 0.8], cut: ['h8', 0.8], stroke: ['a9', 0.8] };
-const QUIET = { toss: 1, boulder: 1, wallup: 1, mechslam: 1, cast: 1 }; // seen, but already heard
-const LOUD = { tower: 1, coredie: 1, bossdie: 1, roarboss: 1, lastburst: 1, cataract: 1, c3_3: 0.7, c10_1: 0.4, c6_3: 0.6, kill: 0.7, slam: 0.5 }; // the music steps back for these
+const AS = { broad: ['ricohit', 0.7], back: ['crit', 0.6], bitehit: ['bite', 0.9], feathers: ['caw', 0.9], fold: ['petals', 0.8], slidehit: ['rollhit', 1], smoke: ['puff', 0.8], plant: ['trapset', 0.8], lunge: ['leap', 0.7], roar: ['roarbear', 1], lashhit: ['stonehit', 0.8], cut: ['h8', 0.8], chariotend: ['trample', 0.9], stroke: ['a9', 0.8] };
+const QUIET = { toss: 1, boulder: 1, wallup: 1, mechslam: 1, cast: 1, boltgo: 1, overgo: 1, shrink: 1, sleigh: 1, guardup: 1, mirror: 1, bigcard: 1, ringstart: 1, zipline: 1, wrap: 1, rumble: 1, burnout: 1, bikeon: 1, whirl: 1, redstep: 1, liftoff: 1 }; // seen, but already heard
+const LOUD = { tower: 1, coredie: 1, bossdie: 1, roarboss: 1, lastburst: 1, cataract: 1, bigsplash: 0.7, bikeboom: 1, bringdown: 1, c14_3: 0.6, c18_3: 0.5, c13_3: 0.5, c3_3: 0.7, c10_1: 0.4, c6_3: 0.6, kill: 0.7, slam: 0.5 }; // the music steps back for these
 
 export class Sound {
   constructor(A) {
@@ -37,8 +37,16 @@ export class Sound {
   async load() {
     try {
       const A = this.A; if (!A.has('snd/fx.json')) return; const [m, b, mj] = await Promise.all([A.json('snd/fx.json'), this.decode('snd/fx.mp3', this.small ? 32000 : 44100), A.json('snd/music.json')]);
-      const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.4); let i = 0; while (i < n && Math.abs(d[i]) < 0.25) i++; this.shift = i < n ? i / b.sampleRate - m.knock : 0; this.m = m.m; this.mj = mj; this.buf = b; this.scene(this.now, this.arg);
+      const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.4); let i = 0; while (i < n && Math.abs(d[i]) < 0.25) i++; const at = i < n ? i / b.sampleRate - m.knock : 0; for (const k in m.m) Object.assign(m.m[k], { b, at }); this.m = m.m; this.mj = mj; this.buf = b; if (this.want) this.more(); this.scene(this.now, this.arg);
     } catch (e) { console.warn('sound', e); this.started = 0; }
+  }
+  // the second eleven keep their sounds in a sheet of their own: fetched the first time one of them is in a match
+  async more() {
+    this.want = 1; if (!this.buf || this.got || !this.A.has('snd/fx2.json')) return; this.got = 1;
+    try {
+      const [m, b] = await Promise.all([this.A.json('snd/fx2.json'), this.decode('snd/fx2.mp3', this.small ? 32000 : 44100)]), d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.4); let i = 0; while (i < n && Math.abs(d[i]) < 0.25) i++;
+      const at = i < n ? i / b.sampleRate - m.knock : 0; for (const k in m.m) this.m[k] = Object.assign(m.m[k], { b, at });
+    } catch (e) { console.warn('sound', e); this.got = 0; }
   }
   track(n) { return this.tr[n] || (this.tr[n] = this.decode(`snd/${n}.mp3`, n.startsWith('amb') ? 24000 : this.small ? 32000 : 44100, 2).catch((e) => { delete this.tr[n]; console.warn('music', e); return null; })); }
 
@@ -50,8 +58,8 @@ export class Sound {
     const L = this.last[n]; if (L != null && t + at - L < (o?.gap ?? 0.05)) return null; this.last[n] = t + at;
     if (this.vs.length >= this.max) { let w = null, k = 1e9; for (const s of this.vs) { const q = s.p * 10 + s.v + (s.end - t) * 0.5; if (q < k) { k = q; w = s; } } if (!w || k > p * 10 + v + 1) return null; this.stop(w, 0.03); }
     const s = m.s; let i = 0; if (s.length > 1) { i = (Math.random() * (s.length - 1)) | 0; if (i >= (this.turn[n] ?? 99)) i++; i %= s.length; this.turn[n] = i; }
-    const r = (o?.r || 1) * rr(0.965, 1.035), g = c.createGain(), b = c.createBufferSource(), [a, d] = s[i], vv = m.v * v * rr(0.9, 1.05); b.buffer = this.buf; b.playbackRate.value = r; g.gain.value = vv; b.connect(g); let tail = g;
-    if (o?.pan) { if (c.createStereoPanner) { const q = c.createStereoPanner(); q.pan.value = o.pan; g.connect(q); tail = q; } } tail.connect(this.sfx); b.start(t + at, Math.max(0, a + this.shift), d + 0.02);
+    const r = (o?.r || 1) * rr(0.965, 1.035), g = c.createGain(), b = c.createBufferSource(), [a, d] = s[i], vv = m.v * v * rr(0.9, 1.05); b.buffer = m.b; b.playbackRate.value = r; g.gain.value = vv; b.connect(g); let tail = g;
+    if (o?.pan) { if (c.createStereoPanner) { const q = c.createStereoPanner(); q.pan.value = o.pan; g.connect(q); tail = q; } } tail.connect(this.sfx); b.start(t + at, Math.max(0, a + m.at), d + 0.02);
     const z = { b, g, tail, p, v, end: t + at + d / r, key: o?.key }; this.vs.push(z); b.onended = () => { const q = this.vs.indexOf(z); if (q >= 0) this.vs.splice(q, 1); tail.disconnect(); g.disconnect(); };
     const k = LOUD[n]; if (k && v > 0.3) this.dip(0.62 * k, 0.5 + d * 0.35); return z;
   }
@@ -71,7 +79,7 @@ export class Sound {
     const see = (q) => !q || V.sees(q), P = (n, v, o) => { const a = u ? u.x : x, b = u ? u.y : y; return a == null ? null : this.put(n, x ?? a, y ?? b, v, o); }, M = this.m;
     switch (k) {
       case 'atk': {
-        if (!u || !see(u)) return; const w = Math.max(2, e.w) / 30, id = 'a' + u.id; if (u.k === K.HERO) { const n = 'a' + u.h; P(n, own ? 0.9 : 0.75, { at: Math.max(0, w - M[n].o), key: id, p: own ? 3 : 2, r: u.m?.mech ? 0.72 : 1 }); if (Math.random() < 0.2) P('stepS', 0.4, { p: 0 }); }
+        if (!u || !see(u)) return; const w = Math.max(2, e.w) / 30, id = 'a' + u.id; if (u.k === K.HERO) { const n = 'a' + u.h; if (!M[n]) return; P(n, own ? 0.9 : 0.75, { at: Math.max(0, w - M[n].o), key: id, p: own ? 3 : 2, r: u.m?.mech ? 0.72 : 1 }); if (Math.random() < 0.2) P('stepS', 0.4, { p: 0 }); }
         else if (u.k === K.CREEP && u.s.range > 2.5) P('cshot', 0.5, { at: Math.max(0, w - M.cshot.o), p: 0, gap: 0.09 }); return;
       }
       case 'hit': {
@@ -122,7 +130,7 @@ export class Sound {
       case 'pounce': case 'bite': case 'clunk': case 'petgone': if (see(u)) P(k, k === 'clunk' ? 0.6 : 0.75, { p: 1, gap: 0.07 }); return;
       case 'step': if (u) this.put(e.g, x, y, (own ? 0.5 : 0.36) * (e.b || 1), { p: 0, gap: 0.03, r: e.b > 1 ? 0.84 : 1, far: 16 }); return;
       case 'fx': {
-        if (QUIET[e.f]) return; const a = AS[e.f], n = a ? a[0] : e.f; if (!M[n]) return; if (e.f === 'quake' && e.n > 1 && e.n % 2) return; this.put(n, x, y, (a ? a[1] : 1) * (n === 'zap' || n === 'lampfall' ? 0.7 : 0.95), { p: n === 'zap' ? 1 : 3, gap: 0.07 }); return;
+        if (QUIET[e.f]) return; const a = AS[e.f], n = a ? a[0] : e.f === 'bash' && e.r === 3 && M.guardbash ? 'guardbash' : e.f; if (!M[n]) return; if (e.f === 'quake' && e.n > 1 && e.n % 2) return; this.put(n, x, y, (a ? a[1] : 1) * (n === 'zap' || n === 'lampfall' ? 0.7 : 0.95), { p: n === 'zap' ? 1 : 3, gap: 0.07 }); return;
       }
     }
   }

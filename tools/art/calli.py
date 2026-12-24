@@ -21,7 +21,6 @@ soc = cloth('sock', '#0f1220', '#05060c', wear=0.2)
 HD = head(skn)
 eyes(z=1.295, size=(0.042, 0.070))
 neck(skn)
-brows(har, w=0.085, h=0.017, z=1.420, tilt=-0.06, d=0.012)
 # round red glasses
 for s in (1, -1):
     G = Matrix.Translation((0.133 * s, -0.408, 1.292)) @ Matrix.Rotation(0.28 * s, 4, 'Z') @ Matrix.Rotation(PI / 2 + 0.10, 4, 'X')

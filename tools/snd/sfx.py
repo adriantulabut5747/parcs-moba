@@ -363,7 +363,7 @@ def _(i): return mix((splash(.2, .7, 16), .8, 0), (thud(110, .08, 40, .3), .4, 0
 
 def one(a):
     k, i = a; f, lv, n = S[k]; seed(sum(ord(c) * 31 ** (j % 5) for j, c in enumerate(k)) + 977 * i); x = np.asarray(f(i), float); return (k, i, fin(x, min(lv + 10, -6.5)))     # stored loud, played back at its own level
-if __name__ == '__main__':
+def sheet(name):
     out = os.environ.get('OUT', '/tmp/work/snd'); os.makedirs(out, exist_ok=True); only = sys.argv[1:]
     jobs = [(k, i) for k, (f, lv, n) in S.items() for i in range(n) if not only or k in only]
     with ProcessPoolExecutor(4) as ex: r = list(ex.map(one, jobs, chunksize=2))
@@ -374,5 +374,6 @@ if __name__ == '__main__':
     for k, i, x in r:
         x = x if x.ndim == 1 else x.mean(0); d = len(x) / SR; e = m.setdefault(k, {'v': 0, 's': []}); lv = S[k][1]; h = np.convolve(np.abs(x), np.ones(221) / 221, 'same'); e.setdefault('o', round(float(np.argmax(h > h.max() * .55)) / SR, 3))     # how long before its loudest moment: lets a swing land on the blow
         e['v'] = round(float(10 ** ((lv - loud(x)) / 20)), 4); e['s'].append([round(at, 4), round(d, 3)]); o += [x, np.zeros(N(gap))]; at += (len(x) + N(gap)) / SR
-    x = np.concatenate(o); import scipy.io.wavfile as w; w.write(f'{out}/fx.wav', SR, (np.clip(x, -1, 1) * 32767).astype(np.int16)); d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/snd'); os.makedirs(d, exist_ok=True)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{out}/fx.wav', '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '80k', '-compression_level', '0', f'{d}/fx.mp3'], check=True); json.dump({'knock': .05, 'd': round(len(x) / SR, 2), 'm': m}, open(f'{d}/fx.json', 'w'), separators=(',', ':')); print(len(m), 'sounds', len(r), 'takes', round(len(x) / SR, 1), 's', os.path.getsize(f'{d}/fx.mp3') // 1024, 'KB')
+    x = np.concatenate(o); import scipy.io.wavfile as w; w.write(f'{out}/{name}.wav', SR, (np.clip(x, -1, 1) * 32767).astype(np.int16)); d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/snd'); os.makedirs(d, exist_ok=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{out}/{name}.wav', '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '80k', '-compression_level', '0', f'{d}/{name}.mp3'], check=True); json.dump({'knock': .05, 'd': round(len(x) / SR, 2), 'm': m}, open(f'{d}/{name}.json', 'w'), separators=(',', ':')); print(len(m), 'sounds', len(r), 'takes', round(len(x) / SR, 1), 's', os.path.getsize(f'{d}/{name}.mp3') // 1024, 'KB')
+if __name__ == '__main__': sheet('fx')

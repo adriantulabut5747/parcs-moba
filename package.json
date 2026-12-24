@@ -1,0 +1,17 @@
+{
+  "name": "parcadia",
+  "private": true,
+  "type": "module",
+  "description": "A 1v1, one lane MOBA in the browser, with the heroes of Parcade.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "bots": "node tools/bots.mjs",
+    "test": "node tools/test/net.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "esbuild": "^0.28.2",
+    "gl": "^10.0.0-rc.3",
+    "three": "^0.188.0"
+  }
+}

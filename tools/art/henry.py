@@ -24,7 +24,6 @@ lea = leather('lea', '#26150e', wearcol='#8a5a38')
 HD = head(skn)
 eyes(z=1.305)
 neck(mail, r=0.085)
-brows(har, w=0.11, h=0.032, z=1.412, x=0.130, tilt=0.16, d=0.028)
 cap(har, grow=1.045, edge=lambda a: 0.62 if math.sin(a) > -0.2 else lerp(0.62, 0.30, smooth((-math.sin(a) - 0.2) / 0.5)), nv=12, th=0.022, fn=lambda d, u, v: 1 + 0.012 * math.sin(u * TAU * 14))
 rn = random.Random(9)
 # swept back mane to the collar

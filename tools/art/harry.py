@@ -25,7 +25,6 @@ HD = head(skn)
 eyes(z=1.30)
 neck(knit)
 ball((0, -0.402, 1.225), (0.040, 0.042, 0.036), skn, n=14, m=9)
-brows(gry, w=0.12, h=0.036, z=1.40, x=0.125, tilt=-0.10, d=0.034)
 rn = random.Random(8)
 # long hair, parted by the hat, to his shoulders
 for row, (z, l, n) in enumerate(((1.42, 0.40, 13), (1.34, 0.46, 11))):

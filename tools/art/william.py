@@ -21,7 +21,6 @@ org = wood('org', '#d9822a', '#a05a14', rgh=0.4)
 HD = head(skn)
 eyes(z=1.30)
 neck(skn)
-brows(har, w=0.10, h=0.03, z=1.412, tilt=0.05)
 cap(har, grow=1.045, edge=lambda a: 0.60 if math.sin(a) > -0.2 else lerp(0.60, 0.30, smooth((-math.sin(a) - 0.2) / 0.5)), nv=12, th=0.02)
 rn = random.Random(21)
 # a storm of tufts
