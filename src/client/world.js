@@ -211,8 +211,9 @@ export function waveTexture(n = 256) {
   const W = []; for (let i = 0; i < 26; i++) { const a = rnd() * 6.2832, k = 2 + rnd() ** 1.5 * 13, kx = Math.round(Math.cos(a) * k), ky = Math.round(Math.sin(a) * k), l = Math.hypot(kx, ky); if (l) W.push([kx, ky, 1 / l ** 1.05, rnd() * 6.2832]); }
   const f = new Float32Array(n * n * 3); let mg = 0, mh = 0;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let gx = 0, gy = 0, h = 0; for (const [kx, ky, a, p] of W) { const t = ((kx * x + ky * y) / n) * 6.2832 + p, c = Math.cos(t) * a; h += Math.sin(t) * a; gx += c * kx; gy += c * ky; } const j = (y * n + x) * 3; f[j] = gx; f[j + 1] = gy; f[j + 2] = h; mg = Math.max(mg, Math.abs(gx), Math.abs(gy)); mh = Math.max(mh, Math.abs(h)); }
-  const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = 127.5 + (f[i * 3] / mg) * 127; d[i * 4 + 1] = 127.5 + (f[i * 3 + 1] / mg) * 127; d[i * 4 + 2] = 127.5 + (f[i * 3 + 2] / mh) * 127; d[i * 4 + 3] = 255; }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  // kept in half floats: in bytes the slopes come out in steps, and the water shows them as little bricks
+  const d = new Uint16Array(n * n * 4), hf = THREE.DataUtils.toHalfFloat; for (let i = 0; i < n * n; i++) { d[i * 4] = hf(.5 + f[i * 3] / mg * .5); d[i * 4 + 1] = hf(.5 + f[i * 3 + 1] / mg * .5); d[i * 4 + 2] = hf(.5 + f[i * 3 + 2] / mh * .5); d[i * 4 + 3] = hf(1); }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 const FLATV = `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 

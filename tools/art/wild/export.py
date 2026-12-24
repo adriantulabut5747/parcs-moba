@@ -30,9 +30,9 @@ def build():
     reset(1); S = scene.shapes(); L = [q for q in place.rocks() if q['k'] != 4]; low = {}; rock = []
     for q in L:
         k = (q['k'], q['s'])
-        if k not in low: low[k] = slim(*whole_ones(*rough(*k)), 60)
+        if k not in low: Z = np.load('/tmp/work/w/great_%s.npz' % scene.great.NAMES[k[1]]) if k[0] == 5 else None; low[k] = slim(*whole_ones(*rough(*k)), 60) if Z is None else (Z['v'], Z['f'])
         V, F = low[k]; A = scene.pose(q); rock.append((V @ A[:, :3].T + A[:, 3], F, 1))
-    r = 0.8; x0, x1, z0, z1 = -62, 62, -31, 31; w, h = int(round((x1 - x0) / r)) + 1, int(round((z1 - z0) / r)) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.06, -0.05); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); c = c[f.ravel()[c].min(1) < -0.02]
+    r = 0.8; x0, x1, z0, z1 = -62, 62, -31, 31; w, h = int(round((x1 - x0) / r)) + 1, int(round((z1 - z0) / r)) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.06, -0.05) - 0.26 * sstep(-0.1, 0.4, place.samp(place.WET, X.ravel(), Z.ravel()).reshape(X.shape)) * (place.land(X, Z) < 0.35); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); c = c[f.ravel()[c].min(1) < -0.02]
     V = np.stack([X, -Z, Y], -1).reshape(-1, 3).astype(np.float32); u, inv = np.unique(c, return_inverse=True); c = inv.reshape(-1, 4)
     # a corner whose middle lies on the short way across keeps ridges sharp
     a, b = np.abs(V[u][c[:, 0], 2] - V[u][c[:, 2], 2]), np.abs(V[u][c[:, 1], 2] - V[u][c[:, 3], 2]); t = np.where((a <= b)[:, None], c[:, [0, 1, 2, 0, 2, 3]], c[:, [0, 1, 3, 1, 2, 3]]).reshape(-1, 3); land = (V[u], t, 0); say('land', len(t))

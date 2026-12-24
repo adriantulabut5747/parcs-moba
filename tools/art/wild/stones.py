@@ -26,17 +26,6 @@ def skin(kind):
     return t.m
 
 
-def bent(V, F):
-    """How far each point stands out of (+) or sinks into (-) the smoothed rock, at two breadths. About -1..1."""
-    from scipy.sparse import coo_matrix, diags
-    n = len(V); i = np.concatenate([F[:, 0], F[:, 1], F[:, 2]]); j = np.concatenate([F[:, 1], F[:, 2], F[:, 0]]); A = coo_matrix((np.ones(len(i)), (i, j)), (n, n)).tocsr(); A = ((A + A.T) > 0).astype(np.float32); A = diags(1 / np.maximum(1, np.asarray(A.sum(1)).ravel())) @ A
-    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V); [np.add.at(N, F[:, k], fn) for k in range(3)]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; q = V.astype(np.float32); out = 0
-    for k in range(1, 61):
-        q = A @ q
-        if k in (8, 60): d = ((V - q) * N).sum(1); [d := A @ d for _ in range(3)]; out = out + (d / 0.045 * 0.7 if k == 8 else (d - 0.05) / 0.14 * 0.45)
-    return np.clip(out, -1.5, 1.5)
-
-
 def thin(V, F, n):
     o = mesh('d', V, F, smooth=False); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = n / len(F); g = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); g.calc_loop_triangles(); a = np.empty(len(g.vertices) * 3, np.float32); g.vertices.foreach_get('co', a); t = np.empty(len(g.loop_triangles) * 3, np.int32); g.loop_triangles.foreach_get('vertices', t); bpy.data.objects.remove(o); return a.reshape(-1, 3), t.reshape(-1, 3)
 

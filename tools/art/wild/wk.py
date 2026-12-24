@@ -221,6 +221,17 @@ def march(f, lo, hi, res):
     V, F, _, _ = marching_cubes(D, 0.0, spacing=(res,) * 3); return V.astype(np.float32) + lo, F[:, ::-1].astype(np.int32)
 
 
+def bent(V, F):
+    """How far each point stands out of (+) or sinks into (-) the smoothed rock, at two breadths. About -1..1."""
+    from scipy.sparse import coo_matrix, diags
+    n = len(V); i = np.concatenate([F[:, 0], F[:, 1], F[:, 2]]); j = np.concatenate([F[:, 1], F[:, 2], F[:, 0]]); A = coo_matrix((np.ones(len(i)), (i, j)), (n, n)).tocsr(); A = ((A + A.T) > 0).astype(np.float32); A = diags(1 / np.maximum(1, np.asarray(A.sum(1)).ravel())) @ A
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V); [np.add.at(N, F[:, k], fn) for k in range(3)]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; q = V.astype(np.float32); out = 0
+    for k in range(1, 61):
+        q = A @ q
+        if k in (8, 60): d = ((V - q) * N).sum(1); [d := A @ d for _ in range(3)]; out = out + (d / 0.045 * 0.7 if k == 8 else (d - 0.05) / 0.14 * 0.45)
+    return np.clip(out, -1.5, 1.5)
+
+
 def rock(seed, size, res=None, mat=None, name='rock', M=None, **k):
     res = res or max(size) / 46; s = np.array(size); lx, ly = k.get('lean', (0, 0)); pad = np.array([abs(lx) * s[2] * 0.5, abs(ly) * s[2] * 0.5, 0]) + 0.22 * s.min() + res * 3
     V, F = march(rock_field(seed, size, **k), -s * 0.56 - pad, s * 0.56 + pad, res)

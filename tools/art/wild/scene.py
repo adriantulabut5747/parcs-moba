@@ -1,7 +1,7 @@
 """The standing part of the wild map: rock walls, the hill behind, the cliff in front, moss, ferns, bushes, roots. python scene.py x z size [spp]"""
 from wk import *
 from lay import free_at
-import place, flora, ground
+import place, flora, ground, great
 from multiprocessing import Pool
 
 KIND = [dict(size=(1.0, 1.05, 1.0), sides=6, tilt=0.20, top=0.36, cham=9, strata=0.055, cuts=1, rough=0.014, round_=0.022, cw=0.30), dict(size=(1.0, 1.0, 1.0), sides=6, tilt=0.15, top=0.24, cham=9, strata=0.04, cuts=1, rough=0.012, round_=0.028, cw=0.35),
@@ -19,7 +19,7 @@ def shapes(res=0.022, cache='/tmp/work/w/shapes2_%s.npz'):
     if not os.path.exists(p):
         with Pool(4) as P: R = P.map(_shape, [(k, s, res if k < 4 else res * 2.2) for k in range(5) for s in range(NS)], chunksize=1)
         np.savez(p, **{'%d_%d_%s' % (k, s, n): a for k, s, V, F in R for n, a in (('v', V), ('f', F))}); say('shapes')
-    Z = np.load(p); return {(k, s): (Z['%d_%d_v' % (k, s)], Z['%d_%d_f' % (k, s)]) for k in range(5) for s in range(NS)}
+    Z = np.load(p); return {**{(k, s): (Z['%d_%d_v' % (k, s)], Z['%d_%d_f' % (k, s)]) for k in range(5) for s in range(NS)}, **great.fine()}
 
 
 def pose(q):
@@ -95,7 +95,7 @@ def mats(): M = ground.mats(); M['rock'] = rockmat(); M['land'] = landmat(); ret
 
 
 def whole(box, res=12):
-    M = mats(); F = ground.Fields(res, box); ground.terrain(F, M); ground.slabs(F, M); ground.rings(F, M); ground.grass(F, M); ground.litter(F, M); L = place.rocks(); return M, F, L
+    M = mats(); F = ground.Fields(res, box); ground.terrain(F, M); ground.slabs(F, M); ground.rings(F, M); ground.grass(F, M); ground.litter(F, M); ground.roots(F, M); L = place.rocks(); return M, F, L
 
 
 if __name__ == '__main__':

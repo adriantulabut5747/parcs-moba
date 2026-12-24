@@ -95,6 +95,7 @@ class Fields:
         # the stream, wide in the pits
         rd, _ = seg(X, Z, RIVER); rw = 1.9 + 0.5 * np.sin(Z * 0.9)
         pool = np.minimum(np.hypot(X - 0.4, (Z + 14.0)) - 3.9, np.hypot(X + 0.3, Z - 14.2) - 3.3)
+        for a, b, r in ((3.15, -7.55, 1.15), (3.2, 8.75, 1.0)): pool = np.minimum(pool, np.hypot(X - a, Z - b) - r)   # where the little falls come down
         q = np.minimum(rd - rw, pool); q = q + (n2 - 0.5) * 1.3
         s.water = -q  # depth-ish: positive inside the stream, in units from the shore
         br = np.full(X.shape, 99.0)

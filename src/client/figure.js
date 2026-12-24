@@ -63,7 +63,7 @@ export function figureMaterial(tex, o = {}) {
       float noi3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
         return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
                    mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      float gEdge;`)
+      float gEdge, gGem;`)
       .replace('#include <map_fragment>', `
         gEdge = 0.;
         if (uFade < .995) { vec2 fc = floor(gl_FragCoord.xy); float bn = fract(52.9829189 * fract(dot(fc, vec2(.06711056, .00583715)))); if (bn >= uFade) discard; }
@@ -75,13 +75,20 @@ export function figureMaterial(tex, o = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * (lumT * .8 + .25), uTint.a);`)
       .replace('#include <emissivemap_fragment>', `
         float glowM = texture2D(roughnessMap, vRoughnessMapUv).r;
-        totalEmissiveRadiance += mix(texture2D(map, vMapUv).rgb, uTeam, vTeam) * glowM * uGlow;`)
+        gGem = smoothstep(.5, .9, vTeam) * smoothstep(.10, .24, glowM);
+        totalEmissiveRadiance += mix(texture2D(map, vMapUv).rgb, uTeam, vTeam) * glowM * uGlow * (1. - gGem);`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uVis;'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= uAmb; reflectedLight.indirectSpecular *= .35 + .65 * uAmb;
         vec3 lsum = vec3(0.); for (int i = 0; i < 4; i++) { vec3 d = uLP[i].xyz - vWp; float l2 = dot(d, d), r = uLP[i].w, q = saturate(1. - l2 / (r * r)); if (q > 0.) { vec3 l = (viewMatrix * vec4(d * inversesqrt(l2 + .01), 0.)).xyz; lsum += uLC[i] * q * q * (.2 + .8 * saturate(dot(normal, l))); } } lsum /= 1. + max(lsum.r, max(lsum.g, lsum.b)) * .42; reflectedLight.directDiffuse += lsum * material.diffuseColor;`)
       .replace('#include <opaque_fragment>', `
-        { float f = pow(1. - saturate(dot(normal, geometryViewDir)), 3.2);
+        // cut stones with a light shut up inside: each face its own shade, a deep body, bright threads that shift as you pass, a glint
+        if (gGem > .01) { vec3 v = normalize(cameraPosition - vWp), n = normalize(cross(dFdx(vWp), dFdy(vWp))); n *= dot(n, v) < 0. ? -1. : 1.; vec3 r = refract(-v, n, .66); float nv = saturate(dot(n, v));
+          float d1 = noi3(vObj * 2.3 + r * 1.3), d2 = noi3(vObj * 5.6 + r * 3.1 + 4.), th = pow(1. - abs(noi3(vObj * 3.4 + r * 2.2 + 9.) * 2. - 1.), 7.); float li = .52 + .62 * saturate(dot(n, vec3(-.55, .76, -.33))) + .18 * nv;
+          float tl = max(uTeam.r, max(uTeam.g, uTeam.b)); vec3 t = uTeam / max(tl, .01); vec3 deep = t * t * t * .16, hot = mix(t, vec3(1.), .72); float k = uGlow * .45;
+          vec3 c = mix(deep, t * .86, smoothstep(.22, .74, d1 * .75 + nv * .30)) * li; c += t * smoothstep(.55, .95, d2) * .55 * k; c += hot * (th * .62 + pow(nv, 5.) * smoothstep(.45, .8, d1) * .55) * k; c += mix(vec3(.55, .80, .85), t, .4) * pow(1. - nv, 2.6) * .62;
+          vec3 h = reflect(-v, n); c += vec3(1., .96, .86) * (pow(saturate(dot(h, vec3(-.55, .76, -.33))), 22.) * 1.15 + pow(saturate(dot(h, vec3(.50, .80, .33))), 60.) * .5); outgoingLight = mix(outgoingLight, c, gGem); }
+        { float f = pow(1. - saturate(dot(normal, geometryViewDir)), 3.2) * (1. - gGem);
           vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
           float k = f * (.35 + .65 * saturate(dot(normal, up) * .6 + .5));
           outgoingLight += uRim.rgb * k * uRim.a;
@@ -89,7 +96,7 @@ export function figureMaterial(tex, o = {}) {
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fig3';
+  m.customProgramCacheKey = () => 'fig4';
   return m;
 }
 

@@ -69,19 +69,21 @@ function floorMaterial(U, t, reg, q) {
         float B=texture2D(tB,(o+vec2(52.,23.))/vec2(104.,46.)).r, sh=getShadowMask(), cl=drift(vP); float lit=B*sh*cl;
         c*=mix(vec3(1.),uDark,B*(1.-sh*mix(.38,1.,cl))); c=pools(c,o,0.,cl*sh);
         if(wet>0.){
-          float d=smoothstep(-.02,1.25,w); vec3 V=normalize(cameraPosition-vP), N=normalize(vec3(-g.x*.42,1.,-g.y*.42)); float ndv=saturate(dot(N,V));
+          float d=smoothstep(-.05,1.45,w); vec3 V=normalize(cameraPosition-vP), N=normalize(vec3(-g.x*.62,1.,-g.y*.62)); float ndv=saturate(dot(N,V));
           float n1=texture2D(uNoise,o*.30+vec2(uTime*.010,uTime*.045)).b, n2=texture2D(uNoise,o*.085+vec2(uTime*.004,uTime*.012)).r;
-          // light bent by the waves plays on the bed, less the deeper it lies
-          float ca=pow(saturate(1.-abs(a.z+b.z)*2.1),6.);
-          vec3 s=c*mix(vec3(.62,.80,.86),vec3(.16,.44,.62),d)+mix(vec3(.002,.008,.012),vec3(.006,.034,.062),d); s+=c*vec3(1.1,1.5,1.4)*ca*(.12+.55*lit)*(1.-d*.72);
-          // the sky between the crowns, broken into long soft bands
-          vec3 R=reflect(-V,normalize(vec3(N.x*1.7,1.,N.z*1.7))); float sk=texture2D(uNoise,R.xz*.42+vP.xz*.040+uTime*.003).g; vec3 sky=mix(vec3(.006,.030,.034),vec3(.17,.33,.42),smoothstep(.44,.72,sk));
-          s=mix(s,sky,.07+.62*pow(1.-ndv,2.4));
-          vec3 H=normalize(uSun+V); vec2 q=texture2D(uWave,o*.95+vec2(.03,.16)*uTime).rg-.5; float gl=pow(saturate(dot(normalize(vec3(-g.x*.5+q.x*.40,1.,-g.y*.5+q.y*.40)),H)),300.); s+=vec3(1.,.92,.74)*gl*(.10+.90*lit)*.9; vec2 sl=g*.55+q*.75; float tw=pow(saturate(dot(sl,vec2(.80,-.60))*3.1-.18),4.); s+=vec3(1.,.95,.80)*min(tw,1.4)*(.06+.94*lit)*.85*smoothstep(.0,.5,w); s+=vec3(.05,.12,.15)*smoothstep(.05,.30,dot(sl,vec2(-.4,.9)))*(.35+.65*lit);
-          // no white rim: only a wet lip of light that breaks up, and a few threads drawn down the middle
-          float lap=w+a.z*.22+(n1-.5)*.42+sin(uTime*.9+o.x*1.3+o.y*.9)*.03; float fo=smoothstep(.085,.0,abs(lap-.10))*smoothstep(.44,.62,n1)*.34;
-          float th=texture2D(uNoise,vec2(o.x*.46+a.x*.4,o.y*.052-uTime*.070)).b; fo+=smoothstep(.63,.84,th)*smoothstep(.15,.7,w)*.16*smoothstep(.40,.60,n2);
-          s=mix(s,vec3(.36,.50,.52)*(.30+.55*max(lit,.2)),saturate(fo)); c=mix(c*mix(1.,.62,wet),s,smoothstep(.0,.9,wet)); }
+          // clear at the edge, green and deep in the middle: the water drinks the red first
+          vec3 s=c*exp(-vec3(2.7,.62,.86)*(d*1.55+.12))+vec3(.002,.040,.044)*d*(.55+.85*lit);
+          // light bent by the waves plays on the bed in a moving net
+          float web=1.-abs(a.z*1.2+b.z*.9+(n1-.5)*.35)*3.1; web=pow(saturate(web),5.)*(1.-d*.55); s+=c*vec3(1.05,1.55,1.30)*web*(.08+.80*lit);
+          // crowns and gaps of sky, mirrored and stirred
+          vec2 rp=vP.xz*.052+N.xz*.34+vec2(uTime*.0015,0.); float sk=texture2D(uNoise,rp).g*.65+texture2D(uNoise,rp*2.7+.4).r*.35; vec3 sky=mix(vec3(.004,.026,.020),vec3(.30,.52,.50),smoothstep(.47,.64,sk)); s=mix(s,sky,(.10+.55*pow(1.-ndv,2.2))*smoothstep(-.1,.5,w));
+          // broad soft crests that ride with the stream, and a few true glints where the sun gets in
+          vec2 q=texture2D(uWave,o*.62+vec2(.020,.13)*uTime).rg-.5; float cr=dot(g*.9+q*.45,vec2(.62,-.78)); s+=vec3(.20,.42,.38)*smoothstep(.10,.30,cr)*smoothstep(.46,.60,n1)*(.18+.60*lit)*.55;
+          vec3 H=normalize(uSun+V); float gl=pow(saturate(dot(normalize(vec3(-g.x*.42-q.x*.55,1.,-g.y*.42-q.y*.55)),H)),420.); s+=vec3(1.,.93,.76)*gl*lit*1.5*smoothstep(.40,.58,n2+.08);
+          // a thin lapping line at the bank, torn, with a second fainter one behind it; threads of foam drawn down the middle
+          float lap=w+a.z*.16+(n1-.5)*.30+sin(uTime*.8+o.x*1.1+o.y*.8)*.035; float tr=texture2D(uNoise,o*.62+vec2(0.,uTime*.03)).g; float fo=smoothstep(.10,.0,abs(lap-.12))*smoothstep(.38,.58,tr)*.62+smoothstep(.09,.0,abs(lap-.34))*smoothstep(.48,.64,tr)*.26;
+          float th=texture2D(uNoise,vec2(o.x*.42+g.x*.30,o.y*.050-uTime*.062)).b; fo+=smoothstep(.62,.80,th)*smoothstep(.2,.8,w)*.22*smoothstep(.42,.60,n2);
+          s=mix(s,vec3(.62,.78,.74)*(.26+.74*lit),saturate(fo)); c=mix(c*mix(1.,.55,wet),s,smoothstep(.0,.85,wet)); }
         c+=lamps(c,vP);
         gl_FragColor=done(c,vP,mist(vP,edgeOf(o,(M.b-.5)*10.))*.8); ${END} }`,
   });
@@ -114,15 +116,19 @@ function rockMaterial(U, t, q) {
       void main(){ veil(vP);
         vec4 a=texture2D(tC,vT); vec3 n=texture2D(tN,vT).xyz*2.-1.; n=n/vR; n=normalize(vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z)); vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
         vec3 c=a.rgb; float g0=c.g-max(c.r,c.b), n1=texture2D(uNoise,vL.xz*.11+vL.y*.07).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.7)*.23+.3).g, up=vL.y-vH.y;
-        c*=1.+vH.x*vec3(.075,.050,.030); c*=mix(vec3(.88,.98,1.10),vec3(1.10,1.02,.90),smoothstep(.35,.62,n1));
+        c*=1.+vH.x*vec3(.075,.050,.030); c*=mix(vec3(.86,.98,1.10),vec3(1.16,1.03,.84),smoothstep(.35,.62,n1));
+        // layers laid down one on another: sand, iron and blue clay, bent a little; paler and warmer toward the crown
+        float ht=saturate(vQ.w/max(vR.y,.1)), be=vL.y*1.55+n1*2.6+n2*.55+vH.x*1.7, bd=texture2D(uNoise,vec2(be*.115,.37+vH.x*.13)).r, bf=texture2D(uNoise,vec2(be*.52,.81)).g; c*=mix(vec3(.70,.80,.90),vec3(1.34,1.17,.92),smoothstep(.36,.62,bd))*(.86+.30*smoothstep(.36,.60,bf)); c*=mix(vec3(.72,.82,.92),vec3(1.34,1.24,1.06),ht*ht);
         // moss on what looks up, wet dark and earth where it meets the ground
         float mo=smoothstep(.46,.86,n.y+(n2-.5)*1.1+(n1-.5)*.7)*smoothstep(.36,.54,n1*.6+n2*.4); vec3 f1=texture2D(tF,vL.xz*.27+vL.y*vec2(.11,.07)).rgb, f2=texture2D(tF,vec2(vL.x*.8+vL.z*.6,vL.y*.95+vL.z*.18)*.24).rgb; float leafy=f1.r*f1.r*3.4+.12, had=smoothstep(.015,.055,g0); c*=mix(.56+f2.g*.88,1.,had); c=mix(c,vec3(.36,.38,.30)*(.6+f2.g*.7),f2.b*.34*(1.-had)*smoothstep(-.2,.5,n.y)); mo=max(smoothstep(.40,.60,mo+(f1.r-.5)*.55),had*.9); vec3 ms=mix(vec3(.062,.150,.040),vec3(.290,.355,.068),smoothstep(.30,.66,n2*.7+n1*.3))*(.75+.5*a.a)*leafy; c=mix(c,ms,mo*.92);
         float foot=smoothstep(.75+n2*.5,-.05,up); c=mix(c,mix(vec3(.050,.062,.040),vec3(.060,.085,.026),n1*1.2-.1),foot*.62);
         float wh=1.-smoothstep(.0,.55,up); float ao=a.a*a.a*mix(1.,.42,wh*wh);
         vec4 h=heights(vL.xz+n.xz*.55); float cl=drift(vP), v=lit(h,vL,n); float nl=saturate(dot(N,uSun)); vec3 V=normalize(cameraPosition-vP);
-        vec3 E=mix(mix(vec3(.10,.15,.075),vec3(.44,.56,.50),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.9;
-        vec3 L=vec3(1.,.85,.60)*2.05*nl*v*mix(.34,1.,cl);
-                vec3 r=c*(L+E*vec3(1.02,1.18,1.40)*ao*mix(.36,.92,h.z));
+        vec3 E=mix(mix(vec3(.14,.20,.09),vec3(.46,.58,.52),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.9;
+        // sunlight thrown back by the ground warms the lower faces
+        E+=vec3(.34,.30,.13)*saturate(.55-N.y*.75)*exp(-max(up,0.)*.55)*(.35+.65*cl)*h.z;
+        vec3 L=vec3(1.,.83,.55)*2.55*nl*v*mix(.30,1.,cl);
+                vec3 r=c*(L+E*vec3(1.16,1.26,1.38)*1.22*ao*mix(.46,1.,h.z));
         float fr=pow(1.-saturate(dot(N,V)),3.); r+=vec3(.16,.26,.27)*fr*ao*h.z*(.35+.65*smoothstep(-.2,.6,N.y));
         #if HIGH
           vec3 H=normalize(uSun+V); r+=vec3(1.,.90,.70)*pow(saturate(dot(N,H)),26.)*.10*v*cl*(1.-mo);
@@ -130,6 +136,59 @@ function rockMaterial(U, t, q) {
         r=look(toe(r));
         vec2 vO=vL.xz; float rim=(texture2D(tM,(vO+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.;
         r+=lamps(r,vP); vec4 o=done(r,vP,mist(vP,edgeOf(vO,rim))); gl_FragColor=vec4(o.rgb,1.); ${END} }`,
+  });
+}
+
+// The great old things: giant trees, stumps, fallen trunks, the stones a stream falls over. Their bark and moss are painted on.
+function greatMaterial(U, t, q) {
+  return mat({
+    u: { ...U, tC: { value: t.xc }, tN: { value: t.xn }, tM: { value: t.m }, tF: { value: t.fine } }, defines: { HIGH: q.high ? 1 : 0 },
+    v: `attribute vec4 iP,iR; attribute vec2 iH; varying vec3 vP,vL; varying vec2 vT; varying vec4 vQ;
+      void main(){ vec3 p=position*iR.xyz; float c=cos(iP.w), s=-sin(iP.w); vec3 l=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+iP.xyz; vL=l; vT=uv; vQ=vec4(c,s,modelMatrix[0].x,iH.x);
+        vec4 w=modelMatrix*vec4(l,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    f: `#include <common>
+      ${COMMON} ${PAINT} ${SHADE}
+      uniform sampler2D tC,tN,tM,tF; varying vec3 vP,vL; varying vec2 vT; varying vec4 vQ;
+      void main(){ veil(vP);
+        vec4 a=texture2D(tC,vT), b=texture2D(tN,vT); vec3 n=normalize(b.xyz*2.-1.); n=vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z); vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
+        vec3 c=a.rgb; float n1=texture2D(uNoise,vL.xz*.12+vL.y*.06).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.3)*.21+.3).g; vec3 f1=texture2D(tF,vL.xz*.31+vL.y*vec2(.17,.11)).rgb;
+        float g0=c.g-max(c.r,c.b), had=smoothstep(.004,.030,g0); c*=mix(.72+f1.g*.62,.38+f1.r*1.35,had); c*=mix(vec3(.84,.97,1.08),vec3(1.18,1.04,.82),smoothstep(.35,.62,n1)); c*=1.+vQ.w*vec3(.05,.03,.01);
+        c=mix(c,c*vec3(.50,.58,.46),smoothstep(.55+n2*.4,-.05,vL.y)*.8);
+        float ao=smoothstep(.06,.82,a.a)*mix(.62,1.,smoothstep(-.1,.8,vL.y)); vec4 h=heights(vL.xz+n.xz*.6+uSun.xz*uTurn*.95); h.z=max(h.z,heights(vL.xz+n.xz*1.5).z); float cl=drift(vP), v=lit(h,vL,n), nl=saturate(dot(N,uSun)*1.08); vec3 V=normalize(cameraPosition-vP);
+        vec3 E=mix(mix(vec3(.13,.19,.09),vec3(.46,.58,.52),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.95; E+=vec3(.36,.31,.13)*saturate(.6-N.y*.75)*exp(-max(vL.y,0.)*.40)*(.35+.65*cl)*h.z;
+        vec3 r=c*1.22*(vec3(1.,.84,.57)*2.6*nl*v*mix(.32,1.,cl)+E*vec3(.98,1.12,1.32)*ao*mix(.62,1.05,h.z));
+        float fr=pow(1.-saturate(dot(N,V)),3.); r+=mix(vec3(.13,.22,.22),vec3(.17,.24,.08),had)*fr*ao*h.z*(.35+.65*smoothstep(-.2,.6,N.y));
+        r=look(toe(r)); r+=vec3(.95,.62,.20)*(1.-b.a)*(.34+.10*sin(uTime*1.1+vL.x*3.+vL.z));
+        float rim=(texture2D(tM,(vL.xz+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.; r+=lamps(r,vP); vec4 o=done(r,vP,mist(vP,edgeOf(vL.xz,rim))*.75); gl_FragColor=vec4(o.rgb,1.); ${END} }`,
+  });
+}
+
+// Water in the air: threads that tear apart on the way down, white where they strike stone. kind 0 the sheet, 1 foam and rings where it lands, 2 spray.
+function fallMaterial(U, kind) {
+  const K = [
+    [`vec3 p=position*iP.w; vT=uv; vK=k;`, `
+        float s=vT.y*vS, x=vT.x*vS, t=uTime; vec2 w1=vec2(x*1.05+vA*.37,s*.115-t*.52), w2=vec2(x*2.7+vA*.71,s*.21-t*.78); float n1=texture2D(uNoise,w1).g, n2=texture2D(uNoise,w2).b, n3=texture2D(uNoise,vec2(x*.55+vA,s*.05-t*.24)).r;
+        float th=n1*.55+n2*.45, wh=saturate(vK.x); float str=smoothstep(.47,.66,th), rib=smoothstep(.40,.60,n3);
+        float edge=smoothstep(.0,.16+.12*n2,vT.x)*smoothstep(1.,.84-.12*n2,vT.x), head=smoothstep(.0,.9,vT.y);
+        float lit=B*drift(vP); vec3 deep=mix(vec3(.018,.095,.115),vec3(.060,.235,.255),rib), foam=mix(vec3(.30,.44,.48),vec3(1.10,1.06,.94),.22+.78*lit);
+        float f0=saturate(str*(.30+wh*1.0)+wh*wh*.30+smoothstep(.62,.72,n2)*.35); vec3 c=mix(deep*(.55+.9*lit),foam,f0); c+=vec3(1.,.93,.74)*pow(saturate(th*1.5-.10),7.)*lit*.55;
+        float a=edge*head*mix(.80,.97,max(str,wh*.6))*(1.-smoothstep(.55,.0,vK.y)*smoothstep(.62,.40,n2)*.8); a*=mix(1.,smoothstep(.30,.42,th),smoothstep(.55,.95,wh)*.55);`],
+    [`vec2 q=position.xy*2.; vT=q; vK=vec2(0.); vec3 p=vec3(uFoot.x+q.x*2.7,0.,uFoot.y+q.y*2.1+.75)*iP.w; p.y=.05;`, `
+        float r=length(vT), t=uTime; vec2 d=vT/max(r,.01); float n1=texture2D(uNoise,vT*.42*vS*.6+d*(-t*.10)+vA).g, n2=texture2D(uNoise,vT*.95*vS*.6-d*t*.17+vA*2.).b, n=n1*.55+n2*.45;
+        float ring=smoothstep(.80,1.,sin(r*13.-t*4.2+n1*5.))*smoothstep(1.,.45,r)*smoothstep(.15,.5,r); float core=smoothstep(.95,.05,r+(n-.5)*1.1);
+        float f0=saturate(core*core*1.25*smoothstep(.36,.56,n)+smoothstep(.55,.64,n)*smoothstep(1.,.35,r)*.55+ring*.28); float lit=B*drift(vP); vec3 c=mix(vec3(.26,.40,.44),vec3(1.08,1.04,.92),.20+.80*lit); float a=f0*smoothstep(1.,.72,r)*.92;`],
+    [`vec2 q=position.xy*2.; vT=q; float ph=fract(uTime*(.16+.07*iB.x)+iB.x*7.3); vK=vec2(ph,iB.x); vec3 p=vec3(uFoot.x+iB.y*1.5,.12+ph*(1.7+iB.z*.7),uFoot.y+.15+iB.z*.35+ph*.5)*iP.w; float sz=iP.w*(.45+ph*1.35);`, `
+        float r=dot(vT,vT); if(r>1.) discard; float n=texture2D(uNoise,vT*.22+vK.y*3.7+uTime*.02).r*.6+texture2D(uNoise,vT*.55-vK.y*2.1-uTime*.05).g*.4; float lit=B*drift(vP); vec3 c=mix(vec3(.24,.37,.40),vec3(.98,.95,.82),.18+.82*lit); float a=(1.-r)*(1.-r)*smoothstep(.30,.66,n)*smoothstep(0.,.18,vK.x)*smoothstep(1.,.45,vK.x)*.60;`],
+  ][kind];
+  const bill = kind === 2 ? 'vec4 mv=viewMatrix*modelMatrix*vec4(l,1.); vP=(modelMatrix*vec4(l,1.)).xyz; mv.xy+=q*sz; gl_Position=projectionMatrix*mv;' : 'vec4 w=modelMatrix*vec4(l,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;';
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: U,
+    vertexShader: `attribute vec4 iP; attribute vec2 iY; ${kind === 2 ? 'attribute vec3 iB;' : ''} ${kind ? '' : 'attribute vec2 k;'} uniform float uTime; uniform vec2 uFoot; varying vec3 vP; varying vec2 vT,vK,vO; varying float vA,vS;
+      void main(){ ${K[0]} float c=cos(iY.x), s=-sin(iY.x); vec3 l=vec3(c*p.x+s*p.z,p.y+iP.y*${kind ? '0.' : '1.'},-s*p.x+c*p.z)+vec3(iP.x,0.,iP.z); vO=l.xz; vS=iP.w; vA=iP.x*.31+iP.z*.17; ${bill} }`,
+    fragmentShader: `#include <common>
+      ${COMMON} ${PAINT} uniform sampler2D tB; varying vec3 vP; varying vec2 vT,vK,vO; varying float vA,vS;
+      void main(){ float B=mix(.25,1.,texture2D(tB,(clamp(vO,vec2(-51.,-22.),vec2(51.,22.))+vec2(52.,23.))/vec2(104.,46.)).r); ${K[1]}
+        c+=lamps(c,vP); vec4 o=done(c,vP,0.); gl_FragColor=vec4(o.rgb,saturate(a)); ${END} }`,
   });
 }
 
@@ -218,9 +277,9 @@ function moteMaterial(U) {
 export class Wild {
   static async load(n, R, A, q) {
     const L = LOOK[n], k = 'maps/' + L.key, sfx = q.tile || ''; const c = 'clamp';
-    const [buf, g0, g1, g2, rc, rn, wood, fine, cards, b, m, mini] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_fine.webp`, false), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp')]);
-    for (const t of [g0, g1, g2, rc]) t.anisotropy = q.high ? 8 : 2;
-    const w = new Wild(); w.mini = mini; w.build(n, R, parse(buf), { g: [g0, g1, g2], rc, rn, wood, c: cards, b, m }, q); return w;
+    const [buf, g0, g1, g2, rc, rn, xc, xn, wood, fine, cards, b, m, mini] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_great_c${sfx}.webp`, true, c), A.tex(`${k}_great_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_fine.webp`, false), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp')]);
+    for (const t of [g0, g1, g2, rc, xc]) t.anisotropy = q.high ? 8 : 2;
+    const w = new Wild(); w.mini = mini; w.build(n, R, parse(buf), { g: [g0, g1, g2], rc, rn, xc, xn, wood, c: cards, b, m }, q); return w;
   }
   build(n, R, { meta, A }, t, q) {
     const L = this.look = LOOK[n], U = this.U = sharedUniforms(); this.meta = meta; this.n = n; this.q = q; this.wild = true; this.R = R; const aa = q.aa !== false;
@@ -240,14 +299,27 @@ export class Wild {
     if (q.shadow) { d.shadow.mapSize.set(q.shadow, q.shadow); const c = d.shadow.camera; c.left = -21; c.right = 21; c.top = 17; c.bottom = -17; c.near = 1; c.far = 70; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.025; d.shadow.radius = 2; }
     S.add(d, d.target); S.background = new THREE.Color(0.004, 0.010, 0.010); S.environmentIntensity = L.env; this.face(false);
   }
-  // The stones, kind by kind; only those near the eye are handed on, nearest first.
+  // The stones and the great old things, kind by kind; only those near the eye are handed on, nearest first.
   rocks(U, t, A, meta, q, put) {
-    const m = rockMaterial(U, t, q), n = A.rp.n, P = new Float32Array(n * 3), T = new Float32Array(n * 2); for (let i = 0; i < n * 3; i++) P[i] = A.rp.a[i] / 4000; for (let i = 0; i < n * 2; i++) T[i] = A.ru.a[i] / 65535; const W = A.rm.w || 10, D = A.rm.a; this.stones = [];
-    for (const [v0, vn, i0, ni, m0, mn] of meta.stone) {
-      if (!mn) continue; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.subarray(v0 * 3, (v0 + vn) * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(T.subarray(v0 * 2, (v0 + vn) * 2), 2)); g.setIndex(new THREE.BufferAttribute(A.ri.a.slice(i0, i0 + ni), 1));
-      const b = new THREE.InstancedInterleavedBuffer(new Float32Array(mn * 10), 10); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iR', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('iH', new THREE.InterleavedBufferAttribute(b, 2, 8));
-      const L = []; for (let i = 0; i < mn; i++) L.push(D.subarray((m0 + i) * W, (m0 + i + 1) * W)); L.sort((a, c) => a[0] - a[2] - c[0] + c[2]); this.stones.push({ L, b, g, e: put(g, m, 0, 'stone') });
-    }
+    this.stones = []; const lot = (m, p, u, ix, rm, list, div, name) => {
+      const n = p.n, P = new Float32Array(n * 3), T = new Float32Array(n * 2); for (let i = 0; i < n * 3; i++) P[i] = p.a[i] / div; for (let i = 0; i < n * 2; i++) T[i] = u.a[i] / 65535; const W = rm.w || 10, D = rm.a;
+      for (const [v0, vn, i0, ni, m0, mn] of list) {
+        if (!mn) continue; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.subarray(v0 * 3, (v0 + vn) * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(T.subarray(v0 * 2, (v0 + vn) * 2), 2)); g.setIndex(new THREE.BufferAttribute(ix.a.slice(i0, i0 + ni), 1));
+        const b = new THREE.InstancedInterleavedBuffer(new Float32Array(mn * 10), 10); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iR', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('iH', new THREE.InterleavedBufferAttribute(b, 2, 8));
+        const L = []; for (let i = 0; i < mn; i++) L.push(D.subarray((m0 + i) * W, (m0 + i + 1) * W)); L.sort((a, c) => a[0] - a[2] - c[0] + c[2]); this.stones.push({ L, b, g, e: put(g, m, 0, name) });
+      }
+    };
+    lot(rockMaterial(U, t, q), A.rp, A.ru, A.ri, A.rm, meta.stone, 4000, 'stone'); if (A.gp) { lot(greatMaterial(U, t, q), A.gp, A.gu, A.gi, A.gm, meta.great, 3000, 'great'); this.falls(U, t, A, meta, put); }
+  }
+  // Every fall is the same sheet of water, set over its own stone, with foam and spray where it lands.
+  falls(U, t, A, meta, put) {
+    const [, , , , m0, mn] = meta.great[5], W = A.gm.w || 10, L = []; for (let i = 0; i < mn; i++) { const r = A.gm.a.subarray((m0 + i) * W, (m0 + i + 1) * W); L.push([r[0], r[1], r[2], r[4], r[3], r[8]]); }
+    const V = Object.assign({ tB: { value: t.b }, uFoot: { value: new V2(...meta.foot) } }, U), inst = (g, list) => { const a = new Float32Array(list.length * 4), y = new Float32Array(list.length * 2); list.forEach((r, i) => { a.set([r[0], r[1], r[2], r[3]], i * 4); y.set([r[4], r[5]], i * 2); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iY', new THREE.InstancedBufferAttribute(y, 2)); g.instanceCount = list.length; return g; };
+    { const g = new THREE.InstancedBufferGeometry(), n = A.fp.n, P = new Float32Array(n * 3), T = new Float32Array(n * 2), K = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) P[i * 3 + c] = A.fp.a[i * 3 + c] / 3000; T.set([A.fu.a[i * 4], A.fu.a[i * 4 + 1]], i * 2); K.set([A.fu.a[i * 4 + 2], A.fu.a[i * 4 + 3]], i * 2); }
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('k', new THREE.BufferAttribute(K, 2)); g.setIndex(new THREE.BufferAttribute(A.fi.a, 1)); put(inst(g, L), fallMaterial(V, 0), 7, 'fall'); }
+    const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+    put(inst(quad(), L), fallMaterial(V, 1), 6, 'foam'); const S = [], B = [], h = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }; L.forEach((r, j) => { for (let i = 0; i < 7; i++) { S.push(r); B.push(h(j * 7 + i, 1), h(j * 7 + i, 2) * 2 - 1, h(j * 7 + i, 3) * 2 - 1); } });
+    const g = inst(quad(), S); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 3)); put(g, fallMaterial(V, 2), 9, 'spray');
   }
   cull(x, z) {
     const s = this.back ? -1 : 1; x *= s; z *= s; if (this.cx !== undefined && this.cs === s && Math.abs(x - this.cx) + Math.abs(z - this.cz) < 1.5) return; this.cx = x; this.cz = z; this.cs = s; const R = this.reach || 27;

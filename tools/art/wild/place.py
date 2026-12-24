@@ -28,13 +28,35 @@ NEARSIDE = np.clip(NEARSIDE * 1.6 - 0.3, 0, 1) * OUT; FARSIDE = OUT * (1 - NEARS
 def hmax(x, z): return np.clip(samp(BEHIND, x, z) / 0.92 + 0.30, 0.42, 9.0)
 
 
+# the great old things, one by one (great.py sculpts them): shape (0 elder, 1 twins, 2 stump, 3 log, 4 knot, 5 the step of a fall), x, z, turn, size, height of its foot
+GREAT = [(0, -20.4, -18.3, 0.5, 1.0, 0.0), (1, -8.8, -18.2, 0.2, 0.95, 0.0), (0, 10.2, -18.7, -1.1, 1.05, 0.0), (1, 21.8, -18.0, -0.5, 1.0, 0.0), (0, -41.6, -12.2, 2.4, 1.0, 0.0), (1, 32.6, -11.6, 1.0, 0.95, 0.0), (0, 45.2, -11.2, -2.3, 0.95, 0.0),
+         (2, -15.8, -7.75, 0.3, 0.74, 0.0), (4, -7.0, -8.75, 1.2, 0.70, 0.0), (4, 9.2, -8.4, 2.6, 0.66, 0.0), (2, 17.2, -7.7, 2.2, 0.72, 0.0), (4, -27.3, -8.6, -0.6, 0.78, 0.0),
+         (3, -16.6, 7.75, 0.12, 0.78, 0.0), (4, -8.2, 8.9, 0.4, 0.66, 0.0), (2, 14.6, 8.0, 1.0, 0.72, 0.0), (3, 8.1, 8.95, 2.95, 0.62, 0.0),
+         (5, 1.55, -20.3, 0.42, 1.0, 0.0), (5, 4.55, -8.0, 1.25, 0.46, 0.0), (5, 4.45, 8.35, 1.15, 0.36, 0.0), (5, -1.85, 20.2, 0.30, 0.86, -3.72)]
+ROOM = (2.5, 2.7, 1.7, 0, 1.6, 0)   # how far round each no other stone stands, at size 1
+
+
+def room(x, z, pad=0.0):
+    """For any points: how deep inside the room of a great thing (over 0: inside), and the height its foot asks of the ground there."""
+    x, z = np.asarray(x, np.float64), np.asarray(z, np.float64); D = np.full(np.broadcast(x, z).shape, -99.0); Y = np.zeros(D.shape); W = np.zeros(D.shape)
+    for s, a, b, yaw, k, y in GREAT:
+        dx, dz = (x - a) / k, (z - b) / k; c, n = math.cos(yaw), math.sin(yaw); u, v = c * dx + n * dz, -n * dx + c * dz   # its own axes: u across, v toward where a fall runs
+        if s == 3: d = 1.35 - np.hypot(u - np.clip(u, -3.3, 3.9), v)
+        elif s == 5: d = np.minimum(4.3 - np.abs(u), np.minimum(v + 3.7, 2.3 - v))
+        else: d = ROOM[s] - np.hypot(u, v)
+        w = sstep(-1.5, 0.1, d); t = np.full(D.shape, y); 
+        if s == 5: t = np.where(np.abs(u) < 1.9, y + k * (3.9 * sstep(-2.2, -3.2, v)), y + k * 1.2 * sstep(1.0, -2.5, v)); t = np.where(y < -1, np.where(v < -1.2, -0.10, t), t)
+        Y = np.where(w > W, t, Y); W = np.maximum(W, w); D = np.maximum(D, d * k + pad)
+    return D, Y, W
+
+
 def land(x, z):
     """Height of the ground outside the walkable part (inside it: zero)."""
     x, z = np.asarray(x, np.float64), np.asarray(z, np.float64); sh = x.shape; x, z = np.atleast_1d(x).ravel(), np.atleast_1d(z).ravel(); f = free_at(x, z); n = fbm(x, z, 0.35, 4, 5) - 0.5; far = samp(FARSIDE, x, z); near = samp(NEARSIDE, x, z); d = np.maximum(0, -f)
     isl = 1.15 * sstep(0.3, 2.6, d) * np.minimum(1, hmax(x, z) / 3.0) + n * 0.5 * sstep(0.5, 2, d)
     up = 0.8 * sstep(0.2, 2.0, d) + np.maximum(0, d - 1.6) * 0.42 + n * 1.6 * sstep(1, 5, d); up = np.minimum(up, 6 + n * 3)
     dn = 0.25 * sstep(0.2, 1.2, d) * (0.6 + n) - 3.1 * sstep(1.9 + n * 1.4, 4.4 + n * 2, d) - 1.6 * sstep(5, 14, d)
-    h = isl * (1 - np.maximum(far, near)) + up * far + dn * near; h = np.where(d > 0, h + 0.06 * sstep(0.02, 0.25, d) * sstep(1.8, 1.0, d), 0); return h.reshape(sh) if sh else float(h[0])
+    h = isl * (1 - np.maximum(far, near)) + up * far + dn * near; h = np.where(d > 0, h + 0.06 * sstep(0.02, 0.25, d) * sstep(1.8, 1.0, d), 0); _, y0, w = room(x, z); h = np.where(d > 0, h * (1 - w) + y0 * w, h); return h.reshape(sh) if sh else float(h[0])
 
 
 def pick(cond, r, seed, score=None):
@@ -88,7 +110,8 @@ def rocks(seed=7, box=(-58, 58, -27, 27)):
         s = g.uniform(0.28, 0.75) * (1 if f < 0.1 else 0.7); return dict(k=4, s=int(g.integers(10)), x=x, z=z, y=-0.08 * s, yaw=g.uniform(0, 6.28), sx=s * g.uniform(0.9, 1.4), sy=s * g.uniform(0.8, 1.2), sz=s * g.uniform(0.6, 0.95), lean=0, f=f)
     put(pick(inb & (FREE < 0.22) & (FREE > -0.55), 0.95, seed + 4), foot)
     for q in L: q['s'] %= NV[q['k']]
-    return L
+    D = room(np.array([q['x'] for q in L]), np.array([q['z'] for q in L]))[0]; L = [q for q, d in zip(L, D) if d < (-0.28 * min(q['sx'], q['sy']) if q['k'] != 4 else 0.75)]
+    return L + [dict(k=5, s=s, x=x, z=z, y=y, yaw=a, sx=k, sy=k, sz=k, lean=0.0, f=float(free_at(x, z))) for s, x, z, a, k, y in GREAT]
 
 
 # plants that stand on their own and move in the wind. kind: crown, palm, bush, teal, fern, taro. s: size; k: how much light reaches them
@@ -103,7 +126,7 @@ def tops(L, S):
     """Height of the highest thing at every cell, and how steep it is there."""
     H = land(XX, ZZ).astype(np.float32); w, h = XX.shape[1], XX.shape[0]
     for q in L:
-        V = S[(q['k'], q['s'])][0][::7]; c, s = math.cos(-q['yaw']), math.sin(-q['yaw']); x, y, z = V[:, 0] * q['sx'], V[:, 1] * q['sy'], V[:, 2]; x = x - q['lean'] * z * q['sz']; X, Y, Z = c * x - s * y + q['x'], s * x + c * y - q['z'], z * q['sz'] + q['y']; i, j = np.floor((X - BX[0]) * RES).astype(int), np.floor((-Y - BX[2]) * RES).astype(int); k = (i >= 0) & (j >= 0) & (i < w) & (j < h); np.maximum.at(H, (j[k], i[k]), Z[k])
+        V = S[(q['k'], q['s'])][0]; V = V[::7] if q['k'] < 5 else V[(V[:, 2] * q['sz'] + q['y'] < 5.2)][::3]; c, s = math.cos(-q['yaw']), math.sin(-q['yaw']); x, y, z = V[:, 0] * q['sx'], V[:, 1] * q['sy'], V[:, 2]; x = x - q['lean'] * z * q['sz']; X, Y, Z = c * x - s * y + q['x'], s * x + c * y - q['z'], z * q['sz'] + q['y']; i, j = np.floor((X - BX[0]) * RES).astype(int), np.floor((-Y - BX[2]) * RES).astype(int); k = (i >= 0) & (j >= 0) & (i < w) & (j < h); np.maximum.at(H, (j[k], i[k]), Z[k])
     m = ndi.minimum_filter(H, 3); return H, ndi.maximum_filter(H, 3) - m
 
 
@@ -164,6 +187,19 @@ def plants(L, S, seed=21, box=(-63, 63, -33, 33)):
     for x, z in pick(inb & (NEARSIDE > 0.6) & (FREE < -3.2) & (FREE > -7), 1.7, seed + 8): q = g.random(); add('fern' if q < .3 else 'bush' if q < .6 else 'teal', x, z, float(top(x, z)) - 0.1, g.uniform(0.9, 1.5), 0.8)
     for x, z in pick(inb & (NEARSIDE > 0.5) & (FREE < -3.9), lambda x, z: 1.75 + 0.05 * min(12, -float(free_at(x, z))), seed + 9):
         q = g.uniform(1.0, 1.65); palm = g.random() < 0.13; y = float(land(x, z)) + g.uniform(0.7, 2.0); top_ = float(hmax(x, z)) * 0.8 - 1.65 * q; add('palm' if palm else 'crown', x, z, min(y, top_), q, 0.8)
+    # room for the great old things: nothing grows through a trunk or stands in a fall; ferns gather in the forks of the roots, leaves far up at the ends of the limbs
+    D = room(np.array([q['x'] for q in P]), np.array([q['z'] for q in P]))[0]; P = [q for q, d in zip(P, D) if d < (-0.7 if q['kind'] in ('crown', 'palm') else 0.0)]; D = room(np.array([q['x'] for q in T]), np.array([q['z'] for q in T]))[0]; T = [q for q, d in zip(T, D) if d < -0.9]
+    for s, x, z, yaw, k, y in GREAT:
+        if s in (0, 1):
+            for a in g.uniform(0, 6.28, 1) + np.arange(4) * 1.57: r = g.uniform(2.0, 3.4) * k; add('crown', x + math.cos(a) * r, z + math.sin(a) * r, y + g.uniform(7.4, 9.0), g.uniform(1.25, 1.6), 1.0)
+        n = (9, 9, 6, 5, 7, 0)[s]
+        for a in g.uniform(0, 6.28, 1) + np.arange(n) * 6.28 / max(1, n):
+            r = {0: 2.35, 1: 2.4, 2: 1.75, 3: 1.5, 4: 1.9}[s] * k * g.uniform(0.95, 1.35); u, v = x + math.cos(a) * r, z + math.sin(a) * r; f = float(free_at(u, v)); h = float(hmax(u, v))
+            if f > 0.12 or float(samp(WET, u, v)) > 0.1: continue
+            q = g.random(); add('fern' if q < .62 else 'taro' if q < .8 else 'caps', u, v, float(top(u, v)) * 0.75 - 0.05, min(1.15, 0.35 + h * 0.2) * g.uniform(0.7, 1.05) if q < .8 else g.uniform(0.9, 1.4))
+        if s == 5 and y > -1:
+            for sg in (-1, 1):
+                for m in range(3 if k > 0.8 else 2): c, n_ = math.cos(yaw), math.sin(yaw); uu, vv = sg * g.uniform(2.2, 3.9) * k, g.uniform(0.2, 2.1) * k; u, v = x + c * uu - n_ * vv, z + n_ * uu + c * vv; add(('fern', 'taro', 'fern')[m], u, v, float(top(u, v)) - 0.08, g.uniform(0.6, 0.95) * (0.45 + 0.55 * k))
     return P, T
 
 
@@ -171,7 +207,7 @@ def creep(L, S, seed=77):
     """Old roots that climb down off the stones and run along the foot of the wall: [(points in the game's axes, radii)]."""
     TOP, _ = tops(L, S); g = np.random.default_rng(seed); out = []; f = lambda p: float(free_at(np.array(p[0]), np.array(p[1])))
     for x, z in pick((FREE < -0.7) & (FREE > -1.6) & (TOP > 0.7) & (TOP < 3.4) & (np.abs(XX) < 50) & (np.abs(ZZ) < 20), 4.6, seed):
-        if g.random() < 0.35: continue
+        if g.random() < 0.35 or room(x, z)[0] > -1.2: continue
         p = np.array([x, z]); sd = 1 if g.random() < 0.5 else -1; r0 = g.uniform(0.15, 0.30); P = [p.copy()]; ln = g.uniform(3.2, 6.0); st = 0.16; ph = g.uniform(0, 6)
         for k in range(int(ln / st)):
             v = f(p); gr = grad(np.array(p[0]), np.array(p[1])); gr = gr / (np.linalg.norm(gr) + 1e-6); tn = np.array([-gr[1], gr[0]]) * sd; w = float(sstep(-0.55, 0.05, v)); d = gr * (1 - w) * 0.9 + tn * (0.35 + w) - gr * max(0, v - 0.12) * 2.2 + tn[::-1] * np.array([1, -1]) * math.sin(k * 0.33 + ph) * 0.22; p = p + d / (np.linalg.norm(d) + 1e-6) * st; P.append(p.copy())
