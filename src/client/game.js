@@ -69,7 +69,7 @@ export class Match {
       if (this.net) { this.net.pump(this, dt); n = this.net.steps; if (this.net.steps) this.acc = this.net.frac; this.al = this.net.frac; }
       else { while (this.acc >= DT && n < 6) { this.acc -= DT; n++; this.once(); } if (n === 6) this.acc = 0; this.al = this.acc / DT; }
     }
-    this.view.frame(this.paused ? 0 : dt * slow, Math.min(1, this.al)); this.ov.frame(this.view, dt, { names: this.names, me: 'You', say: this.bub });
+    this.view.frame(this.paused ? 0 : dt * slow, Math.min(1, this.al)); this.ov.frame(this.view, dt, { names: this.names, me: 'You', say: this.bub, off: this.done });
     for (const k in this.bub) if ((this.bub[k].t -= dt) <= 0) delete this.bub[k];
     if (this.panels.name) this.panels.frame(dt); else this.hud.frame(dt);
     if (end && this.endT > 3.1 && !this.done) { this.done = 1; if (this.panels.name) this.panels.close(); this.app.ended(this); }

@@ -170,7 +170,7 @@ export class View {
       e.o.position.set(x, gy + h, y); e.o.rotation.y = e.a; e.o.scale.set(s, s, s);
       if (e.dead) { e.dead += dt; if (e.dead > e.deadT * 0.5) e.u.uGone.value = Math.min(1, (e.dead - e.deadT * 0.5) / (e.deadT * 0.5)); e.o.castShadow = e.u.uGone.value < 0.5 && this.q.shadow > 0; if (e.dead > e.deadT) e.o.visible = false; }
       this.state(e, u, dt);
-      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); }
+      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; this.snd({ k: 'step', u: u.id, g: Math.abs(y) < 5.6 || this.map === 'lanterndeep' ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
       this.look1(e, u, dt, x, y, h, s);
     }
     // the fallen

@@ -53,6 +53,7 @@ export class Overlay {
   }
   // ---- each picture
   frame(v, dt, opt = {}) {
+    if (opt.off) { this.n = 0; return; }
     this.n = 0; const S = v.S, s = this.s, w = this.w, h = this.h, my = v.my, out = {};
     for (const e of v.ents.values()) {
       const u = e.un; if (!u || !e.on || e.fade < 0.2 || e.dead || u.dead) continue; const hero = e.k === K.HERO, build = e.k === K.TOWER || e.k === K.CORE; if (e.k === K.PET && e.n === 'greg') continue;

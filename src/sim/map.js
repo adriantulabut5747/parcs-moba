@@ -1,7 +1,7 @@
 // The three maps: where you can walk, where the brush is, where everything stands. All three keep the same bones (one lane,
 // two towers and a core a side, a jungle above and below, a pit in each half of the river), so a match is fair on any of them;
 // the paths, brush and camps differ. Everything is turned half way round for the other side: (x, y) becomes (-x, -y).
-import { clamp } from './math.js';
+import { clamp, len } from './math.js';
 
 export const W = 104; // the world's size, in units
 export const H = 46;
@@ -185,7 +185,7 @@ export function path(m, x0, y0, x1, y1) {
     for (let j = bj - 3; j <= bj + 3; j++)
       for (let i = bi - 3; i <= bi + 3; i++) {
         if (i < 0 || j < 0 || i >= NW || j >= NH || !c[j * NW + i]) continue;
-        const d = (i - bi) ** 2 + (j - bj) ** 2;
+        const d = (i - bi) * (i - bi) + (j - bj) * (j - bj);
         if (d < best) {
           best = d;
           at = j * NW + i;
@@ -200,7 +200,7 @@ export function path(m, x0, y0, x1, y1) {
   const from = new Int32Array(NW * NH).fill(-1);
   const bx = b % NW;
   const by = (b / NW) | 0;
-  const h = (n) => Math.hypot((n % NW) - bx, ((n / NW) | 0) - by);
+  const h = (n) => len((n % NW) - bx, ((n / NW) | 0) - by);
   const heap = [[h(a), a]];
   g[a] = 0;
   const up = (e) => {
@@ -257,7 +257,7 @@ export function path(m, x0, y0, x1, y1) {
   pts.reverse();
   // Pull the string tight: skip corners you can see past.
   const see = (ax, ay, cx, cy) => {
-    const l = Math.hypot(cx - ax, cy - ay);
+    const l = len(cx - ax, cy - ay);
     for (let s = 0.5; s < l; s += 0.5) if (room(m, ax + ((cx - ax) * s) / l, ay + ((cy - ay) * s) / l) < 0.62) return false;
     return true;
   };
