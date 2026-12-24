@@ -39,7 +39,7 @@ if __name__ == '__main__':
     part = sys.argv[1]; spp = int(sys.argv[2]) if len(sys.argv) > 2 else 16; ppu = float(sys.argv[3]) if len(sys.argv) > 3 else 44; sc = reset(spp)
     if part == 'ground':
         W = full(part); sky(k=0.9); sun(3.2); say('stood'); see(W['grove'], False); see(W['stand'], False); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
-        only = os.environ.get('ONLY'); T = tiles(REG[part]); print(len(T), 'pieces')
+        sc.render.use_persistent_data = True; only = os.environ.get('ONLY'); T = tiles(REG[part])[::-1 if os.environ.get('REV') else 1]; print(len(T), 'pieces')
         for a, b, r, f in T:
             p = '%s/%s_%d_%d.png' % (OUT, part, a, b)
             if (only and '%d_%d' % (a, b) not in only.split(',')) or (os.path.exists(p) and not only): continue

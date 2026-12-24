@@ -198,7 +198,8 @@ function airMaterial(U, kind) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: kind === 'ray' ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: Object.assign({}, U),
     vertexShader: `attribute vec4 iA; attribute vec3 iB; uniform float uTime; varying vec2 vT; varying vec3 vP; varying float vA,vS; void main(){ vS=0.; ${K[0]} vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `#include <common>
-      ${COMMON} ${PAINT} varying vec2 vT; varying vec3 vP; varying float vA,vS; void main(){ ${K[1]} vec4 o=done(c,vP,0.); gl_FragColor=vec4(o.rgb,a*fow(vP)); ${END} }`,
+      ${COMMON} ${PAINT} varying vec2 vT; varying vec3 vP; varying float vA,vS; void main(){ ${K[1]} vec4 o=done(c,vP,0.);
+${kind === 'ray' ? '#ifndef TONE_MAPPING\n o.rgb=c*c*.62;\n#endif\n' : ''} gl_FragColor=vec4(o.rgb,a*fow(vP)); ${END} }`,
   });
 }
 function moteMaterial(U) {

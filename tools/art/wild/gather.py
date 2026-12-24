@@ -53,11 +53,15 @@ def ground(a):
     i, w, sfx = a; A, m = flat('ground', w, PIECE[i]); C = bleed(A) if (A[..., 3] < 0.99).any() else A[..., :3]; return 'land%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_land%d%s.webp' % (i, sfx), 80), float((~m).mean())
 
 
+# the blue-leaved bush reads best as a quiet guest among the greens
+TINT = {('teal', 0): (1.36, 1.06, .62), ('teal', 1): (1.12, 1.03, .84)}
+
+
 def cards(ppu=88.0):
     """Cuts every plant out, packs them on one sheet, twice: large and small."""
     import glob; L = []
     for p in sorted(glob.glob(IN + '/plant_*.png')):
-        k, v = os.path.basename(p)[6:-4].rsplit('_', 1); im = np.asarray(Image.open(p).convert('RGBA'), np.float32) / 255; H, W = im.shape[:2]; ys, xs = np.nonzero(im[..., 3] > 0.05); x0, x1, y0, y1 = max(0, xs.min() - 3), min(W, xs.max() + 4), max(0, ys.min() - 3), min(H, ys.max() + 4); L.append((k, int(v), im[y0:y1, x0:x1], [(x0 - W / 2) / ppu, (x1 - W / 2) / ppu, (H / 2 - y1) / ppu, (H / 2 - y0) / ppu]))
+        k, v = os.path.basename(p)[6:-4].rsplit('_', 1); im = np.array(Image.open(p).convert('RGBA'), np.float32) / 255; im[..., :3] = np.clip(im[..., :3] * TINT.get((k, int(v) % 2), (1, 1, 1)), 0, 1); H, W = im.shape[:2]; ys, xs = np.nonzero(im[..., 3] > 0.05); x0, x1, y0, y1 = max(0, xs.min() - 3), min(W, xs.max() + 4), max(0, ys.min() - 3), min(H, ys.max() + 4); L.append((k, int(v), im[y0:y1, x0:x1], [(x0 - W / 2) / ppu, (x1 - W / 2) / ppu, (H / 2 - y1) / ppu, (H / 2 - y0) / ppu]))
     S = {}; info = {}
     for size, sc, sfx in ((2048, 1.0, ''), (1024, 0.5, '_m')):
         # shelves, tallest first
