@@ -1,6 +1,6 @@
 """Where the rocks of the wild map lie, and the land under them. Pure sums: no Blender here."""
 import math, numpy as np
-from lay import free_at, fbm, sstep, CAMF, MAP, RIVER, seg
+from lay import Fields, free_at, fbm, sstep, CAMF, MAP, RIVER, seg
 from scipy import ndimage as ndi
 
 BX = (-66.0, 66.0, -34.0, 34.0); RES = 4
@@ -33,7 +33,7 @@ def land(x, z):
     x, z = np.asarray(x, np.float64), np.asarray(z, np.float64); sh = x.shape; x, z = np.atleast_1d(x).ravel(), np.atleast_1d(z).ravel(); f = free_at(x, z); n = fbm(x, z, 0.35, 4, 5) - 0.5; far = samp(FARSIDE, x, z); near = samp(NEARSIDE, x, z); d = np.maximum(0, -f)
     isl = 1.15 * sstep(0.3, 2.6, d) * np.minimum(1, hmax(x, z) / 3.0) + n * 0.5 * sstep(0.5, 2, d)
     up = 0.8 * sstep(0.2, 2.0, d) + np.maximum(0, d - 1.6) * 0.42 + n * 1.6 * sstep(1, 5, d); up = np.minimum(up, 6 + n * 3)
-    dn = 0.25 * sstep(0.2, 1.2, d) * (0.6 + n) - 9.5 * sstep(2.0 + n * 1.6, 5.0 + n * 2, d) - 1.2 * sstep(5, 14, d)
+    dn = 0.25 * sstep(0.2, 1.2, d) * (0.6 + n) - 3.1 * sstep(1.9 + n * 1.4, 4.4 + n * 2, d) - 1.6 * sstep(5, 14, d)
     h = isl * (1 - np.maximum(far, near)) + up * far + dn * near; h = np.where(d > 0, h + 0.06 * sstep(0.02, 0.25, d) * sstep(1.8, 1.0, d), 0); return h.reshape(sh) if sh else float(h[0])
 
 
@@ -92,8 +92,11 @@ def rocks(seed=7, box=(-58, 58, -27, 27)):
 
 
 # plants that stand on their own and move in the wind. kind: crown, palm, bush, teal, fern, taro. s: size; k: how much light reaches them
-VAR = dict(crown=6, palm=3, bush=4, teal=4, fern=4, taro=4)
-SIZE = dict(crown=(1.55, 1.9), palm=(1.7, 1.5), bush=(0.95, 0.95), teal=(0.95, 0.95), fern=(0.95, 0.85), taro=(0.85, 0.95))   # reach out, reach up at s = 1
+VAR = dict(crown=6, palm=3, bush=4, teal=4, fern=4, taro=4, vine=3, bloom=4, caps=3, lily=2)
+SIZE = dict(crown=(1.55, 1.9), palm=(1.7, 1.5), bush=(0.95, 0.95), teal=(0.95, 0.95), fern=(0.95, 0.85), taro=(0.85, 0.95), vine=(0.8, 0.3), bloom=(0.5, 0.6), caps=(0.4, 0.4), lily=(0.8, 0.1))   # reach out, reach up at s = 1
+
+
+WET = Fields(RES, BX).water   # over 0 where the stream runs
 
 
 def tops(L, S):
@@ -104,7 +107,7 @@ def tops(L, S):
     m = ndi.minimum_filter(H, 3); return H, ndi.maximum_filter(H, 3) - m
 
 
-def plants(L, S, seed=21, box=(-58, 58, -31, 31)):
+def plants(L, S, seed=21, box=(-63, 63, -33, 33)):
     TOP, STEEP = tops(L, S); top = lambda x, z: samp(TOP, x, z, 0); flat = STEEP < 1.5
     g = np.random.default_rng(seed); P, T = [], []; inb = (XX > box[0]) & (XX < box[1]) & (ZZ > box[2]) & (ZZ < box[3])
     def add(kind, x, z, y, s, k=1.0): P.append(dict(kind=kind, v=int(g.integers(VAR[kind])), x=x, z=z, y=y, s=s, k=k, hue=g.normal(0, 1)))
@@ -114,6 +117,9 @@ def plants(L, S, seed=21, box=(-58, 58, -31, 31)):
         a0 = g.uniform(0, 6.28)
         for i in range(n):
             a = a0 + 6.28 * i / max(1, n - 1); q = 0 if i == 0 else s * g.uniform(0.75, 1.1); add('crown', top[0] + math.cos(a) * q, top[1] + math.sin(a) * q, top[2] - (0.15 if i == 0 else g.uniform(0.35, 0.85) * s), s * (1.0 if i == 0 else g.uniform(0.62, 0.9)), k)
+    def drift(x, z, lo=0.455):   # leaves gather in groups of a kind, a big one with small ones round it, and leave stone bare between
+        n = float(fbm(np.array(x), np.array(z), 0.36, 2, 91)); q = float(fbm(np.array(x), np.array(z), 0.20, 2, 92)) + g.normal(0, 0.035)
+        return (None, 0) if n < lo else ('teal' if q < 0.44 else 'bush' if q < 0.51 else 'fern' if q < 0.585 else 'taro', 0.72 + min(1.0, (n - lo) / 0.16) * 0.62)
     # the back wall: great old trees with roots over the rock, then roof after roof of leaves
     for x, z in pick(inb & (FARSIDE > 0.6) & (FREE < -2.4) & (FREE > -5.0), 4.6, seed + 1): y = float(land(x, z)); tree(x, z, y - 0.2, g.uniform(4.2, 6.4), g.uniform(0.34, 0.58), g.uniform(1.0, 1.35), int(g.integers(4, 7)), int(g.integers(4, 7)))
     for x, z in pick(inb & (FARSIDE > 0.6) & (FREE < -5.2) & (FREE > -17), lambda x, z: 2.7, seed + 2): d = -float(free_at(x, z)); y = float(land(x, z)); add('crown' if g.random() < 0.86 else 'palm', x, z, y + g.uniform(1.6, 3.6) + 0.1 * d, g.uniform(1.0, 1.6), 0.95)
@@ -127,18 +133,50 @@ def plants(L, S, seed=21, box=(-58, 58, -31, 31)):
         h = float(hmax(x, z)); y = float(land(x, z)); t = float(top(x, z)); H = max(t + 0.9, min(4.0, h * 0.85)); tree(x, z, y - 0.15, H - y, g.uniform(0.17, 0.25), min(1.15, 0.30 * h) * g.uniform(0.8, 1.0), int(g.integers(4, 6)), 3, palm=g.random() < 0.25)
     for x, z in pick(isl & (FREE < -0.55) & flat, 0.98, seed + 5):
         h = float(hmax(x, z)); t = float(top(x, z)); q = g.random(); s = min(1.25, max(0.42, h * 0.5)) * g.uniform(0.6, 1.0)
-        if g.random() < 0.18 or t > h + 0.7: continue
-        add('bush' if q < .26 else 'teal' if q < .5 else 'fern' if q < .82 else 'taro', x, z, t - 0.12 * s, s)
+        kd, m = drift(x, z)
+        if kd is None or t > h + 0.7: continue
+        s = min(1.3, s * m); add(kd, x, z, t - 0.10 * s, s)
     # low growth along every wall's foot, in drifts
     for x, z in pick(inb & (FREE < -0.12) & (FREE > -0.8), 0.82, seed + 6):
         n = float(fbm(np.array(x), np.array(z), 0.42, 3, 33)); h = float(hmax(x, z))
         if n < 0.45 or g.random() < 0.22: continue
         q = float(fbm(np.array(x), np.array(z), 0.3, 2, 47)); add('fern' if q < 0.44 else 'taro' if q < 0.52 else 'teal' if q < 0.60 else 'bush', x, z, -0.03, min(0.95, 0.34 + h * 0.24) * g.uniform(0.6, 1.0))
+    # the back wall has no gaps: leaves fill every hollow between the stones
+    for x, z in pick(inb & (FARSIDE > 0.6) & (FREE < -1.7) & (FREE > -6.5) & (TOP < 2.6), 1.7, seed + 14): add('crown' if g.random() < 0.6 else 'bush', x, z, float(top(x, z)) + g.uniform(0.0, 0.7), g.uniform(0.8, 1.25), 0.9)
+    # creepers let down where a stone breaks off toward the eye
+    ex, ez = -CAMF * 0.55; fall = TOP - samp(TOP, (XX + ex).ravel(), (ZZ + ez).ravel(), 0).reshape(XX.shape)
+    for x, z in pick(inb & (fall > 1.15) & (FREE < -0.3) & (FREE > -4.5) & (TOP > 1.2) & (samp(TOP, (XX - ex * .6).ravel(), (ZZ - ez * .6).ravel(), 0).reshape(XX.shape) > TOP - 0.35), 1.9, seed + 11, fall):
+        if g.random() < 0.40: continue
+        y = float(top(x, z)); add('vine', x - CAMF[0] * 0.10, z - CAMF[1] * 0.10, y - 0.02, float(np.clip(min(y, float(samp(fall, x, z, 0)) + 0.4) / 2.0, 0.5, 1.25)) * g.uniform(0.75, 1.0))
+    # flowers and mushrooms in drifts at the foot of the walls, a few on the green
+    for x, z in pick(inb & (FREE < 0.35) & (FREE > -0.5), 0.72, seed + 12):
+        n = float(fbm(np.array(x), np.array(z), 0.30, 2, 57)); w = float(samp(WET, x, z))
+        if n < 0.53 or w > -0.5 or g.random() < 0.25: continue
+        q = float(fbm(np.array(x), np.array(z), 0.16, 2, 58)); P.append(dict(kind='bloom', v=int((0, 2) [int(g.integers(2))] if q < 0.52 else 1 if q < 0.60 else 3), x=x, z=z, y=-0.02, s=g.uniform(0.62, 1.05), k=1.0, hue=g.normal(0, 0.4)))
+    for x, z in pick(inb & (FREE < 0.12) & (FREE > -0.45), 2.6, seed + 13):
+        if g.random() < 0.45 or float(samp(WET, x, z)) > -0.4: continue
+        P.append(dict(kind='caps', v=int(g.integers(3)), x=x, z=z, y=-0.03, s=g.uniform(0.8, 1.35), k=1.0, hue=g.normal(0, 0.4)))
+    for x, z in pick(inb & (WET > 0.35) & (FREE < 2.2) & (np.abs(ZZ) > 8.5) & (FREE > 0.2), 1.9, seed + 15): P.append(dict(kind='lily', v=int(g.integers(2)), x=x, z=z, y=0.02, s=g.uniform(0.7, 1.05), k=1.0, hue=g.normal(0, 0.3)))
     # the side by the eye: low things on the lip, more hanging down the cliff, the roof of the forest far below
-    for x, z in pick(inb & (NEARSIDE > 0.6) & (FREE < -0.9) & (FREE > -3.2), 1.3, seed + 7): h = float(hmax(x, z)); q = g.random(); add('fern' if q < .35 else 'bush' if q < .6 else 'teal' if q < .85 else 'taro', x, z, float(top(x, z)) - 0.05, min(1.1, 0.3 + h * 0.3) * g.uniform(0.65, 1.0))
+    for x, z in pick(inb & (NEARSIDE > 0.6) & (FREE < -0.9) & (FREE > -3.2), 1.1, seed + 7):
+        h = float(hmax(x, z)); kd, m = drift(x, z, 0.44)
+        if kd: add(kd, x, z, float(top(x, z)) - 0.05, min(1.25, min(1.1, 0.3 + h * 0.3) * g.uniform(0.75, 1.0) * m))
     for x, z in pick(inb & (NEARSIDE > 0.6) & (FREE < -3.2) & (FREE > -7), 1.7, seed + 8): q = g.random(); add('fern' if q < .3 else 'bush' if q < .6 else 'teal', x, z, float(top(x, z)) - 0.1, g.uniform(0.9, 1.5), 0.8)
-    for x, z in pick(inb & (NEARSIDE > 0.5) & (FREE < -5.5), 2.5, seed + 9): d = -float(free_at(x, z)); add('crown' if g.random() < 0.85 else 'palm', x, z, float(land(x, z)) + g.uniform(1.2, 3.0) - 0.05 * d, g.uniform(1.1, 1.7), 0.6)
+    for x, z in pick(inb & (NEARSIDE > 0.5) & (FREE < -3.9), lambda x, z: 1.75 + 0.05 * min(12, -float(free_at(x, z))), seed + 9):
+        q = g.uniform(1.0, 1.65); palm = g.random() < 0.13; y = float(land(x, z)) + g.uniform(0.7, 2.0); top_ = float(hmax(x, z)) * 0.8 - 1.65 * q; add('palm' if palm else 'crown', x, z, min(y, top_), q, 0.8)
     return P, T
+
+
+def creep(L, S, seed=77):
+    """Old roots that climb down off the stones and run along the foot of the wall: [(points in the game's axes, radii)]."""
+    TOP, _ = tops(L, S); g = np.random.default_rng(seed); out = []; f = lambda p: float(free_at(np.array(p[0]), np.array(p[1])))
+    for x, z in pick((FREE < -0.7) & (FREE > -1.6) & (TOP > 0.7) & (TOP < 3.4) & (np.abs(XX) < 50) & (np.abs(ZZ) < 20), 4.6, seed):
+        if g.random() < 0.35: continue
+        p = np.array([x, z]); sd = 1 if g.random() < 0.5 else -1; r0 = g.uniform(0.15, 0.30); P = [p.copy()]; ln = g.uniform(3.2, 6.0); st = 0.16; ph = g.uniform(0, 6)
+        for k in range(int(ln / st)):
+            v = f(p); gr = grad(np.array(p[0]), np.array(p[1])); gr = gr / (np.linalg.norm(gr) + 1e-6); tn = np.array([-gr[1], gr[0]]) * sd; w = float(sstep(-0.55, 0.05, v)); d = gr * (1 - w) * 0.9 + tn * (0.35 + w) - gr * max(0, v - 0.12) * 2.2 + tn[::-1] * np.array([1, -1]) * math.sin(k * 0.33 + ph) * 0.22; p = p + d / (np.linalg.norm(d) + 1e-6) * st; P.append(p.copy())
+        P = np.array(P); t = np.linspace(0, 1, len(P)); R = r0 * (1 - 0.72 * t ** 1.3); fr = free_at(P[:, 0], P[:, 1]); y = np.where(fr < -0.05, np.maximum(samp(TOP, P[:, 0], P[:, 1]), 0), 0); y = np.maximum(ndi.maximum_filter1d(y, 3), 0); y = ndi.gaussian_filter1d(y, 1.6) + R * 0.35 + 0.05 * np.sin(t * 17 + ph) * (y < 0.2); y[-3:] -= np.array([0.02, 0.07, 0.14]); y[:5] -= np.array([0.62, 0.40, 0.22, 0.10, 0.03]); i = np.unique(np.round(np.linspace(0, len(P) - 1, 13)).astype(int)); out.append((np.stack([P[:, 0], y, P[:, 1]], 1)[i], R[i]))
+    return out
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ with one sum and no unwrapped surfaces."""
 from wk import *
 import scene, ground, place, flora, json
 OUT = os.environ.get('OUTDIR', '/tmp/work/bake'); os.makedirs(OUT, exist_ok=True)
-REG = dict(ground=(-62.0, 62.0, -32.0, 26.0)); TILE = 13.0; PADT = 0.6
+REG = dict(ground=(-62.0, 62.0, -31.0, 31.0)); TILE = 13.0; PADT = 0.6
 C45 = math.sqrt(0.5); SP = math.sin(math.radians(48))
 
 
@@ -23,10 +23,11 @@ def tiles(reg):
 
 
 def full(layer):
-    box = (-62, 62, -31, 27); M, F, L = scene.whole(box, 12); g = list(bpy.data.objects); small = [q for q in L if q['k'] == 4]; big = [q for q in L if q['k'] != 4]
+    box = (-62, 62, -31, 31); M, F, L = scene.whole(box, 12); g = list(bpy.data.objects); small = [q for q in L if q['k'] == 4]; big = [q for q in L if q['k'] != 4]
     scene.stand(box, M, small, pad=8); scene.sprout(box, M, big, rocks=False); g = list(bpy.data.objects)
     scene.stand(box, M, big, pad=8); st = [o for o in bpy.data.objects if o not in g]; extra = [o for o in st if o.name.startswith('land')]; [bpy.data.objects.remove(o) for o in extra]; st = [o for o in bpy.data.objects if o not in g]
-    P, T = place.plants(big, scene.shapes()); n2 = list(bpy.data.objects); scene.grove(box, P, T); gr = [o for o in bpy.data.objects if o not in n2]; trunks = [o for o in gr if o.name.startswith('trunk')]; gr = [o for o in gr if o not in trunks]
+    P, T = place.plants(big, scene.shapes()); n2 = list(bpy.data.objects); scene.grove(box, [q for q in P if q['kind'] != 'lily'], T); gr = [o for o in bpy.data.objects if o not in n2]; trunks = [o for o in gr if o.name.startswith('trunk')]; gr = [o for o in gr if o not in trunks]
+    for i, (C, R) in enumerate(place.creep(big, scene.shapes())): v, f = flora.tube(np.stack([C[:, 0], -C[:, 2], C[:, 1]], 1), R, 6, i); trunks.append(mesh('trunk', v, f, bpy.data.materials['root']))
     return dict(floor=g, stand=st + trunks, grove=gr)
 
 
@@ -53,7 +54,7 @@ if __name__ == '__main__':
                 if q.type == 'ATTRIBUTE' and q.attribute_name == 'tintc': q.attribute_type = 'GEOMETRY'
         pl = mesh('dark', np.array([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], np.float32), np.array([[0, 1, 2, 3]]), None); m = NT('dk'); pl.data.materials.append(m.skin(srgb('#26331a'), 0.95)); pl.visible_camera = False; sky(k=0.9); sun(3.2); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
         for (k, v), o in O.items():
-            o.hide_render = False; pl.hide_render = k in ('crown', 'palm'); W = 5.2 if k in ('crown', 'palm') else 3.2; eye(0, 0, W, W / SP, ppu); s = sc.render.image_settings; s.file_format = 'PNG'; s.color_mode = 'RGBA'; s.color_depth = '8'; sc.render.filepath = '%s/plant_%s_%d.png' % (OUT, k, v); bpy.ops.render.render(write_still=True); o.hide_render = True
+            o.hide_render = False; pl.hide_render = k in ('crown', 'palm', 'vine', 'lily'); W = 5.2 if k in ('crown', 'palm') else 3.2; eye(0, 0, W, W / SP, ppu); s = sc.render.image_settings; s.file_format = 'PNG'; s.color_mode = 'RGBA'; s.color_depth = '8'; sc.render.filepath = '%s/plant_%s_%d.png' % (OUT, k, v); bpy.ops.render.render(write_still=True); o.hide_render = True
     if part == 'light':
         W = full('scene'); see(W['grove'], False); see(W['floor'], False); see(W['stand'], False); [setattr(o, 'hide_render', True) for o in W['floor']]
         m = NT('white'); wm = m.skin(np.array([.8, .8, .8]), 1.0, spec=0.0); pl = mesh('plane', np.array([(-60, -27, 0.04), (60, -27, 0.04), (60, 27, 0.04), (-60, 27, 0.04)], np.float32), np.array([[0, 1, 2, 3]]), wm); sc.render.film_transparent = False

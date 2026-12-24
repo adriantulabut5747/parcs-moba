@@ -38,7 +38,7 @@ const SHADE = /* glsl */`
   float edgeOf(vec2 o,float fr){ return max(smoothstep(-3.4,-6.5,fr),max(smoothstep(50.,60.,abs(o.x)),max(smoothstep(-20.,-27.,o.y),smoothstep(20.,25.,o.y)))); }
   float flecks(vec2 o){ float a=texture2D(uNoise,o*.115+vec2(sin(uTime*.23),cos(uTime*.19))*.010).g, b=texture2D(uNoise,o*.29+vec2(cos(uTime*.61),sin(uTime*.47))*.012).b; return smoothstep(.50,.66,a*.6+b*.4); }
   float lit(vec4 h,vec3 L,vec3 n){ float y=L.y+.18; float r=1.-smoothstep(-.10,.42,h.x-y); float lf=smoothstep(-.6,.9,h.y-y); return r*(1.-lf*(1.-.75*flecks(L.xz+L.y*vec2(.72,.42)))); }
-  vec3 pools(vec3 c,vec2 o,float y,float cl){ vec4 h=heights(o); float lf=smoothstep(-.4,1.0,h.y-y)*(1.-smoothstep(-.1,.4,h.x-y)); return c*(1.+vec3(1.15,1.0,.62)*flecks(o)*lf*cl); }
+  vec3 pools(vec3 c,vec2 o,float y,float cl){ vec4 h=heights(o); float lf=smoothstep(-.4,1.0,h.y-y)*(1.-smoothstep(-.1,.4,h.x-y)); return c*(1.+vec3(1.55,1.32,.78)*flecks(o)*lf*cl); }
   float mist(vec3 P,float edge){ float n=texture2D(uNoise,P.xz*.022+vec2(uTime*.007,uTime*.003)).r; return saturate(edge*.50+smoothstep(.40,.74,n+.14*(1.-P.y*.35))*(.05+.24*edge)); }
 `;
 const END = `
@@ -57,7 +57,7 @@ function floorMaterial(U, t, reg, q) {
       ${COMMON} ${PAINT} ${SHADE}
       uniform sampler2D tG,tM,tB,uWave; uniform vec4 uReg; varying vec3 vP; varying vec2 vO;
       void main(){
-        vec2 o=vO; vec3 M=texture2D(tM,(o+vec2(54.,20.))/vec2(108.,40.)).rgb; float w=(M.r-.5)*4., gr=M.g;
+        vec2 o=vO; vec3 M=texture2D(tM,(o+vec2(54.,20.))/vec2(108.,40.)).rgb; if(M.b<.47) discard; float w=(M.r-.5)*4., gr=M.g;
         float wind=texture2D(uNoise,o*.026+vec2(uTime*.034,uTime*.014)).r; vec2 off=gr*((wind-.5)*vec2(.07,.03)+.012*vec2(sin(uTime*2.3+o.x*3.1+o.y*1.7),cos(uTime*1.9+o.y*2.7)));
         float wet=smoothstep(-.22,.12,w); vec3 a=vec3(0.),b=vec3(0.); vec2 g=vec2(0.);
         if(wet>0.){ a=texture2D(uWave,o*vec2(.15,.105)+vec2(.006,.050)*uTime).rgb-.5; b=texture2D(uWave,mat2(.86,.5,-.5,.86)*o*.27+vec2(-.018,.072)*uTime).rgb-.5; g=a.xy+b.xy*.8; off+=g*(.05+.20*saturate(w))*wet; }
@@ -77,7 +77,7 @@ function floorMaterial(U, t, reg, q) {
           // the sky between the crowns, broken into long soft bands
           vec3 R=reflect(-V,normalize(vec3(N.x*1.7,1.,N.z*1.7))); float sk=texture2D(uNoise,R.xz*.42+vP.xz*.040+uTime*.003).g; vec3 sky=mix(vec3(.006,.030,.034),vec3(.17,.33,.42),smoothstep(.44,.72,sk));
           s=mix(s,sky,.07+.62*pow(1.-ndv,2.4));
-          vec3 H=normalize(uSun+V); vec2 q=texture2D(uWave,o*.95+vec2(.03,.16)*uTime).rg-.5; float gl=pow(saturate(dot(normalize(vec3(-g.x*.5+q.x*.40,1.,-g.y*.5+q.y*.40)),H)),300.); s+=vec3(1.,.92,.74)*gl*(.10+.90*lit)*.9;
+          vec3 H=normalize(uSun+V); vec2 q=texture2D(uWave,o*.95+vec2(.03,.16)*uTime).rg-.5; float gl=pow(saturate(dot(normalize(vec3(-g.x*.5+q.x*.40,1.,-g.y*.5+q.y*.40)),H)),300.); s+=vec3(1.,.92,.74)*gl*(.10+.90*lit)*.9; vec2 sl=g*.55+q*.75; float tw=pow(saturate(dot(sl,vec2(.80,-.60))*3.1-.18),4.); s+=vec3(1.,.95,.80)*min(tw,1.4)*(.06+.94*lit)*.85*smoothstep(.0,.5,w); s+=vec3(.05,.12,.15)*smoothstep(.05,.30,dot(sl,vec2(-.4,.9)))*(.35+.65*lit);
           // no white rim: only a wet lip of light that breaks up, and a few threads drawn down the middle
           float lap=w+a.z*.22+(n1-.5)*.42+sin(uTime*.9+o.x*1.3+o.y*.9)*.03; float fo=smoothstep(.085,.0,abs(lap-.10))*smoothstep(.44,.62,n1)*.34;
           float th=texture2D(uNoise,vec2(o.x*.46+a.x*.4,o.y*.052-uTime*.070)).b; fo+=smoothstep(.63,.84,th)*smoothstep(.15,.7,w)*.16*smoothstep(.40,.60,n2);
@@ -104,25 +104,25 @@ function landMaterial(U, t, reg) {
 // The big stones: a dozen carved ones, set in many places, sizes and turns, each lit where it stands.
 function rockMaterial(U, t, q) {
   return mat({
-    u: { ...U, tC: { value: t.rc }, tN: { value: t.rn }, tM: { value: t.m } }, defines: { HIGH: q.high ? 1 : 0 },
+    u: { ...U, tC: { value: t.rc }, tN: { value: t.rn }, tM: { value: t.m }, tF: { value: t.fine } }, defines: { HIGH: q.high ? 1 : 0 },
     v: `attribute vec4 iP,iR; attribute vec2 iH; varying vec3 vP,vL; varying vec2 vT,vH; varying vec4 vQ; varying vec3 vR;
       void main(){ vec3 p=position*iR.xyz; p.x-=iR.w*p.y; float c=cos(iP.w), s=-sin(iP.w); vec3 l=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+iP.xyz; vL=l; vT=uv; vH=iH; vR=iR.xyz; vec2 k=vec2(modelMatrix[0].x,0.); vQ=vec4(c,s,k.x,p.y);
         vec4 w=modelMatrix*vec4(l,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     f: `#include <common>
       ${COMMON} ${PAINT} ${SHADE}
-      uniform sampler2D tC,tN,tM; varying vec3 vP,vL,vR; varying vec2 vT,vH; varying vec4 vQ;
+      uniform sampler2D tC,tN,tM,tF; varying vec3 vP,vL,vR; varying vec2 vT,vH; varying vec4 vQ;
       void main(){ veil(vP);
         vec4 a=texture2D(tC,vT); vec3 n=texture2D(tN,vT).xyz*2.-1.; n=n/vR; n=normalize(vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z)); vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
         vec3 c=a.rgb; float g0=c.g-max(c.r,c.b), n1=texture2D(uNoise,vL.xz*.11+vL.y*.07).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.7)*.23+.3).g, up=vL.y-vH.y;
         c*=1.+vH.x*vec3(.075,.050,.030); c*=mix(vec3(.88,.98,1.10),vec3(1.10,1.02,.90),smoothstep(.35,.62,n1));
         // moss on what looks up, wet dark and earth where it meets the ground
-        float mo=smoothstep(.46,.86,n.y+(n2-.5)*1.1+(n1-.5)*.7)*smoothstep(.36,.54,n1*.6+n2*.4); vec3 ms=mix(vec3(.045,.085,.018),vec3(.155,.200,.045),n2)*(.75+.5*a.a); c=mix(c,ms,mo*.80*(1.-smoothstep(.02,.06,g0)));
+        float mo=smoothstep(.46,.86,n.y+(n2-.5)*1.1+(n1-.5)*.7)*smoothstep(.36,.54,n1*.6+n2*.4); vec3 f1=texture2D(tF,vL.xz*.27+vL.y*vec2(.11,.07)).rgb, f2=texture2D(tF,vec2(vL.x*.8+vL.z*.6,vL.y*.95+vL.z*.18)*.24).rgb; float leafy=f1.r*f1.r*3.4+.12, had=smoothstep(.015,.055,g0); c*=mix(.56+f2.g*.88,1.,had); c=mix(c,vec3(.36,.38,.30)*(.6+f2.g*.7),f2.b*.34*(1.-had)*smoothstep(-.2,.5,n.y)); mo=max(smoothstep(.40,.60,mo+(f1.r-.5)*.55),had*.9); vec3 ms=mix(vec3(.062,.150,.040),vec3(.290,.355,.068),smoothstep(.30,.66,n2*.7+n1*.3))*(.75+.5*a.a)*leafy; c=mix(c,ms,mo*.92);
         float foot=smoothstep(.75+n2*.5,-.05,up); c=mix(c,mix(vec3(.050,.062,.040),vec3(.060,.085,.026),n1*1.2-.1),foot*.62);
         float wh=1.-smoothstep(.0,.55,up); float ao=a.a*a.a*mix(1.,.42,wh*wh);
         vec4 h=heights(vL.xz+n.xz*.55); float cl=drift(vP), v=lit(h,vL,n); float nl=saturate(dot(N,uSun)); vec3 V=normalize(cameraPosition-vP);
         vec3 E=mix(mix(vec3(.10,.15,.075),vec3(.44,.56,.50),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.9;
-        vec3 L=vec3(1.,.86,.62)*1.06*nl*v*mix(.34,1.,cl);
-        vec3 r=c*(L+E*ao*mix(.30,.92,h.z));
+        vec3 L=vec3(1.,.85,.60)*2.05*nl*v*mix(.34,1.,cl);
+                vec3 r=c*(L+E*vec3(1.02,1.18,1.40)*ao*mix(.36,.92,h.z));
         float fr=pow(1.-saturate(dot(N,V)),3.); r+=vec3(.16,.26,.27)*fr*ao*h.z*(.35+.65*smoothstep(-.2,.6,N.y));
         #if HIGH
           vec3 H=normalize(uSun+V); r+=vec3(1.,.90,.70)*pow(saturate(dot(N,H)),26.)*.10*v*cl*(1.-mo);
@@ -136,17 +136,17 @@ function rockMaterial(U, t, q) {
 // Trunks and roots, wound in bark.
 function woodMaterial(U, t) {
   return mat({
-    u: { ...U, tC: { value: t.wood }, tM: { value: t.m } },
+    u: { ...U, tC: { value: t.wood }, tM: { value: t.m }, tF: { value: t.fine } },
     v: `varying vec3 vP,vL,vN; varying vec2 vT; void main(){ vL=position; vT=uv; vN=normal; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     f: `#include <common>
       ${COMMON} ${PAINT} ${SHADE}
-      uniform sampler2D tC,tM; varying vec3 vP,vL,vN; varying vec2 vT;
+      uniform sampler2D tC,tM,tF; varying vec3 vP,vL,vN; varying vec2 vT;
       void main(){ veil(vP);
-        vec4 a=texture2D(tC,vT); vec3 n=normalize(vN); vec3 dx=dFdx(vL), dy=dFdy(vL); float hx=dFdx(a.a), hy=dFdy(a.a); vec3 r1=cross(dy,n), r2=cross(n,dx); float dt=dot(dx,r1); n=normalize(abs(dt)*n-sign(dt)*(hx*r1+hy*r2)*.16); vec3 N=mat3(modelMatrixInv)*n;
-        float n1=texture2D(uNoise,vL.xz*.16+vL.y*.09).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y)*.31).g; vec3 c=a.rgb; float mo=smoothstep(.10,.75,n.y+(n2-.45)*1.3-vL.y*.05)*smoothstep(.34,.50,n1*.5+n2*.5); c=mix(c,mix(vec3(.035,.072,.016),vec3(.130,.180,.040),n2)*(.55+.9*a.a),mo*.85);
+        vec4 a=texture2D(tC,vT); vec3 n=normalize(vN); vec3 dx=dFdx(vL), dy=dFdy(vL); float hx=dFdx(a.a), hy=dFdy(a.a); vec3 r1=cross(dy,n), r2=cross(n,dx); float dt=dot(dx,r1); n=normalize(abs(dt)*n-sign(dt)*(hx*r1+hy*r2)*.07); vec3 N=mat3(modelMatrixInv)*n;
+        float n1=texture2D(uNoise,vL.xz*.16+vL.y*.09).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y)*.31).g; vec3 c=a.rgb; float mo=smoothstep(.10,.75,n.y+(n2-.45)*1.3-vL.y*.05)*smoothstep(.34,.50,n1*.5+n2*.5); float fm=texture2D(tF,vL.xz*.3+vL.y*.2).r; mo=smoothstep(.18,.85,mo)*.72; c=mix(vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.12,.98,.78),c,.55); c*=vec3(.74,.78,.82); c=mix(c,mix(vec3(.050,.112,.030),vec3(.170,.215,.050),n2)*(.62+fm*.62),mo);
         float ao=mix(.35,1.,a.a)*mix(.5,1.,smoothstep(-.1,.9,vL.y)); vec4 h=heights(vL.xz+n.xz*.5); float cl=drift(vP), v=lit(h,vL,n), nl=saturate(dot(N,uSun)); vec3 V=normalize(cameraPosition-vP);
         vec3 E=mix(mix(vec3(.10,.15,.075),vec3(.44,.56,.50),smoothstep(-.7,.25,N.y)),vec3(.44,.63,.72),smoothstep(.2,.95,N.y))*.9;
-        vec3 r=c*(vec3(1.,.86,.62)*1.06*nl*v*mix(.34,1.,cl)+E*ao*mix(.35,.9,h.z)); r+=vec3(.12,.21,.20)*pow(1.-saturate(dot(N,V)),3.)*ao*h.z;
+        c*=1.35; vec3 r=c*(vec3(1.,.85,.60)*2.05*nl*v*mix(.34,1.,cl)+E*vec3(.86,.96,1.12)*1.25*ao*mix(.45,.95,h.z)); r+=vec3(.12,.21,.20)*pow(1.-saturate(dot(N,V)),3.)*ao*h.z;
         r=look(toe(r)); vec2 vO=vL.xz; float fr=(texture2D(tM,(vO+vec2(54.,20.))/vec2(108.,40.)).b-.5)*10.; r+=lamps(r,vP); vec4 o=done(r,vP,mist(vP,edgeOf(vO,fr))); gl_FragColor=vec4(o.rgb,1.); ${END} }`.replace('mat3(modelMatrixInv)*n', 'vec3(n.x*uTurn,n.y,n.z*uTurn)'),
   });
 }
@@ -158,18 +158,18 @@ function cardMaterial(U, t, q, aa) {
     v: `attribute vec4 iP,iT,iB,iV; attribute vec3 iK; varying vec2 vT; varying vec4 vC; varying vec3 vP; varying vec2 vF; varying vec2 vO; uniform float uTime; uniform vec4 uGP[4]; uniform sampler2D uNoise;
       void main(){ float s=iP.w, flag=iK.x; vec2 q=position.xy; vec2 b=vec2(mix(iB.x,iB.y,q.x),mix(iB.z,iB.w,q.y))*s; float ph=iK.z*6.2832;
         vec3 right=vec3(${f(S5)},0.,${f(S5)}), up=vec3(${f(S48 * S5)},${f(C48)},${f(-S48 * S5)}) , eye=vec3(${f(-C48 * S5)},${f(S48)},${f(C48 * S5)});
-        vec3 R=iP.xyz; vec3 W0=(modelMatrix*vec4(R,1.)).xyz; float hh=max(0.,b.y), tall=step(1.5,flag), tree=step(.5,flag)*(1.-tall);
+        vec3 R=iP.xyz; vec3 W0=(modelMatrix*vec4(R,1.)).xyz; float hang=step(2.5,flag), hh=max(0.,b.y), tall=step(1.5,flag)*(1.-hang), tree=step(.5,flag)*(1.-step(1.5,flag));
         float gust=texture2D(uNoise,W0.xz*.026+vec2(uTime*.034,uTime*.014)).r-.42; float sw=gust*.30+sin(uTime*(1.7+iK.z)+ph)*.030+sin(uTime*3.7+ph*2.3)*.012;
-        b.x+=sw*mix(hh*mix(.50,.95,tall),.34+.12*b.y,tree); b.y-=abs(sw)*hh*.22*(1.-tree)+tree*sw*.10*b.x;
+        b.x+=sw*mix(hh*mix(.50,.95,tall)+max(0.,-b.y)*.42*hang,.34+.12*b.y,tree); b.y-=abs(sw)*hh*.22*(1.-tree)+tree*sw*.10*b.x;
         // reeds part for whoever walks through them
         float press=0.; if(tall>.5) for(int i=0;i<4;i++){ vec2 d=W0.xz-uGP[i].xz; float l=length(d)+1e-3, k=smoothstep(uGP[i].w*1.45,uGP[i].w*.35,l)*step(uGP[i].y,9.); vec2 rw=(modelMatrix*vec4(right,0.)).xz; b.x+=sign(dot(d,rw)+.01)*k*hh*.75; press=max(press,k); } b.y*=1.-press*.35;
-        float t=b.y<0.?(.02-b.y*${f(C48)})/${f(S48)}:b.y*mix(.42,1.11,tall); t=mix(t,0.,tree);
+        float t=b.y<0.?(.02-b.y*${f(C48)})/${f(S48)}:b.y*mix(.42,1.11,tall); t=mix(mix(t,0.,tree),b.y*1.11+.40,hang);
         vec3 p=R+right*b.x+up*b.y; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; vec4 z=projectionMatrix*viewMatrix*modelMatrix*vec4(p+eye*t,1.); gl_Position.z=z.z/z.w*gl_Position.w;
         vT=vec2(mix(iT.x,iT.z,q.x),mix(iT.w,iT.y,q.y)); float sun=mix(mix(iV.x,iV.y,q.x),mix(iV.z,iV.w,q.x),q.y); vC=vec4(iK.y,sun,ph,q.y); vF=vec2(flag,q.x); vO=R.xz; }`,
     f: `#include <common>
       ${COMMON} ${PAINT} ${SHADE}
       uniform sampler2D tC; varying vec2 vT; varying vec4 vC; varying vec3 vP; varying vec2 vF; varying vec2 vO;
-      void main(){ if(vF.x<1.5) veil(vP); vec2 e=(texture2D(uNoise,vT*vec2(5.,7.)+vec2(vC.z*.3,uTime*.045)).gb-.5)*.0032*vC.w; vec4 s=texture2D(tC,vT+e);
+      void main(){ if(vF.x<1.5||vF.x>2.5) veil(vP); vec2 e=(texture2D(uNoise,vT*vec2(5.,7.)+vec2(vC.z*.3,uTime*.045)).gb-.5)*.0032*vC.w; vec4 s=texture2D(tC,vT+e);
         #if AA
           float al=saturate((s.a-.42)/max(fwidth(s.a),1e-3)+.5); if(al<.03) discard;
         #else
@@ -190,15 +190,15 @@ function cardMaterial(U, t, q, aa) {
 function airMaterial(U, kind) {
   const K = {
     mist: [`vec2 q=position.xy*2.; vec3 c=iA.xyz; c.x+=sin(uTime*.05+iB.y)*2.2; vec3 p=c+vec3(${f(S5)},0.,${f(S5)})*q.x*iA.w+vec3(${f(S5)},0.,${f(-S5)})*q.y*iA.w*iB.x; vA=iB.z; vT=q;`,
-      `float r=dot(vT,vT); if(r>1.) discard; float n=texture2D(uNoise,vP.xz*.035+vec2(uTime*.010,-uTime*.006)).r*.6+texture2D(uNoise,vP.xz*.09-vec2(uTime*.013,0.)).g*.4; float a=(1.-r)*(1.-r)*smoothstep(.22,.78,n)*vA; vec3 c=uAir*2.3;`],
-    ray: [`vec2 q=position.xy; vec3 d=normalize(vec3(-.85,1.18,-.50)); vec3 r=vec3(${f(S5)},0.,${f(S5)}); vec3 p=iA.xyz+d*(q.y+.5)*iB.x+r*q.x*iA.w*(1.+.5*(.5-q.y)); vA=iB.z*(.55+.45*sin(uTime*.35+iB.y)); vT=q*2.;`,
-      `float s=1.-abs(vT.x); float n=texture2D(uNoise,vec2(vT.x*.35+vA*3.,uTime*.012)).b; float a=s*s*(.35+.65*n)*smoothstep(-1.,-.25,vT.y)*smoothstep(1.,.2,vT.y)*vA*drift(vP); vec3 c=vec3(.95,.86,.55);`],
+      `float r=dot(vT,vT); if(r>1.) discard; float n=texture2D(uNoise,vP.xz*.035+vec2(uTime*.010,-uTime*.006)).r*.6+texture2D(uNoise,vP.xz*.09-vec2(uTime*.013,0.)).g*.4; float a=(1.-r)*(1.-r)*smoothstep(.26,.66,n)*min(vA*1.45,.9); vec3 c=uAir*2.7;`],
+    ray: [`vec2 q=position.xy; vec3 d=normalize(vec3(-.85,1.18,-.50)); vec3 r=vec3(${f(S5)},0.,${f(S5)}); vec3 p=iA.xyz+d*(q.y+.5)*iB.x+r*q.x*iA.w*(1.+.5*(.5-q.y)); vA=iB.z*(.70+.30*sin(uTime*.35+iB.y)); vS=iB.y; vT=q*2.;`,
+      `float s=1.-vT.x*vT.x; float n=texture2D(uNoise,vec2(vT.x*.17+vS,uTime*.008+vS)).b, m=texture2D(uNoise,vec2(vT.x*.52+vS*1.7,uTime*.013)).g; float a=s*s*(.30+.75*smoothstep(.32,.68,n*.55+m*.45))*smoothstep(-1.,.35,vT.y)*smoothstep(1.,.25,vT.y)*vA*2.1*(.35+.65*drift(vP)); vec3 c=vec3(.98,.90,.58);`],
   }[kind];
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: kind === 'ray' ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: Object.assign({}, U),
-    vertexShader: `attribute vec4 iA; attribute vec3 iB; uniform float uTime; varying vec2 vT; varying vec3 vP; varying float vA; void main(){ ${K[0]} vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    vertexShader: `attribute vec4 iA; attribute vec3 iB; uniform float uTime; varying vec2 vT; varying vec3 vP; varying float vA,vS; void main(){ vS=0.; ${K[0]} vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `#include <common>
-      ${COMMON} ${PAINT} varying vec2 vT; varying vec3 vP; varying float vA; void main(){ ${K[1]} vec4 o=done(c,vP,0.); gl_FragColor=vec4(o.rgb,a*fow(vP)); ${END} }`,
+      ${COMMON} ${PAINT} varying vec2 vT; varying vec3 vP; varying float vA,vS; void main(){ ${K[1]} vec4 o=done(c,vP,0.); gl_FragColor=vec4(o.rgb,a*fow(vP)); ${END} }`,
   });
 }
 function moteMaterial(U) {
@@ -217,7 +217,7 @@ function moteMaterial(U) {
 export class Wild {
   static async load(n, R, A, q) {
     const L = LOOK[n], k = 'maps/' + L.key, sfx = q.tile || ''; const c = 'clamp';
-    const [buf, g0, g1, g2, rc, rn, wood, cards, b, m, mini] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp')]);
+    const [buf, g0, g1, g2, rc, rn, wood, fine, cards, b, m, mini] = await Promise.all([A.bin(k + '.bin'), ...[0, 1, 2].map((i) => A.tex(`${k}_land${i}${sfx}.webp`, true, c)), A.tex(`${k}_rock_c${sfx}.webp`, true, c), A.tex(`${k}_rock_n${sfx}.webp`, false, c), A.tex(`${k}_bark.webp`, true), A.tex(`${k}_fine.webp`, false), A.tex(`${k}_cards${sfx}.webp`, true, c), A.tex(k + '_b.webp', false, c), A.tex(k + '_mask.webp', false, c), A.img(k + '_mini.webp')]);
     for (const t of [g0, g1, g2, rc]) t.anisotropy = q.high ? 8 : 2;
     const w = new Wild(); w.mini = mini; w.build(n, R, parse(buf), { g: [g0, g1, g2], rc, rn, wood, c: cards, b, m }, q); return w;
   }
@@ -231,7 +231,7 @@ export class Wild {
     // the land beside the way, each corner with the piece of the picture it falls on
     { const s = meta.scale / 32767, a = A.pos.a, N = A.pos.n, P = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) P[i] = a[i] * s; const pa = new THREE.BufferAttribute(P, 3), I = A.idx.a, part = [[], [], []]; for (let i = 0; i < I.length; i += 3) { let m = 0; for (let k = 0; k < 3; k++) { const j = I[i + k] * 3; m += P[j] + (S5 * P[j + 1]) / T48; } m /= 3; part[m < -20.5 ? 0 : m > 20.5 ? 2 : 1].push(I[i], I[i + 1], I[i + 2]); }
       part.forEach((ix, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setIndex(ix); put(g, landMaterial(U, { g: t.g[i], m: t.m }, reg(i)), 0.5, 'land' + i); }); }
-    [[-62, -20.5], [-20.5, 20.5], [20.5, 62]].forEach(([a, b], i) => { const g = new THREE.PlaneGeometry(b - a, 58).rotateX(-Math.PI / 2).translate((a + b) / 2, 0, -3); const e = put(g, floorMaterial(U, { g: t.g[i], m: t.m, b: t.b, w: wave }, reg(i), q), 2, 'ground' + i); e.receiveShadow = true; });
+    [[-62, -20.5], [-20.5, 20.5], [20.5, 62]].forEach(([a, b], i) => { const g = new THREE.PlaneGeometry(b - a, 62).rotateX(-Math.PI / 2).translate((a + b) / 2, 0, 0); const e = put(g, floorMaterial(U, { g: t.g[i], m: t.m, b: t.b, w: wave }, reg(i), q), 2, 'ground' + i); e.receiveShadow = true; });
     this.rocks(U, t, A, meta, q, put);
     { const g = new THREE.BufferGeometry(), n = A.wp.n, P = new Float32Array(n * 3), T = new Float32Array(n * 2); for (let i = 0; i < n * 3; i++) P[i] = A.wp.a[i] / 400; for (let i = 0; i < n * 2; i++) T[i] = A.wu.a[i] / 1024; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); const Q = new THREE.InterleavedBuffer(A.wn.a, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(Q, 3, 0, true)); g.setIndex(new THREE.BufferAttribute(A.wi.a, 1)); put(g, woodMaterial(U, t), 0, 'wood'); }
     this.cards(U, t, A, meta, q, aa, put); this.air(U, meta, q, put);

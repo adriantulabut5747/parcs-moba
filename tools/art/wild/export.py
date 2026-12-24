@@ -32,12 +32,13 @@ def build():
         k = (q['k'], q['s'])
         if k not in low: low[k] = slim(*whole_ones(*rough(*k)), 60)
         V, F = low[k]; A = scene.pose(q); rock.append((V @ A[:, :3].T + A[:, 3], F, 1))
-    r = 0.8; x0, x1, z0, z1 = -62, 62, -32, 26; w, h = int(round((x1 - x0) / r)) + 1, int(round((z1 - z0) / r)) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.06, -0.05); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); c = c[f.ravel()[c].min(1) < -0.02]
+    r = 0.8; x0, x1, z0, z1 = -62, 62, -31, 31; w, h = int(round((x1 - x0) / r)) + 1, int(round((z1 - z0) / r)) + 1; X, Z = np.meshgrid(x0 + np.arange(w) * r, z0 + np.arange(h) * r); f = place.free_at(X, Z); Y = place.land(X, Z) + np.where(f < -0.1, 0.06, -0.05); i = np.arange(w * h).reshape(h, w); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); c = c[f.ravel()[c].min(1) < -0.02]
     V = np.stack([X, -Z, Y], -1).reshape(-1, 3).astype(np.float32); u, inv = np.unique(c, return_inverse=True); c = inv.reshape(-1, 4)
     # a corner whose middle lies on the short way across keeps ridges sharp
     a, b = np.abs(V[u][c[:, 0], 2] - V[u][c[:, 2], 2]), np.abs(V[u][c[:, 1], 2] - V[u][c[:, 3], 2]); t = np.where((a <= b)[:, None], c[:, [0, 1, 2, 0, 2, 3]], c[:, [0, 1, 3, 1, 2, 3]]).reshape(-1, 3); land = (V[u], t, 0); say('land', len(t))
     P, T = place.plants(L, S); wood = []
     for q in T: q['land'] = lambda x, z: float(place.land(x, z)); v, t, uv = flora.bark(q, 9 if q['r'] > 0.3 else 7, 8); wood.append((v, t, uv))
+    for i, (C, R) in enumerate(place.creep(L, S)): v, t, uv = flora.tube(np.stack([C[:, 0], -C[:, 2], C[:, 1]], 1), R, 6, i, 0.12, uv=True); wood.append((v, t, uv))
     say('trunks', len(T), sum(len(t) for _, t, _ in wood)); return land, rock, wood, P, L, S
 
 

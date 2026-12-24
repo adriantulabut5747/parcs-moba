@@ -13,12 +13,12 @@ enc = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) 
 J = lambda n: json.load(open('%s/%s.json' % (IN, n)))
 
 
-PIECE = ((-62.0, -20.0, -32.0, 26.0), (-21.0, 21.0, -32.0, 26.0), (20.0, 62.0, -32.0, 26.0))   # the picture in three, a little over each other
+PIECE = ((-62.0, -20.0, -31.0, 31.0), (-21.0, 21.0, -31.0, 31.0), (20.0, 62.0, -31.0, 31.0))   # the picture in three, a little over each other
 
 
 def flat(part, w, reg=None):
     """All pieces of a layer as one picture over the ground's plane. RGBA, colour times alpha, 0..1."""
-    j = json.load(open(IN + '/%s.json' % part)) if os.path.exists(IN + '/%s.json' % part) else dict(tile=13.0, pad=0.6, ppu=44.0, reg=dict(ground=(-62.0, 62.0, -32.0, 26.0)))
+    j = json.load(open(IN + '/%s.json' % part)) if os.path.exists(IN + '/%s.json' % part) else dict(tile=13.0, pad=0.6, ppu=44.0, reg=dict(ground=(-62.0, 62.0, -31.0, 31.0)))
     x0, x1, z0, z1 = reg or j['reg'][part]; k = w / (x1 - x0); h = int(round((z1 - z0) * k)); T, PD, ppu = j['tile'], j['pad'], j['ppu']; A = np.zeros((h, w, 4), np.float32); W = np.zeros((h, w), np.float32); half = T / 2 + PD
     for a in range(-9, 10):
         for b in range(-9, 10):
@@ -108,7 +108,7 @@ def air():
     x = g.uniform(-50, 50, 4000); z = g.uniform(-22, 19, 4000); fr = np.where(np.abs(z) > 19.5, -5, ok(x, z))
     for a, b, q in zip(x, z, fr):
         if -4.5 < q < -0.6 and all((a - m[0]) ** 2 + (b - m[1]) ** 2 > 5.5 ** 2 for m in M): M.append([round(a, 1), round(b, 1), round(float(g.uniform(.5, 1.6)), 2), round(float(g.uniform(4.5, 7.5)), 1), round(float(g.uniform(.30, .62)), 2)])
-        if -2.2 < q < 1.2 and b < 0 and all((a - m[0]) ** 2 + (b - m[1]) ** 2 > 7.5 ** 2 for m in R): R += [[round(a + float(d), 1), round(b + float(g.uniform(-.8, .8)), 1), round(float(g.uniform(.5, 1.5)), 2), round(float(g.uniform(8, 12)), 1), round(float(g.uniform(.10, .24)), 2)] for d in (-1.1, 0.3, 1.5)]
+        if -2.4 < q < 1.0 and b < 9 and all((a - m[0]) ** 2 + (b - m[1]) ** 2 > 7.2 ** 2 for m in R): R.append([round(a, 1), round(b, 1), round(float(g.uniform(3.2, 5.2)), 2), round(float(g.uniform(10, 14)), 1), round(float(g.uniform(.14, .24)), 2)])
     return M, R
 
 
@@ -134,7 +134,7 @@ if __name__ == '__main__':
         for x, z, b in R: q = float(sun[int(np.clip((z + 23) * 4, 0, 183)), int(np.clip((x + 52) * 4, 0, 415))]); s = g.uniform(0.86, 1.2) * (0.82 + 0.25 * min(1, b / 0.6)); rows.append((x, 0, z, s, ix['reed', int(g.integers(4))], g.normal(0, 1), 1.0, q, q, min(1, q + .15), min(1, q + .15)))
         A = np.array(rows, np.float32); A = A[np.argsort(A[:, 0] - A[:, 2])]; cp = np.round(np.concatenate([A[:, :3] * 400, A[:, 3:4] * 8000], 1)).astype(np.int16); ck = np.stack([A[:, 4], np.clip(128 + A[:, 5] * 40, 0, 255), A[:, 6] * 255, g.integers(0, 256, len(A))], 1).astype(np.uint8); cv = np.clip(A[:, 7:] * 255, 0, 255).astype(np.uint8)
         # one row a sprite: where it lies on the sheet, how big it is, how it stands (0 on the ground, 1 up in a tree, 2 tall grass)
-        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm') else 2 if k[0] == 'reed' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
+        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm') else 2 if k[0] == 'reed' else 3 if k[0] == 'vine' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
         t = json.load(open(IN + '/lights.json')); st = stones(Z['Q']); sh = shades(Z)
         i16 = lambda a, k: np.round(a * k).astype(np.int16); arr = dict(pos=np.round(V / sc * 32767).astype(np.int16), idx=F.astype(np.uint16) if len(V) < 65536 else F.astype(np.uint32), cp=cp, ck=ck, cv=cv, wp=i16(Z['WV'], 400), wu=i16(Z['WU'], 1024), wn=np.round(np.pad(Z['WN'], ((0, 0), (0, 1))) * 127).astype(np.int8), wi=Z['WF'].astype(np.uint16) if len(Z['WV']) < 65536 else Z['WF'].astype(np.uint32), **st[0], sh=sh.reshape(-1, 4))
         write(OUT + '.bin', arr, dict(scale=sc, piece=[list(p) for p in PIECE], stone=st[1], shw=sh.shape[1], mist=air()[0], rays=air()[1], sp=sp, spm=spm, tint=t[0], sky=t[2], full=t[1], sun=[-0.85, 1.18, -0.50], ik=t[3], wild=1)); print('shape', len(V), len(F), 'wood', len(Z['WF']), 'cards', len(A), 'reeds', len(R), os.path.getsize(OUT + '.bin'))
