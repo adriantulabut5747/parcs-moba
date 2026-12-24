@@ -17,9 +17,9 @@ export const LOOK = [
     inlay: [0.72, 0.47, 0.19], below: 'water', wet: 1, tint: [0.96, 1.0, 1.05], lift: [0.0, 0.008, 0.02], sat: 1.12, rim: [0.5, 0.78, 1.0],
   },
   {
-    key: 'rootwild', sun: [1.0, 0.95, 0.72], sunK: 1.15, ind: 1.0, fog: [0.16, 0.24, 0.17], fogY: [-1.0, -5.5], exposure: 1.08,
-    sky: [[-1, 0.10, 0.16, 0.08], [0, 0.50, 0.62, 0.48], [0.3, 0.62, 0.74, 0.66], [1, 0.42, 0.58, 0.56]], disc: 3, env: 0.7,
-    inlay: [0.62, 0.50, 0.28], below: 'deep', tint: [0.98, 1.02, 0.97], lift: [0.005, 0.012, 0.008], sat: 1.10, rim: [0.8, 1.0, 0.75],
+    key: 'rootwild', wild: true, tip: [4.4, 2.75], yaw: Math.PI / 4, fov: 28, dist: 26.7, sun: [1.0, 0.90, 0.66], sunK: 1.45, ind: 1.0, fog: [0.020, 0.058, 0.056], fogY: [-20, -30], exposure: 1.0, vig: 0.75,
+    sky: [[-1, 0.05, 0.08, 0.04], [0, 0.22, 0.34, 0.30], [0.3, 0.36, 0.50, 0.50], [1, 0.42, 0.56, 0.60]], disc: 4, env: 0.8,
+    tint: [1, 1, 1], lift: [0, 0, 0], sat: 1.0, rim: [0.85, 1.0, 0.86],
   },
 ];
 
@@ -36,7 +36,7 @@ export function sharedUniforms() {
   };
 }
 
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
   uniform vec3 uSun, uSunC, uFogC; uniform float uIk, uEnvK, uTime, uFowK, uCl, uWarm; uniform vec2 uFogY; uniform samplerCube uEnv; uniform sampler2D uNoise, uFow;
   uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}];
   float D(float nh, float a){ float a2=a*a; float d=nh*nh*(a2-1.)+1.; return a2/(3.14159*d*d+1e-5); }
@@ -60,19 +60,19 @@ const COMMON = /* glsl */`
   float clouds(vec3 P){ return mix(1.,smoothstep(.30,.62,texture2D(uNoise,P.xz*.011+vec2(uTime*.0042,uTime*.0021)).r),uCl); }
   float fow(vec3 P){ return uFowK<=0.?1.:mix(1.,texture2D(uFow,vec2((P.x+52.)/104.,(P.z+23.)/46.)).r,uFowK); }
 `;
-const TAIL = /* glsl */`
+export const TAIL = /* glsl */`
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 
-const SHV = `#include <common>
+export const SHV = `#include <common>
   #include <shadowmap_pars_vertex>`;
-const SHF = `#include <common>
+export const SHF = `#include <common>
   #include <packing>
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
   #include <shadowmask_pars_fragment>`;
 
-function mat(o) {
+export function mat(o) {
   const m = new THREE.ShaderMaterial({
     vertexShader: o.v, fragmentShader: o.f, lights: !!o.shadow, defines: o.defines || {}, side: o.side ?? THREE.FrontSide,
     transparent: !!o.transparent, depthWrite: o.depthWrite ?? true, blending: o.blending ?? THREE.NormalBlending,
@@ -322,7 +322,7 @@ export function noiseTexture(n = 256) {
   return t;
 }
 
-function skyScene(L, sun) {
+export function skyScene(L, sun) {
   const s = new THREE.Scene();
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,

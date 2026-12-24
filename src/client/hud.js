@@ -34,7 +34,7 @@ export class Hud {
     const sc = clamp(this.G.set.btn ?? 1, 0.8, 1.25), at = (dx, dy, r) => ({ x: R - dx * sc, y: h - dy * sc, r: r * sc });
     const cx = w / 2; add('score', { r: [cx - 126, 4, 252, 44], sig: () => this.sScore(), draw: (r) => this.dScore(r) });
     if (T) {
-      b.map = [L + 8, 8, 168, 74.3]; b.gold = [L + 8, 88, 74, 26]; b.rec = [L + 86, 87, 90, 28];
+      const W = this.G.view?.L?.wild, mh = W ? 128 : 74.3; b.map = [L + 8, 8, W ? mh : 168, mh]; b.gold = [L + 8, mh + 13.7, 74, 26]; b.rec = [L + 86, mh + 12.7, 90, 28]; b.top = mh + 42;
       b.atk = at(66, 64, 38); b.s = [at(146, 48, 27), at(128, 116, 27), at(66, 156, 30), at(207, 38, 19.5), at(207, 84, 17)]; b.cr = at(21, 108, 14.5); b.tw = at(21, 24, 14.5); b.home = at(256, 26, 15); b.no = { x: R - 60, y: 116, r: 25 };
       b.plus = b.s.slice(0, 3).map((q, i) => ({ x: q.x - (i === 2 ? 33 : 31) * sc, y: q.y - (i === 2 ? 31 : 31) * sc, r: 12.5 * sc }));
       b.stick = { x: L + 98, y: h - 100, r: 54 }; b.gear = { x: R - 22, y: 22, r: 14 }; b.board = { x: R - 57, y: 22, r: 14 }; b.talk = { x: R - 92, y: 22, r: 14 }; b.info = [R - 152, 14, 40, 16]; b.st = [cx - 90, h - 26, 180, 22];
@@ -46,7 +46,7 @@ export class Hud {
       add('stick', { r: [L, h - 210, Math.max(200, w * 0.4 - L), 210], sig: () => { const s = this.stick; return s ? `${s.bx | 0},${s.by | 0},${s.x | 0},${s.y | 0}` : 'i'; }, draw: () => this.dStick() });
       add('no', { c: b.no, pad: 3, sig: () => (this.sk && this.sk.far ? 'c' + this.sk.off : ''), draw: () => this.sk?.far && this.dNo() });
     } else {
-      const bw = 520, bx = Math.max(L + 8, Math.min(cx - bw / 2, R - bw - 236)), by = h - 76; b.bar = [bx, by, bw, 70]; b.map = [R - 226, h - 108, 218, 96.4]; b.gold = [bx + 438, by + 40, 74, 24]; b.rec = [R - 226, h - 146, 104, 32]; b.gear = { x: R - 24, y: 24, r: 15 }; b.board = { x: R - 62, y: 24, r: 15 }; b.talk = { x: R - 100, y: 24, r: 15 }; b.info = [R - 170, 16, 46, 16]; b.st = [bx + 66, by - 26, 220, 22];
+      const bw = 520, bx = Math.max(L + 8, Math.min(cx - bw / 2, R - bw - 236)), by = h - 76; b.bar = [bx, by, bw, 70]; const W = this.G.view?.L?.wild; b.map = W ? [R - 208, h - 206, 198, 198] : [R - 226, h - 108, 218, 96.4]; b.gold = [bx + 438, by + 40, 74, 24]; b.rec = W ? [R - 208, h - 244, 104, 32] : [R - 226, h - 146, 104, 32]; b.gear = { x: R - 24, y: 24, r: 15 }; b.board = { x: R - 62, y: 24, r: 15 }; b.talk = { x: R - 100, y: 24, r: 15 }; b.info = [R - 170, 16, 46, 16]; b.st = [bx + 66, by - 26, 220, 22];
       b.s = [0, 1, 2, 3, 4].map((i) => ({ x: bx + 236 + [0, 47, 94, 139, 175][i] + (i > 2 ? 17 : 21), y: by + (i > 2 ? 30 : 32), r: i > 2 ? 16 : 21, sq: 1 })); b.plus = b.s.slice(0, 3).map((q) => ({ x: q.x, y: by - 13, r: 11 }));
       add('bar', { r: [bx - 2, by - 2, 238, 74], sig: () => { const u = this.u; return `${u.hp | 0},${u.mhp | 0},${u.mp | 0},${u.mmp | 0},${u.lv},${u.xp | 0},${u.dead ? 1 : 0},${this.shOf(u) | 0}`; }, draw: () => this.dBar() });
       for (let i = 0; i < 5; i++) add('s' + i, { r: [b.s[i].x - b.s[i].r - 2.5, b.s[i].y - b.s[i].r - 3, b.s[i].r * 2 + 5, b.s[i].r * 2 + 16], sig: () => this.sSkill(i), draw: () => this.dSkill(i, b.s[i]) });
@@ -143,16 +143,18 @@ export class Hud {
   // ---- things that last on me
   sSt() { let s = ''; for (const q of this.u.st) if (ST_ICON[q.k]) s += q.k + ((q.t / q.T) * 20 | 0) + ' '; return s; }
   dSt([x, y, w, h]) { const L = this.u.st.filter((q) => ST_ICON[q.k]), n = L.length, g = this.ui.g; L.forEach((q, i) => { const [ic, c] = ST_ICON[q.k], X = this.touch ? x + w / 2 + (i - (n - 1) / 2) * 25 : x + 12 + i * 25, Y = y + h / 2; g.beginPath(); g.arc(X, Y, 9.6, 0, TAU); g.fillStyle = 'rgba(10,9,12,.78)'; g.fill(); this.ui.glyph(ic, X, Y, 11, c); g.beginPath(); g.arc(X, Y, 9.6, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.t / q.T)); g.lineWidth = 1.7; g.strokeStyle = c; g.stroke(); }); }
-  // ---- the map
+  // ---- the map. In the wild places it is turned the way the camera looks, so left is left and up is up.
+  onMap(a, c) { const [x, y, w, h] = this.b.map, V = this.G.view; if (!V.L.wild) return [x + (a + MW / 2) * (w / MW), y + (c + MH / 2) * (w / MW)]; const k = w / 74; return [x + w / 2 + (a * V.rt[0] + c * V.rt[1]) * k, y + h / 2 + (a * V.dn[0] + c * V.dn[1]) * k]; }
+  offMap(px, py) { const [x, y, w, h] = this.b.map, V = this.G.view; if (!V.L.wild) return [((px - x) / w) * MW - MW / 2, ((py - y) / h) * MH - MH / 2]; const k = 74 / w, a = (clamp(px, x, x + w) - x - w / 2) * k, b = (clamp(py, y, y + h) - y - h / 2) * k; return [a * V.rt[0] + b * V.dn[0], a * V.rt[1] + b * V.dn[1]]; }
   dMap([x, y, w, h]) {
-    const U = this.ui, g = U.g, S = this.S, me = this.G.me, k = w / MW, X = (a) => x + (a + MW / 2) * k, Y = (a) => y + (a + MH / 2) * k; U.shape(x, y, w, h, 7); g.save(); g.clip(); g.globalAlpha = 0.94; if (this.G.mapPic) g.drawImage(this.G.mapPic, x, y, w, h); else { g.fillStyle = '#1b1a1e'; g.fillRect(x, y, w, h); } g.globalAlpha = 1;
+    const U = this.ui, g = U.g, S = this.S, me = this.G.me, V = this.G.view, k = V.L.wild ? w / 74 : w / MW, at = (u) => this.onMap(u.x, u.y); U.shape(x, y, w, h, 7); g.save(); g.clip(); g.globalAlpha = 0.94; if (this.G.mapPic) g.drawImage(this.G.mapPic, x, y, w, h); else { g.fillStyle = '#1b1a1e'; g.fillRect(x, y, w, h); } g.globalAlpha = 1;
     const col = (t) => (t === 2 ? '#e8c36c' : t === me ? '#58aaff' : '#ff5a48');
-    for (const c of S.camp) if (c.up || c.at) { const up = c.up; const big = c.k === MON.TIDE || c.k === MON.BOSS; if (up) { g.save(); g.translate(X(c.x), Y(c.y)); g.rotate(Math.PI / 4); const r = big ? 3 : 1.9; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(-r - 0.8, -r - 0.8, r * 2 + 1.6, r * 2 + 1.6); g.fillStyle = c.k === MON.BOSS ? '#ff9a5a' : c.k === MON.TIDE ? '#6fd0ff' : '#ffd36a'; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); } else if (big) { const s = Math.ceil((c.at - S.tick) / 30); if (s > 0 && s < 60) U.text(s, X(c.x), Y(c.y), 8.5, { f: 'num', al: 'center', ol: 2.2, c: P.goldL }); } }
-    for (const u of S.u) { if (u.dead) continue; if (u.k === K.TOWER || u.k === K.CORE) { const r = u.k === K.CORE ? 4 : 3; g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(X(u.x) - r - 0.8, Y(u.y) - r - 0.8, r * 2 + 1.6, r * 2 + 1.6); g.fillStyle = col(u.t); g.fillRect(X(u.x) - r, Y(u.y) - r, r * 2, r * 2); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(X(u.x) - r, Y(u.y) - r, r * 2, r * 2 * (1 - u.hp / u.mhp)); } else if (u.k === K.CREEP) { if (!seen(u, me)) continue; g.beginPath(); g.arc(X(u.x), Y(u.y), u.n > 1 ? 1.9 : 1.4, 0, TAU); g.fillStyle = col(u.t); g.fill(); } }
-    for (const t of [1 - me, me]) { const u = S.u[t]; if (u.dead || !seen(u, me)) continue; const a = X(u.x), b = Y(u.y), r = 7; g.beginPath(); g.arc(a, b, r + 1.3, 0, TAU); g.fillStyle = col(t); g.fill(); g.save(); g.beginPath(); g.arc(a, b, r, 0, TAU); g.clip(); U.icon('pt', HERO[u.h].key, a - r, b - r, r * 2, r * 2); g.restore(); }
+    for (const c of S.camp) if (c.up || c.at) { const up = c.up; const big = c.k === MON.TIDE || c.k === MON.BOSS; if (up) { g.save(); g.translate(...at(c)); g.rotate(Math.PI / 4); const r = big ? 3 : 1.9; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(-r - 0.8, -r - 0.8, r * 2 + 1.6, r * 2 + 1.6); g.fillStyle = c.k === MON.BOSS ? '#ff9a5a' : c.k === MON.TIDE ? '#6fd0ff' : '#ffd36a'; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); } else if (big) { const s = Math.ceil((c.at - S.tick) / 30); if (s > 0 && s < 60) U.text(s, ...at(c), 8.5, { f: 'num', al: 'center', ol: 2.2, c: P.goldL }); } }
+    for (const u of S.u) { if (u.dead) continue; if (u.k === K.TOWER || u.k === K.CORE) { const r = u.k === K.CORE ? 4 : 3, [a, c] = at(u); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(a - r - 0.8, c - r - 0.8, r * 2 + 1.6, r * 2 + 1.6); g.fillStyle = col(u.t); g.fillRect(a - r, c - r, r * 2, r * 2); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(a - r, c - r, r * 2, r * 2 * (1 - u.hp / u.mhp)); } else if (u.k === K.CREEP) { if (!seen(u, me)) continue; g.beginPath(); g.arc(...at(u), u.n > 1 ? 1.9 : 1.4, 0, TAU); g.fillStyle = col(u.t); g.fill(); } }
+    for (const t of [1 - me, me]) { const u = S.u[t]; if (u.dead || !seen(u, me)) continue; const [a, b] = at(u), r = 7; g.beginPath(); g.arc(a, b, r + 1.3, 0, TAU); g.fillStyle = col(t); g.fill(); g.save(); g.beginPath(); g.arc(a, b, r, 0, TAU); g.clip(); U.icon('pt', HERO[u.h].key, a - r, b - r, r * 2, r * 2); g.restore(); }
     // what the camera shows
-    const V = this.G.view; if (V.cull) { g.lineWidth = 0.7; g.strokeStyle = 'rgba(255,255,255,.4)'; const hw = V.cull[2] - 3; g.strokeRect(X(V.cull[0] - hw), Y(V.cull[1] - 8), hw * 2 * k, 15 * k); }
-    for (const p of this.pings || []) { const a = this.time - p.t; if (a < 2.4) { g.beginPath(); g.arc(X(p.x), Y(p.y), 2 + ((a * 9) % 9), 0, TAU); g.lineWidth = 1.2; g.strokeStyle = p.c; g.stroke(); } }
+    if (V.cull) { g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,255,255,.5)'; const hw = V.cull[2] - 3, [a, c] = this.onMap(V.cull[0], V.cull[1]); if (V.L.wild) { g.beginPath(); g.moveTo(a - hw * 0.8 * k, c + 7 * k); g.lineTo(a + hw * 0.8 * k, c + 7 * k); g.lineTo(a + hw * 1.24 * k, c - 11 * k); g.lineTo(a - hw * 1.24 * k, c - 11 * k); g.closePath(); g.stroke(); } else g.strokeRect(a - hw * k, c - 8 * k, hw * 2 * k, 15 * k); }
+    for (const p of this.pings || []) { const a = this.time - p.t; if (a < 2.4) { g.beginPath(); g.arc(...at(p), 2 + ((a * 9) % 9), 0, TAU); g.lineWidth = 1.2; g.strokeStyle = p.c; g.stroke(); } }
     g.restore(); U.shape(x, y, w, h, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(232,195,108,.6)'; g.stroke();
   }
   // ---- news in the upper middle
@@ -188,18 +190,18 @@ export class Hud {
     if (this.in(b.gear, x, y, 6)) return this.G.open('settings'); if (this.in(b.board, x, y, 6)) return this.G.open('board'); if (this.talk) { this.talk = 0; if (box(b.say)) { this.q.push([15, clamp(((y - b.say[1] - 4) / 28) | 0, 0, PHRASES.length - 1)]); return; } if (this.in(b.talk, x, y, 6)) return; } else if (this.in(b.talk, x, y, 6)) { this.talk = 1; return; } if (box(b.gold)) return this.G.open('shop');
     if (box(b.rec) && this.nb) { if (this.nb.ok) { this.q.push([10, this.nb.it.n]); } else this.G.open('shop'); return; }
     for (let i = 0; i < 3; i++) if (canUp(this.u, i) && this.in(b.plus[i], x, y, 7)) { this.q.push([12, i]); this.G.snd('up'); return; }
-    if (box(b.map)) { this.G.peek?.((x - b.map[0]) / b.map[2] * MW - MW / 2, (y - b.map[1]) / b.map[3] * MH - MH / 2, 1); this.peekId = id; return; }
+    if (box(b.map)) { this.G.peek?.(...this.offMap(x, y), 1); this.peekId = id; return; }
     if (this.in(b.home, x, y, 5)) { this.recall(); return; }
     if (!this.touch) { for (let i = 0; i < 5; i++) if (Math.abs(x - b.s[i].x) < b.s[i].r && Math.abs(y - b.s[i].y) < b.s[i].r) { this.cast(i, this.auto(i)); return; } if (btn === 2) { this.walkTo(px, py); this.rmb = id; } else if (btn === 0) { this.att = { id, m: 1, mouse: 1 }; } return; }
     for (const [q, m] of [[b.atk, 1], [b.cr, 2], [b.tw, 3]]) if (this.in(q, x, y, 5)) { this.att = { id, m }; this.tapA = 8; return; }
     for (let i = 0; i < 5; i++) if (this.in(b.s[i], x, y, 5)) { if (i === 4 && !hasActive(this.u)) break; const st = blocked(this.S, this.u, i); if (st) { this.why(i, st); return; } this.sk = { id, i, x0: x, y0: y, x, y, far: false, off: 0 }; return; }
-    if (x < U.w * 0.46 && y > 116 && !this.stick) { const s = b.stick, bx = clamp(x, (U.sl || 0) + s.r * 0.75, U.w * 0.4), by = clamp(y, 150, U.h - s.r * 0.75); this.stick = { id, bx, by, x, y }; }
+    if (x < U.w * 0.46 && y > (b.top ?? 116) && !this.stick) { const s = b.stick, bx = clamp(x, (U.sl || 0) + s.r * 0.75, U.w * 0.4), by = clamp(y, (b.top ?? 112) + 38, U.h - s.r * 0.75); this.stick = { id, bx, by, x, y }; }
   }
   move(id, px, py, mouse) {
     const U = this.ui, x = px / U.css, y = py / U.css; if (mouse) { this.mouse = [px, py]; if (this.rmb === id && this.rmbT !== (this.time * 8 | 0)) { this.rmbT = this.time * 8 | 0; this.walkTo(px, py); } }
     if (this.stick?.id === id) { const s = this.stick; s.x = x; s.y = y; const l = hyp(x - s.bx, y - s.by), R = this.b.stick.r * 1.35; if (l > R) { s.bx += ((x - s.bx) * (l - R)) / l * 0.9; s.by += ((y - s.by) * (l - R)) / l * 0.9; } }
     if (this.sk?.id === id) { const s = this.sk; s.x = x; s.y = y; if (hyp(x - s.x0, y - s.y0) > 9) s.far = true; s.off = this.touch && this.in(this.b.no, x, y, 10) ? 1 : 0; }
-    if (this.peekId === id) { const b = this.b.map; this.G.peek?.((x - b[0]) / b[2] * MW - MW / 2, (y - b[1]) / b[3] * MH - MH / 2, 1); }
+    if (this.peekId === id) { this.G.peek?.(...this.offMap(x, y), 1); }
   }
   up(id) {
     if (this.stick?.id === id) this.stick = null; if (this.att?.id === id) this.att = null; if (this.rmb === id) this.rmb = null; if (this.peekId === id) { this.peekId = null; this.G.peek?.(0, 0, 0); }
@@ -217,7 +219,7 @@ export class Hud {
   walkTo(px, py) { const [x, y] = this.world(px, py), u = this.u, t = this.under(x, y); if (t) { this.lock = t.id; this.hunt = 1; this.goal = null; return; } this.hunt = 0; const p = findPath(this.G.M, u.x, u.y, x, y); this.goal = p && p.length ? p : null; this.G.view.vfx?.tapMark?.(x, y); }
   under(x, y) { let b = null, d0 = 1.3; for (const e of this.S.u) if (e.t !== this.G.me && canHit(e) && seen(e, this.G.me)) { const d = hyp(e.x - x, e.y - y) - e.r; if (d < d0) { d0 = d; b = e; } } return b; }
   // aim given by dragging: way and how far, against the skill's reach
-  byDrag(s) { const u = this.u, r = this.reach(s.i); let dx = s.x - s.x0, dy = s.y - s.y0; const l = hyp(dx, dy) || 1, k = clamp(l / 62) * r; return [u.x + (dx / l) * k, u.y + (dy / l) * k, 0]; }
+  byDrag(s) { const u = this.u, r = this.reach(s.i); const l = hyp(s.x - s.x0, s.y - s.y0) || 1, k = clamp(l / 62) * r, [dx, dy] = this.G.view.onto(s.x - s.x0, s.y - s.y0); return [u.x + (dx / l) * k, u.y + (dy / l) * k, 0]; }
   byMouse(i) { const [x, y] = this.world(...this.mouse), t = this.under(x, y); return [x, y, t ? t.id : 0]; }
   reach(i) { return i < 3 ? skillOf(this.u, i).range || 3 : SPELLS[this.u.sp].range || 3; }
   castOf(i) { return i < 3 ? skillOf(this.u, i).cast : i === 3 ? SPELLS[this.u.sp].cast : 'self'; }
@@ -231,8 +233,8 @@ export class Hud {
   }
   cast(i, a) { const st = blocked(this.S, this.u, i); if (st) return this.why(i, st); if (this.castOf(i) === 'unit' && !a[2]) { const t = this.auto(i); if (!t[2]) return this.no('No one in reach'); a = t; } this.used = (this.used || 0) + (i < 3 ? 1 : 0); this.goal = null; this.hunt = 0; this.q.push([i + 1, a[0], a[1], a[2] || 0]); }
   way() {
-    const s = this.stick; if (s) { const x = s.x - s.bx, y = s.y - s.by, l = hyp(x, y); if (l > 7) return [x / l, y / l]; return null; }
-    const k = this.keys, x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), y = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0); if (x || y) { const l = hyp(x, y); this.goal = null; this.hunt = 0; return [x / l, y / l]; } return null;
+    const s = this.stick; if (s) { const x = s.x - s.bx, y = s.y - s.by, l = hyp(x, y); if (l > 7) return this.G.view.onto(x / l, y / l); return null; }
+    const k = this.keys, x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), y = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0); if (x || y) { const l = hyp(x, y); this.goal = null; this.hunt = 0; return this.G.view.onto(x / l, y / l); } return null;
   }
   // the orders for the next step
   cmd() {

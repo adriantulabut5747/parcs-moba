@@ -46,6 +46,7 @@ export class Match {
   }
   // the small map is a real picture of the place, taken from straight above
   photo() {
+    if (this.view.w.mini) return this.view.w.mini;
     const { R } = this.app, w = 520, h = 230, c = new THREE.OrthographicCamera(-MW / 2, MW / 2, MH / 2, -MH / 2, 1, 80), rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace }); c.position.set(0, 50, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); c.updateMatrixWorld();
     const v = this.view, U = v.U, k = U.uFowK.value, hide = []; U.uFowK.value = 0; for (const e of v.ents.values()) { hide.push(e.o); e.o.visible = false; } v.w.aim(0, 0); const sh = v.w.sun.castShadow; v.w.sun.castShadow = false; R.setRenderTarget(rt); R.render(v.scene, c); const px = new Uint8Array(w * h * 4); R.readRenderTargetPixels(rt, 0, 0, w, h, px); R.setRenderTarget(null); rt.dispose(); v.w.sun.castShadow = sh; U.uFowK.value = k; for (const o of hide) o.visible = true;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), id = g.createImageData(w, h), ex = LOOK[this.o.map].exposure * 0.72;

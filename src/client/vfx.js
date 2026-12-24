@@ -31,7 +31,7 @@ export class Vfx {
   chips(x, y, n, o = {}) { n = Math.ceil(n * this.fx.dens); for (let i = 0; i < n; i++) { const a = R() * TAU, s = rr(1.5, 4.5) * (o.k || 1); this.pop(i & 1 ? 'chip' : 'chipd', x + cos(a) * 0.2, o.h || 0.3, y + sin(a) * 0.2, { vx: cos(a) * s, vz: sin(a) * s, vy: rr(1.8, 4.9) * (o.k || 1), s: (i % 4 ? rr(0.28, 0.66) : rr(0.7, 1.05)) * (o.s || 1), life: rr(0.5, 0.95) }); } }
   every(key, dt, rate, fn) { let a = (this.acc.get(key) || 0) + dt * rate * this.fx.dens; let g = 0; while (a >= 1 && g++ < 6) { a -= 1; fn(); } this.acc.set(key, a % 1); }
   E(id) { return this.v.ents.get(id); }
-  seen(x, y) { const c = this.v.cull; if (!c) return true; return Math.abs(x - c[0]) < c[2] + 2 && y - c[1] > -c[3] - 4 && y - c[1] < c[3] + 2; }
+  seen(x, y) { return this.v.near(x, y, 4, 2, 2); }
 
   // ---- brushes everyone uses
   sparks(x, h, y, c, n = 8, o = {}) { const fx = this.fx, sp = o.sp || 6; fx.many(n, () => { const a = o.a != null ? o.a + rr(-1, 1) * (o.w ?? 0.6) : R() * TAU, s = rr(0.35, 1) * sp; return { x, y: h, z: y, vx: cos(a) * s, vz: sin(a) * s, vy: rr(-0.2, 1) * sp * (o.up ?? 0.7), g: o.g ?? 11, dr: 2.2, f: F.spark, m: 2, s: [rr(0.16, 0.34) * (o.s || 1), 0.05], h: 0.22, c, k: o.k ?? 1.5, life: rr(0.18, 0.42) * (o.life || 1), heat: 1 }; }); }
@@ -129,7 +129,7 @@ export class Vfx {
   e_use(e, v) { this.e_spell({ u: e.u, v: 0 }, v, this.fx); }
   e_homed(e, v, fx) { fx.put({ x: e.x, y: 3, z: e.y, f: F.shaft, m: 3, s: [1, 1.2], h: 3, c: GOLD, k: 1.7, life: 0.7, out: 0.6 }); this.ring(e.x, e.y, 2, GOLD, 0.5); }
   e_rise(e, v, fx) { const n = this.E(e.u); if (n) this.e_homed({ x: n.x, y: n.y }, v, fx); }
-  e_tshot(e, v, fx) { const n = this.E(e.u); if (!n || !n.on) return; const h = n.k === K.CORE ? 2.9 : 3.7, c = hex(n.team); fx.put({ x: n.x, y: h, z: n.y, f: F.star, s: [0.8, 2.2], c, k: 2, life: 0.2, z0: 0.8 }); this.flash(n.x, h, n.y, c, 1.3, 0.16); fx.light(n.x, h - 0.6, n.y, c, 9, 7, 0.25); }
+  e_tshot(e, v, fx) { const n = this.E(e.u); if (!n || !n.on) return; const h = v.L.tip ? v.L.tip[+(n.k === K.CORE)] : n.k === K.CORE ? 2.9 : 3.7, c = hex(n.team); fx.put({ x: n.x, y: h, z: n.y, f: F.star, s: [0.8, 2.2], c, k: 2, life: 0.2, z0: 0.8 }); this.flash(n.x, h, n.y, c, 1.3, 0.16); fx.light(n.x, h - 0.6, n.y, c, 9, 7, 0.25); }
   e_thit(e, v, fx) { const c = e.c || C.amber; this.hit(e.x, 0.9, e.y, c, 1.5); this.ring(e.x, e.y, 1.3, c, 0.3); fx.light(e.x, 1.2, e.y, c, 6, 5, 0.22); if (e.u === v.my) fx.kick(0.5); }
   e_slam(e, v, fx) { this.crack(e.x, e.y, e.r * 0.95, C.fire, 1.8); this.ring(e.x, e.y, e.r * 1.15, C.amber, 0.5); this.dust(e.x, e.y, 14, { r: e.r * 0.6, k: 2, s: 1.6 }); this.chips(e.x, e.y, 10, { k: 1.2, s: 1.4 }); fx.kick(0.7); fx.light(e.x, 1, e.y, C.fire, 10, 8, 0.4); }
   e_slamup(e, v) { const n = this.E(e.u); n?.body?.play?.('slam', e.T / 30 / 0.55); (this.slams ||= []).push({ x: e.x, y: e.y, r: e.r, t: 0, T: e.T / 30 }); }
@@ -366,10 +366,10 @@ export class Vfx {
     const v = this.v, S = v.S, fx = this.fx, mk = fx.mk, me = v.me >= 0 ? S.u[v.me] : null, t = v.time;
     for (const e of v.ents.values()) {
       if (e.k !== K.TOWER && e.k !== K.CORE) continue; const u = e.un; if (u.dead && !e.fall) { e.fall = 1; e.u.uGlow.value = 0.15; }
-      if (e.fall) { e.fall = Math.min(1, e.fall + dt * 1.1); const H = e.k === K.CORE ? 3.4 : 4.4; e.u.uCut.value = H - (H - 1.0) * Math.min(1, e.fall * e.fall * 1.05); e.o.position.y = -0.25 * e.fall; if (e.on) this.every('sm' + e.id, dt, 5, () => fx.put({ x: e.x + rr(-0.6, 0.6), y: 0.9, z: e.y + rr(-0.6, 0.6), vy: rr(0.6, 1.2), vx: 0.3, f: R() < 0.5 ? F.smoke : F.smoke2, s: [0.5, 1.5], r: R() * 6, vr: 0.3, c: C.dark, a: 0.4, add: 0, ero: 0.9, life: 2.2, out: 0.6 })); continue; }
+      if (e.fall) { e.fall = Math.min(1, e.fall + dt * 1.1); const H = v.L.tip ? 5.2 : e.k === K.CORE ? 3.4 : 4.4; e.u.uCut.value = H - (H - 1.0) * Math.min(1, e.fall * e.fall * 1.05); e.o.position.y = -0.25 * e.fall; if (e.on) this.every('sm' + e.id, dt, 5, () => fx.put({ x: e.x + rr(-0.6, 0.6), y: 0.9, z: e.y + rr(-0.6, 0.6), vy: rr(0.6, 1.2), vx: 0.3, f: R() < 0.5 ? F.smoke : F.smoke2, s: [0.5, 1.5], r: R() * 6, vr: 0.3, c: C.dark, a: 0.4, add: 0, ero: 0.9, life: 2.2, out: 0.6 })); continue; }
       const st = e.B; if (st.ring) st.ring.rotation.y += dt * 0.7; if (st.ring2) st.ring2.rotation.y -= dt * 0.5; if (st.top) st.top.position.y = (e.topY ??= st.top.position.y) + sin(t * 1.4 + e.x) * 0.04;
-      e.flash = Math.max(0, e.flash - dt * 7); e.u.uFlash.value.w = e.flash; v.light(e, e.x, e.y + 1.8); if (!e.on) continue;
-      const c = hex(e.team), h = e.k === K.CORE ? 2.6 : 3.75, foe = v.me >= 0 && u.t !== v.me; fx.sp.add(e.x, h, e.y, 0, 1.2, 1.2, F.glow, 0, c[0] * 1.2, c[1] * 1.2, c[2] * 1.2, 0.55 + 0.08 * sin(t * 3), 1, 0, 0.5, 0.6);
+      e.flash = Math.max(0, e.flash - dt * 7); e.u.uFlash.value.w = e.flash; v.light(e, e.x + v.dn[0] * 1.8, e.y + v.dn[1] * 1.8); if (!e.on) continue;
+      const c = hex(e.team), h = v.L.tip ? v.L.tip[+(e.k === K.CORE)] : e.k === K.CORE ? 2.6 : 3.75, foe = v.me >= 0 && u.t !== v.me; fx.sp.add(e.x, h, e.y, 0, 1.2, 1.2, F.glow, 0, c[0] * 1.2, c[1] * 1.2, c[2] * 1.2, 0.55 + 0.08 * sin(t * 3), 1, 0, 0.5, 0.6);
       const tg = u.tgt && this.E(u.tgt), rg = v.range || 7.2;
       if (foe && me && !me.dead) { const d = Math.hypot(me.x - u.x, me.y - u.y); if (d < rg + 3) mk.add(MK.range, e.x, e.y, 0, rg, rg, u.tgt === v.my ? C.red : C.amber, (u.tgt === v.my ? 1 : 0.65) * Math.min(1, (rg + 3 - d) / 1.5)); }
       if (tg && tg.k === K.HERO && tg.on) fx.rope({ x: e.x, y: h, z: e.y, x2: tg.sx, y2: 0.9, z2: tg.sy, w: 0.05, c: C.red, kind: 1, life: 1e-4, a: 0.7 + 0.3 * sin(t * 20) });

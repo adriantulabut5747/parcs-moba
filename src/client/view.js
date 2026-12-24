@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { parse, geometry, figureMaterial, figure, slices, tipOf } from './figure.js';
 import { Body, Beast, Cart, HERO_MOVES, CREEP_MOVES, CLIPS } from './rig.js';
 import { World, LOOK } from './world.js';
+import { Wild } from './wild.js';
 import { Fx, C, F, MK, ADD } from './fx.js';
 import { Vfx, TRAIL } from './vfx.js';
 import { K, CREEP, MON, SIGHT } from '../sim/sim.js';
@@ -35,10 +36,10 @@ export class View {
   async bits2(kit) { const s = this.q.tex; const [b, c, n, r] = await Promise.all([this.A.bin('bits2.bin'), this.A.tex('bits2_c' + s + '.webp', true), this.A.tex('bits2_n' + s + '.webp'), this.A.tex('bits2_r' + s + '.webp')]); const p = slices(parse(b)); for (const k in p) p[k].userData = { ...p[k].userData, s: 1 }; Object.assign(kit.p, p); return { t: { c, n, r } }; }
 
   async load(map, heroes) {
-    this.map = map; this.M = getMap(map); const L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
+    this.map = map; this.M = getMap(map); const L = this.L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
     for (const h of heroes) { const k = HERO[h].key; need.push('heroes/' + k); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
     const [w, bits, fx, lit, amb] = await Promise.all([
-      World.load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
+      (L.wild ? Wild : World).load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens, aa: this.q.aa }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
     ]);
     this.w = w; this.U = w.U; this.bit = bits; this.lit = lit; this.amb = amb; this.scene = w.scene;
@@ -55,7 +56,7 @@ export class View {
     const mesh = new THREE.InstancedMesh(g, m, n); mesh.frustumCulled = false; mesh.renderOrder = 11; mesh.count = 0; return { mesh, n: 0, m: new THREE.Matrix4(), add(x, y, z, r, a) { if (this.n >= n) return; this.m.makeScale(r * 2, a, r * 2).setPosition(x, y, z); mesh.setMatrixAt(this.n++, this.m); }, flush() { mesh.count = this.n; mesh.instanceMatrix.needsUpdate = true; this.n = 0; } };
   }
   start(S, me) {
-    this.U.uMine.value = me ? -1 : 1;
+    this.U.uMine.value = me ? -1 : 1; this.turn(me === 1);
     for (const e of this.ents?.values() || []) this.scene.remove(e.o);
     for (const p of this.pool ? [...this.pool.values()].flat() : []) this.scene.remove(p.o);
     this.S = S; this.me = me; this.my = me < 0 ? 0 : S.u[me].id; this.lock = 0; this.aim = null; this.ents = new Map(); this.gone = []; this.pool = new Map(); this.pr = new Map(); this.fx.clear(); this.vfx.reset(); this.fowT.fill(0.0); this.first = 1; this.win = 0; this.stop = 0;
@@ -154,18 +155,24 @@ export class View {
     e.big += (big - e.big) * Math.min(1, dt * 12); e.lift += (lift - e.lift) * Math.min(1, dt * 14); e.hid = hid; e.riding = ride;
     const w = e.u.uTint.value; if (ice || w.w > 0.003) { w.x = 0.42; w.y = 0.8; w.z = 1.1; w.w += (ice - w.w) * Math.min(1, dt * 10); }
   }
+  // Which way the camera looks. In the wild places the lane climbs the picture, and each side has its own seat in the lower left.
+  turn(back) { const y = this.yaw = this.L.yaw ? this.L.yaw + (back ? PI : 0) : 0; this.rt = [Math.cos(y), Math.sin(y)]; this.dn = [-Math.sin(y), Math.cos(y)]; this.flip = back && this.L.yaw ? -1 : 1; this.w.face?.(this.flip < 0); }
+  // a step on the screen (right, down) as a way on the ground, leaning the way it looks
+  onto(x, y) { if (!this.L.yaw) return [x, y]; const l = Math.hypot(x, y) || 1; let a = x, b = y / 0.86; const k = l / Math.hypot(a, b); a *= k; b *= k; return [this.rt[0] * a + this.dn[0] * b, this.rt[1] * a + this.dn[1] * b]; }
+  near(x, z, up = 5, down = 0, side = 0) { const c = this.cull; if (!c) return true; const a = x - c[0], b = z - c[1], r = a * this.rt[0] + b * this.rt[1], d = a * this.dn[0] + b * this.dn[1]; return Math.abs(r) < c[2] + side && d > -c[3] - up && d < c[3] + down; }
   cam3(dt) {
     const S = this.S, me = this.me, c = this.cam; let tx = this.cx, tz = this.cz;
     const e = me >= 0 ? this.ents.get(S.u[me].id) : null;
     if (this.look) { tx = this.look[0]; tz = this.look[1]; } else if (e && e.un && !S.u[me].dead) { const lead = this.lead || [0, 0]; tx = e.sx + lead[0]; tz = e.sy + lead[1]; } else if (S.u[me < 0 ? 0 : me].dead && !this.over) { tx = this.cx; tz = this.cz; }
     const k = 1 - Math.exp(-dt * (this.look ? 5 : 11)); this.cx += (tx - this.cx) * k; this.cz += (tz - this.cz) * k;
     const x = Math.max(-43, Math.min(43, this.cx)), z = Math.max(-15, Math.min(15.5, this.cz));
-    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 48) * PI / 180, D = (this.dist ?? 20.5) * zoom, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
-    c.position.set(x + Math.sin(t * 1.3) * s + this.fx.shx * s, D * Math.sin(pitch) + Math.sin(t * 1.7) * s * 0.6, z + 0.6 + D * Math.cos(pitch) + Math.sin(t) * s);
-    c.lookAt(x + Math.sin(t * 1.3) * s * 0.6, 0.6, z + 0.6); c.updateMatrixWorld(); this.fxz = [x, z];
+    const zoom = this.zoom ?? 1, pitch = (this.pitch ?? 48) * PI / 180, D = (this.dist ?? this.L.dist ?? 20.5) * zoom, dn = this.dn, s = this.fx.shake * this.fx.shake * 0.35, t = this.time * 43;
+    const o = 0.6 + D * Math.cos(pitch); c.position.set(x + dn[0] * o + Math.sin(t * 1.3) * s + this.fx.shx * s, D * Math.sin(pitch) + Math.sin(t * 1.7) * s * 0.6, z + dn[1] * o + Math.sin(t) * s);
+    c.lookAt(x + dn[0] * 0.6 + Math.sin(t * 1.3) * s * 0.6, 0.6, z + dn[1] * 0.6); c.updateMatrixWorld(); this.fxz = [x, z];
     const hw = Math.tan(c.fov * PI / 360) * c.aspect * D; this.cull = [x, z, hw + 3, 12 * zoom];
   }
   light(e, x, z) {
+    x *= this.flip; z *= this.flip;
     const a = Math.max(0, Math.min(415, ((x + 52) / 104) * 416 | 0)), b = Math.max(0, Math.min(183, ((z + 23) / 46) * 184 | 0)), v = this.lit[(b * 416 + a) * 4 + 1] / 255;
     const i = (Math.max(0, Math.min(91, b >> 1)) * 208 + (a >> 1)) * 4, L = this.amb, K1 = this.U.uIk.value, q = (j) => { const g = L[i + j] / 255; return Math.max(0.25, Math.min(1.7, g * g * K1 * 1.15 + 0.32)); };
     const u = e.u, k = e.ls ? 0.15 : 1; e.ls = 1; u.uVis.value += (v - u.uVis.value) * k; const m = u.uAmb.value; m.x += (q(0) - m.x) * k; m.y += (q(1) - m.y) * k; m.z += (q(2) - m.z) * k;
@@ -177,16 +184,16 @@ export class View {
     const me = this.me >= 0 ? S.u[this.me] : null;
     for (const e of this.ents.values()) { e.sx = lerp(e.px, e.x, al); e.sy = lerp(e.py, e.y, al); if (e.ox || e.oy) { const k = Math.exp(-dt * 11); e.sx += e.ox *= k; e.sy += e.oy *= k; if (Math.abs(e.ox) + Math.abs(e.oy) < 0.004) e.ox = e.oy = 0; } }
     this.cam3(dt);
-    const [cx, cz, hw, hh] = this.cull;
+    const [cx, cz] = this.cull, dn = this.dn;
     for (const e of this.ents.values()) {
       const u = e.un, vis = this.sees(u) && !(u.away > 0 && !e.ov); e.age += dt;
       { const g = dt * (u.k === K.HERO ? 5 : 8); e.fade = vis ? Math.min(1, e.fade + g) : Math.max(0, e.fade - g); }
       let x = e.sx, y = e.sy; if (e.ov) { x = e.ov[0]; y = e.ov[1]; }
-      const on = e.fade > 0.01 && Math.abs(x - cx) < hw && y - cz > -hh - 5 && y - cz < hh; e.on = on; e.o.visible = on; if (!on) continue;
+      const on = e.fade > 0.01 && this.near(x, y); e.on = on; e.o.visible = on; if (!on) continue;
       if (u.k === K.HERO && u.dead) { if (!e.dead) this.kill(e); } else if (e.dead && u.k === K.HERO && !u.dead) { e.dead = 0; e.u.uGone.value = 0; e.body.stop(0.01); e.fade = 1; e.o.castShadow = this.q.shadow > 0; }
       const h = lerp(e.h0, e.h1, al); let gy = 0;
       if (e.up > 0) { e.up = Math.max(0, e.up - dt * 2.6); }
-      const turn = wrap((e.ov ? PI / 2 - e.ov[2] : PI / 2 - u.f) - e.a); if (u.k !== K.TOWER && u.k !== K.CORE) e.a += turn * Math.min(1, dt * (u.k === K.HERO ? 20 : 12)); else e.a = 0;
+      const turn = wrap((e.ov ? PI / 2 - e.ov[2] : PI / 2 - u.f) - e.a); if (u.k !== K.TOWER && u.k !== K.CORE) e.a += turn * Math.min(1, dt * (u.k === K.HERO ? 20 : 12)); else e.a = this.flip < 0 ? PI : 0;
       const mv = e.ov || (e.spd > 0.6 && !(u.m && (u.m.stun || u.m.root))) ? 1 : 0; e.mv = mv; e.gh = h;
       if (u.k === K.HERO && !e.dead) this.guise(e, u, dt, al);
       const s = e.scale * e.big * (e.up > 0 ? 1 - e.up * e.up * 0.6 : 1);
@@ -194,17 +201,17 @@ export class View {
       if (e.dead) { e.dead += dt; if (e.dead > e.deadT * 0.5) e.u.uGone.value = Math.min(1, (e.dead - e.deadT * 0.5) / (e.deadT * 0.5)); e.o.castShadow = e.u.uGone.value < 0.5 && this.q.shadow > 0; if (e.dead > e.deadT) e.o.visible = false; }
       this.state(e, u, dt);
       if (e.riding && !e.dead && (e.hum = (e.hum || 0) - dt) <= 0) { const q = e.riding === 'bike'; e.hum = q ? 0.5 : 0.19; if (q || mv) this.snd({ k: 'step', u: u.id, g: q ? 'purr' : 'trample', b: q ? 2 : 0.45 }, x, y); }
-      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; this.snd({ k: 'step', u: u.id, g: Math.abs(y) < 5.6 || this.map === 'lanterndeep' ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
+      if (e.body) { if (u.k === K.TOWER || u.k === K.CORE) continue; e.body.step(dt * hs * (u.m?.chill ? 0.7 : 1), { mv, spd: e.ov ? 11 : Math.max(2, e.spd), scale: s }); if (u.k === K.HERO && mv && !e.ov && !(u.dash) && e.body.ph != null) { const q = Math.cos(e.body.ph) > 0 ? 1 : 0; if (q !== e.ft) { e.ft = q; this.snd({ k: 'step', u: u.id, g: (this.L.wild ? this.w.hard?.(x * this.flip, y * this.flip) : Math.abs(y) < 5.6 || this.L.key === 'lanterndeep') ? 'stepS' : 'stepG', b: e.body.M.heavy > 1.2 ? 1.25 : e.body.M.sneak ? 0.5 : 1 }, x, y); } } }
       this.look1(e, u, dt, x, y, h, s);
     }
     // the fallen
     this.gone = this.gone.filter((e) => {
       e.dead += dt; const t = e.dead / e.deadT; e.u.uGone.value = Math.max(0, (t - 0.45) / 0.55); if (t >= 1) { this.release(e); return false; }
-      e.o.visible = e.fade > 0.01 && Math.abs(e.x - cx) < hw && Math.abs(e.y - cz) < hh + 4; if (e.body && e.o.visible) e.body.step(dt, {}); e.flash = Math.max(0, e.flash - dt * 6); e.u.uFlash.value.w = e.flash; e.o.castShadow = t < 0.6 && this.q.shadow > 0; return true;
+      e.o.visible = e.fade > 0.01 && this.near(e.x, e.y, 4, 4); if (e.body && e.o.visible) e.body.step(dt, {}); e.flash = Math.max(0, e.flash - dt * 6); e.u.uFlash.value.w = e.flash; e.o.castShadow = t < 0.6 && this.q.shadow > 0; return true;
     });
     this.vfx.frame(dt, al); this.blob.flush();
     fx.step(dt * hs, this.cam);
-    this.w.aim(cx + 0, cz - 1.5);
+    this.w.aim(cx - dn[0] * 1.5, cz - dn[1] * 1.5);
     this.part(dt);
     this.fowStep(dt);
   }
@@ -235,7 +242,7 @@ export class View {
   spot(x, y, z, out = {}) { const v = this._v || (this._v = new V3()); v.set(x, y, z).project(this.cam); out.x = v.x * 0.5 + 0.5; out.y = 0.5 - v.y * 0.5; out.z = v.z; return out; }
   // where a finger or the mouse touches the ground
   ground(px, py) { const v = new V3(px * 2 - 1, 1 - py * 2, 0.5).unproject(this.cam).sub(this.cam.position), p = this.cam.position, t = -p.y / v.y; return [p.x + v.x * t, p.z + v.z * t]; }
-  size(w, h) { this.cam.aspect = w / h; this.cam.fov = w / h < 1.5 ? 36 * Math.min(1.5, 1.5 / (w / h)) ** 0.6 : 36; this.cam.updateProjectionMatrix(); }
+  size(w, h) { const f = this.L?.fov ?? 36; this.cam.aspect = w / h; this.cam.fov = w / h < 1.5 ? f * Math.min(1.5, 1.5 / (w / h)) ** 0.6 : f; this.cam.updateProjectionMatrix(); }
   dispose() { for (const m of this.w?.mats || []) m.dispose(); }
 }
 export { TRAIL };
