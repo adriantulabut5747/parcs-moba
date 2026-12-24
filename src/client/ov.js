@@ -1,0 +1,82 @@
+// Health bars, names and the numbers that fly off when something is hit. One draw for all of it, on top of the 3D.
+import * as THREE from 'three';
+import { K, MON } from '../sim/sim.js';
+import { HERO } from '../sim/registry.js';
+import { HS } from './view.js';
+
+const MAX = 1400, CH = 34, AT = 1024;
+// letters painted once onto a sheet: white inside, black around, tinted when used
+export function letterSheet(make) {
+  const c = make(AT, 256), g = c.getContext('2d'), m = {}; const fz = 40; g.clearRect(0, 0, AT, 256); g.font = `700 ${fz}px "Barlow Condensed", sans-serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; let x = 3, y = 0;
+  const put = (k, w, fn) => { if (x + w + 12 > AT) { x = 3; y += 50; } fn(x + 5, y + 38); m[k] = [x, y, w + 10, 50, w]; x += w + 13; };
+  for (let i = 33; i < 127; i++) { const s = String.fromCharCode(i), w = g.measureText(s).width; put(s, w, (a, b) => { g.lineWidth = 8; g.strokeStyle = '#000'; g.strokeText(s, a, b); g.fillStyle = '#fff'; g.fillText(s, a, b); }); }
+  put('coin', 34, (a, b) => { g.beginPath(); g.arc(a + 17, b - 14, 16, 0, 7); g.fillStyle = '#000'; g.fill(); g.beginPath(); g.arc(a + 17, b - 14, 13, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(a + 17, b - 14, 8.5, 0, 7); g.lineWidth = 3; g.strokeStyle = '#555'; g.stroke(); });
+  put('dot', 30, (a, b) => { const l = g.createRadialGradient(a + 15, b - 14, 0, a + 15, b - 14, 15); l.addColorStop(0, '#fff'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(a, b - 29, 30, 30); });
+  const d = g.getImageData(0, 0, AT, 256), t = new THREE.DataTexture(new Uint8Array(d.data.buffer.slice(0)), AT, 256); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; m[' '] = [0, 0, 0, 0, 10]; return { t, m };
+}
+const rgb = (h, a = 1) => { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a]; };
+const COL = { me: rgb('#62d96b'), ally: rgb('#49a6ff'), foe: rgb('#ff4a3a'), mon: rgb('#f0b648'), phys: rgb('#ffe3b0'), mag: rgb('#7fe3ff'), true: rgb('#ffffff'), crit: rgb('#ffb21e'), hurt: rgb('#ff5648'), heal: rgb('#78f08a'), gold: rgb('#ffd35c'), text: rgb('#fff6e4'), dim: rgb('#cfc4b0') };
+
+export class Overlay {
+  constructor(sheet) {
+    this.m = sheet.m; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.d = new Float32Array(MAX * 16); this.b = new THREE.InstancedInterleavedBuffer(this.d, 16); this.b.setUsage(THREE.DynamicDrawUsage); ['iR', 'iU', 'iC', 'iE'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.b, 4, i * 4)));
+    const m = new THREE.ShaderMaterial({ uniforms: { t: { value: sheet.t }, uS: { value: new THREE.Vector2(800, 400) } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'attribute vec4 iR,iU,iC,iE; varying vec2 vU,vQ; varying vec4 vC,vE; varying vec2 vZ; uniform vec2 uS; varying float vM; void main(){ vQ=position.xy; vC=iC; vE=iE; vZ=iR.zw; vM=iU.w<0.?1.:0.; vU=vM>.5?iU.xy:mix(iU.xy,iU.zw,position.xy)/vec2(1024.,256.); if(vM>.5) vU=iU.xy; vec2 p=(iR.xy+position.xy*iR.zw)/uS*2.-1.; gl_Position=vec4(p.x,-p.y,0.,1.); }',
+      fragmentShader: `uniform sampler2D t; varying vec2 vU,vQ; varying vec4 vC,vE; varying vec2 vZ; varying float vM;
+        void main(){ if(vM<.5){ vec4 k=texture2D(t,vU); float a=k.a*vC.a; gl_FragColor=vec4(k.rgb*vC.rgb*a,a); return; }
+          // a bar: vE = part, lost part, shield part, how many marks; vU.x = frame px, vU.y = style
+          vec2 p=vQ*vZ; float b=vU.x; vec2 q=min(p,vZ-p); if(q.x<b||q.y<b){ gl_FragColor=vec4(vec3(.02,.015,.02)*vC.a*.92,vC.a*.92); return; }
+          vec2 z=vZ-2.*b; float x=(p.x-b)/z.x, y=(p.y-b)/z.y; vec3 c=vec3(.10,.085,.095); float tot=vE.x+vE.z, over=max(1.,tot); float hp=vE.x/over, sh=tot/over, lg=vE.y/over;
+          if(x<hp){ c=vC.rgb*(y<.5?mix(1.28,1.02,y*2.):mix(.84,.66,(y-.5)*2.)); c+=vec3(1.,.95,.85)*.16*smoothstep(.30,.0,y); } else if(x<sh) c=vec3(.93,.95,1.)*(y<.5?1.:.78); else if(x<lg) c=vec3(1.,.93,.72);
+          if(vE.w>1.&&x<sh){ float n=vE.w/over; float s=x*n; float w=n/z.x; float f=fract(s); float k=floor(s); float big=mod(k+1.,4.)<.5?1.:0.; if(f>1.-w*(big>.5?1.7:1.)&&s<vE.w*tot/over-.02&&(big>.5||y<.55)) c*=big>.5?.18:.45; }
+          gl_FragColor=vec4(c*vC.a,vC.a); }` });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.cam = new THREE.Camera(); this.n = 0; this.nums = []; this.lag = new Map(); this.s = 1;
+  }
+  size(w, h, s) { this.w = w; this.h = h; this.s = s; this.mesh.material.uniforms.uS.value.set(w, h); }
+  raw(x, y, w, h, u0, v0, u1, v1, c, a, e0 = 0, e1 = 0, e2 = 0, e3 = 0) { if (this.n >= MAX) return; const d = this.d; let i = this.n++ * 16; d[i++] = x; d[i++] = y; d[i++] = w; d[i++] = h; d[i++] = u0; d[i++] = v0; d[i++] = u1; d[i++] = v1; d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i++] = c[3] * a; d[i++] = e0; d[i++] = e1; d[i++] = e2; d[i] = e3; }
+  bar(x, y, w, h, c, f, lag, sh, marks, a = 1, fr = 1) { this.raw(x, y, w, h, fr, 0, 0, -1, c, a, f, lag, sh, marks); }
+  width(s, z) { let w = 0; for (const c of s) w += (this.m[c]?.[4] ?? 16); return (w * z) / 40; }
+  text(s, x, y, z, c, a = 1, al = 0.5) { const k = z / 40; let X = x - this.width(s, z) * al; for (const ch of s) { const m = this.m[ch]; if (!m) continue; if (m[2]) this.raw(X - 5 * k, y - 27 * k, m[2] * k, m[3] * k, m[0], m[1], m[0] + m[2], m[1] + m[3], c, a); X += m[4] * k; } }
+  pic(n, x, y, z, c, a = 1) { const m = this.m[n]; this.raw(x - z / 2, y - z / 2, z, z, m[0] + 5, m[1] + 6, m[0] + m[2] - 5, m[1] + 6 + m[4], c, a); }
+
+  // ---- numbers
+  pop(o) { if (this.nums.length > 60) this.nums.shift(); this.nums.push({ t: 0, a: 1, ...o }); }
+  num(v, e, n) {
+    const my = v.my, mine = e.by === my, me = e.u === my; if (e.k === 'gold') { if (e.l) this.pop({ x: e.x, y: 1.5, z: e.y, s: '+' + Math.round(e.v), c: COL.gold, z0: 14, life: 1.0, up: 1.2, coin: 1 }); return; }
+    if (e.k === 'heal') { if (n && n.k === K.HERO && (e.u === my || v.me < 0)) this.pop({ x: n.sx, y: 1.7, z: n.sy, s: '+' + Math.round(e.v), c: COL.heal, z0: 13, life: 0.8, up: 1.4, dx: -0.5 }); return; }
+    if (!(mine || me || v.me < 0) || e.v < 1) return; const big = n && (n.k === K.HERO || n.k === K.TOWER || n.k === K.CORE);
+    // a burning or bleeding target shows one growing number, not a cloud of small ones
+    const key = e.u + ':' + (e.d ? 'd' : '') + e.ty; if (e.d) { const o = this.nums.find((q) => q.key === key && q.t < 0.5); if (o) { o.v += e.v; o.s = String(Math.round(o.v)); o.t = Math.min(o.t, 0.12); return; } }
+    const c = me ? COL.hurt : e.c ? COL.crit : e.ty === 1 ? COL.mag : e.ty === 2 ? COL.true : COL.phys; const z = e.c ? 23 : e.d ? 12.5 : big ? 16.5 : 13.5; const side = e.c ? 0 : (Math.random() - 0.5) * 0.9;
+    this.pop({ key, v: e.v, x: e.x + side * 0.5, y: big ? 2.0 : 1.3, z: e.y, s: String(Math.round(e.v)) + (e.c ? '!' : ''), c, z0: z, life: e.c ? 0.95 : 0.75, up: e.c ? 0.9 : 1.5, dx: side * 1.2, crit: e.c });
+  }
+  // ---- each picture
+  frame(v, dt, opt = {}) {
+    this.n = 0; const S = v.S, s = this.s, w = this.w, h = this.h, my = v.my, out = {};
+    for (const e of v.ents.values()) {
+      const u = e.un; if (!u || !e.on || e.fade < 0.2 || e.dead || u.dead) continue; const hero = e.k === K.HERO, build = e.k === K.TOWER || e.k === K.CORE; if (e.k === K.PET && e.n === 'greg') continue;
+      const ty = hero ? 2.18 * HS : build ? (e.k === K.CORE ? 4.1 : 5.0) : e.k === K.MON ? (e.n === MON.BOSS ? 3.0 : 1.7) : e.k === K.PET ? 1.5 : u.n > 1 ? 1.75 : 1.72; const p = v.spot(e.sx, ty + (e.gh || 0), e.sy, out); if (p.z > 1 || p.x < -0.1 || p.x > 1.1 || p.y < -0.12 || p.y > 1.1) continue; let x = p.x * w, y = p.y * h;
+      const f = Math.max(0, u.hp / u.mhp); let L = this.lag.get(e.id); if (!L) this.lag.set(e.id, (L = { v: f, w: 0 })); if (f >= L.v) { L.v = f; L.w = 0.25; } else { L.w -= dt; if (L.w < 0) L.v = Math.max(f, L.v - dt * 0.9); } let sh = u.sh > 0 && build ? u.sh / u.mhp : 0; for (const q of u.st) if (q.k === 'shield') sh += q.v / u.mhp; const mine = v.me < 0 ? u.t === 0 : u.t === v.me, a = Math.min(1, e.ff ?? 1);
+      if (hero) {
+        const W = 76 * s, H = 8.6 * s, X = x - W / 2 + 7 * s, Y = Math.max(16 * s, y - 14 * s), c = e.id === my && v.me >= 0 ? COL.me : mine ? COL.ally : COL.foe; this.bar(X, Y, W, H, c, f, L.v, sh, u.mhp / 250, a, Math.max(1, 1.1 * s)); const mp = u.mmp ? u.mp / u.mmp : 0; this.bar(X, Y + H - 1, W, 3.6 * s, COL.manaC || (COL.manaC = rgb('#4f8dff')), mp, 0, 0, 0, a, Math.max(0.8, 0.9 * s));
+        this.bar(X - 15 * s, Y - 1.5 * s, 15.5 * s, 14 * s, DARK, 1, 0, 0, 0, a, Math.max(1, s)); this.text(String(u.lv), X - 7.2 * s, Y + 7.6 * s, 12.5 * s, COL.gold, a); this.text(e.id === my && v.me >= 0 ? opt.me || 'You' : opt.names?.[u.t] || HERO[u.h].name, X + W / 2 - 7 * s, Y - 5.5 * s, 10.5 * s, e.id === my && v.me >= 0 ? COL.text : COL.dim, a * 0.95);
+        // what holds them, in a word and how long
+        const m = u.m || {}; let t = '', T = 0; for (const q of u.st) { const n = WORD[q.k]; if (n && q.t > T) { T = q.t; t = n; } } if (t) this.text(t, x, Y - 18 * s, 11 * s, COL.crit, a);
+        if (u.rec > 0) this.bar(x - 26 * s, Y - 14 * s, 52 * s, 4.5 * s, COL.gold, 1 - u.rec / 150, 0, 0, 0, 1, 1);
+      } else if (build) {
+        const W = 84 * s, H = 8 * s; this.bar(x - W / 2, y - 8 * s, W, H, mine ? COL.ally : COL.foe, f, L.v, sh, u.mhp / 500, a, Math.max(1, s)); this.text(String(Math.ceil(u.hp + (u.sh || 0))), x, y - 11.5 * s, 10 * s, COL.text, 0.9);
+      } else if (e.k === K.MON) { const W = (e.n === MON.BOSS ? 110 : 50) * s; if (f < 1 || e.n === MON.BOSS || e.n === MON.TIDE) this.bar(x - W / 2, y - 6 * s, W, (e.n === MON.BOSS ? 7.5 : 5.4) * s, COL.mon, f, L.v, sh, e.n === MON.BOSS ? 10 : 0, a, Math.max(1, s)); }
+      else { const W = (u.n > 1 ? 44 : 34) * s; this.bar(x - W / 2, y - 5 * s, W, 4.6 * s, mine ? COL.ally : COL.foe, f, L.v, sh, 0, a, Math.max(0.8, 0.9 * s)); }
+    }
+    if (this.lag.size > 120) for (const k of this.lag.keys()) if (!v.ents.has(k)) this.lag.delete(k);
+    this.nums = this.nums.filter((o) => {
+      o.t += dt; const t = o.t / o.life; if (t >= 1) return false; const q = v.spot(o.x + (o.dx || 0) * t, o.y + o.up * (1 - (1 - t) ** 2.4), o.z, out); const k = o.t < 0.09 ? 0.6 + (o.t / 0.09) * (o.crit ? 1.0 : 0.65) : o.t < 0.2 ? (o.crit ? 1.6 : 1.25) - ((o.t - 0.09) / 0.11) * (o.crit ? 0.6 : 0.25) : 1; const a = t > 0.65 ? (1 - t) / 0.35 : 1, z = o.z0 * k * s, X = q.x * w, Y = q.y * h; if (o.coin) { this.pic('coin', X - this.width(o.s, z) / 2 - 7 * s, Y - z * 0.1, 12 * s, COL.gold, a); } this.text(o.s, X, Y, z, o.c, a); return true;
+    });
+    this.g.instanceCount = this.n; this.b.clearUpdateRanges?.(); this.b.addUpdateRange?.(0, this.n * 16); this.b.needsUpdate = true;
+  }
+  draw(R) { if (!this.n) return; const a = R.autoClear; R.autoClear = false; R.render(this.scene, this.cam); R.autoClear = a; }
+  reset() { this.nums = []; this.lag.clear(); }
+}
+const DARK = rgb('#2a2320');
+const WORD = { stun: 'Stunned', air: 'Airborne', root: 'Rooted', sil: 'Silenced', blind: 'Blinded', netted: 'Netted', still: 'Still' };

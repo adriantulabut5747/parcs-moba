@@ -22,12 +22,12 @@ const LOOKV = /* glsl */`
     else if(m<2.5){ vec3 d=iD; float l=length(d); d/=max(l,1e-4); vec3 v=normalize(cameraPosition-iP.xyz); vec3 h=normalize(cross(v,d)); w=iP.xyz+d*q.x*iS.x+h*q.y*iS.y; } // along its way
     else { vec3 v=cameraPosition-iP.xyz; v.y=0.; v=normalize(v); vec3 h=vec3(v.z,0.,-v.x); w=iP.xyz+h*p.x+vec3(0.,p.y,0.); }       // standing up
     float f=iS.z; vec2 cell=vec2(mod(f,8.),floor(f/8.)); vec2 g=q*.5+.5; vU=(cell+vec2(g.x,1.-g.y)*.984+.008)/vec2(8.,6.);
-    vec4 e=viewMatrix*vec4(w,1.); e.z+=iF.w; gl_Position=projectionMatrix*e; }`;
+    vec4 e=viewMatrix*vec4(w,1.); e.xyz*=1.-iF.w/max(1.,length(e.xyz)); gl_Position=projectionMatrix*e; }`;
 const LOOKF = /* glsl */`
   uniform sampler2D t; varying vec2 vU; varying vec4 vC, vF;
-  void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a; if(vF.y>0.) a*=smoothstep(vF.y,vF.y-.22,k.b*1.0+.0-0.) ; if(a<.004) discard;
+  void main(){ vec3 k=texture2D(t,vU).rgb; float a=k.r*vC.a; if(vF.y>0.) a*=smoothstep(vF.y-.22,vF.y,k.b); if(a<.004) discard;
     vec3 c=mix(vC.rgb*(.55+.65*k.g*(1.-vF.x)+.45*vF.x),vec3(1.,.97,.92)*max(1.,max(vC.r,max(vC.g,vC.b))),k.g*vF.z);
-    gl_FragColor=vec4(c*a,a*(1.-vF.x)); #include <tonemapping_fragment>
+    gl_FragColor=vec4(c*a,a*(1.-vF.x));\n#include <tonemapping_fragment>\n
     #include <colorspace_fragment> }`;
 
 class Sprites {
@@ -62,7 +62,7 @@ class Ribbons {
         else if(k<1.5){ float e=1.-abs(v*2.-1.); a*=e*e; c=mix(c,vec3(1.3),smoothstep(.6,1.,e)); }
         else if(k<2.5){ float e=abs(v*2.-1.); a*=smoothstep(1.,.8,e); c*=.55+.6*(1.-e)+.25*sin(vU.x*70.+v*5.); add=0.; }
         else { float n=texture2D(uNoise,vec2(vU.x*.7-uT*.2,v*.8)).b; float e=1.-abs(v*2.-1.); a*=smoothstep(.0,.5,e+n*.6-.35); add=0.; }
-        if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-add)); #include <tonemapping_fragment>
+        if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-add));\n#include <tonemapping_fragment>\n
         #include <colorspace_fragment> }`,
     });
     this.m = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
@@ -108,7 +108,7 @@ class Marks {
           else if(kind<4.5){ float r=length(q)/h.x; float e=w/h.x; float rim=sm(1.,1.-e*1.5,r)*sm(1.-e*2.5-.004,1.-e*1.5,r); a=rim*.75+sm(1.,.9,r)*sm(.82,1.,r)*.10; g=rim; }
           else if(kind<5.5){ float r=length(q)/h.x; float t=atan(q.y,q.x); float seg=step(.20,abs(fract(t/1.5708+.5)-.5)*2.*1.); float rim=sm(1.,.95,r)*sm(.80,.86,r); a=rim*(.45+.55*seg)+sm(.86,.1,r)*.10; g=rim; }
           else { float x=q.x/h.x, y=abs(q.y)/h.y; a=sm(1.,.8,y)*sm(1.,.98,abs(x))*(.2+.5*y); g=a; }
-          a*=K.a; if(a<.004) discard; vec3 c=mix(K.rgb,vec3(1.,.98,.94),g*.35); gl_FragColor=vec4(c*a,a*.55); #include <tonemapping_fragment>
+          a*=K.a; if(a<.004) discard; vec3 c=mix(K.rgb,vec3(1.,.98,.94),g*.35); gl_FragColor=vec4(c*a,a*.55);\n#include <tonemapping_fragment>\n
           #include <colorspace_fragment> }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12;

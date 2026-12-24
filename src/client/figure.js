@@ -48,14 +48,17 @@ export function figureMaterial(tex, o = {}) {
   const u = m.userData.u = {
     uTeam: { value: new THREE.Color(o.team || '#ffffff') }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
     uRim: { value: new THREE.Vector4(0.55, 0.72, 1.0, o.rim ?? 0.38) }, uGone: { value: 0 }, uGlow: { value: o.glow ?? 2.2 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) },
+    uVis: { value: 1 }, uAmb: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: 99 }, uFade: { value: 1 },
   };
+  const W = o.U; if (W) { u.uLP = W.uLP; u.uLC = W.uLC; } else { u.uLP = { value: [0, 0, 0, 0].map(() => new THREE.Vector4(0, -99, 0, 1)) }; u.uLC = { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }; }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float team; varying float vTeam; varying vec3 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTeam = team; vObj = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float team; varying float vTeam; varying vec3 vObj, vWp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTeam = team; vObj = position;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vTeam; varying vec3 vObj;
-      uniform vec3 uTeam; uniform vec4 uFlash, uRim, uTint; uniform float uGone, uGlow;
+      varying float vTeam; varying vec3 vObj, vWp;
+      uniform vec3 uTeam, uAmb; uniform vec4 uFlash, uRim, uTint; uniform float uGone, uGlow, uVis, uCut, uFade; uniform vec4 uLP[4]; uniform vec3 uLC[4];
       float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noi3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
         return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
@@ -63,6 +66,8 @@ export function figureMaterial(tex, o = {}) {
       float gEdge;`)
       .replace('#include <map_fragment>', `
         gEdge = 0.;
+        if (uFade < .995) { vec2 fc = floor(gl_FragCoord.xy); float bn = fract(52.9829189 * fract(dot(fc, vec2(.06711056, .00583715)))); if (bn >= uFade) discard; }
+        if (uCut < 90.) { float ct = uCut + (noi3(vObj * 2.6) - .5) * 1.1 + (noi3(vObj * 9.) - .5) * .25; if (vObj.y > ct) discard; gEdge = -smoothstep(.22, .0, ct - vObj.y) * .5; }
         if (uGone > 0.) { float q = noi3(vObj * 9.) * .7 + noi3(vObj * 23.) * .3; float k = q - uGone * 1.12 + .06; if (k < 0.) discard; gEdge = smoothstep(.09, .0, k); }
         #include <map_fragment>
         float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11));
@@ -71,16 +76,20 @@ export function figureMaterial(tex, o = {}) {
       .replace('#include <emissivemap_fragment>', `
         float glowM = texture2D(roughnessMap, vRoughnessMapUv).r;
         totalEmissiveRadiance += mix(texture2D(map, vMapUv).rgb, uTeam, vTeam) * glowM * uGlow;`)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uVis;'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= uAmb; reflectedLight.indirectSpecular *= .35 + .65 * uAmb;
+        for (int i = 0; i < 4; i++) { vec3 d = uLP[i].xyz - vWp; float l2 = dot(d, d), r = uLP[i].w, q = saturate(1. - l2 / (r * r)); if (q > 0.) { vec3 l = (viewMatrix * vec4(d * inversesqrt(l2 + .01), 0.)).xyz; reflectedLight.directDiffuse += uLC[i] * q * q * material.diffuseColor * (.25 + .75 * saturate(dot(normal, l))); } }`)
       .replace('#include <opaque_fragment>', `
         { float f = pow(1. - saturate(dot(normal, geometryViewDir)), 3.2);
           vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
           float k = f * (.35 + .65 * saturate(dot(normal, up) * .6 + .5));
           outgoingLight += uRim.rgb * k * uRim.a;
           outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a * (.35 + .65 * f));
-          outgoingLight += vec3(3.2, 1.25, .3) * gEdge; }
+          outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fig1';
+  m.customProgramCacheKey = () => 'fig2';
   return m;
 }
 
@@ -104,5 +113,25 @@ export function figure(data, mat, geo) {
   mesh.frustumCulled = false;
   const B = {};
   for (const b of sk.bones) B[b.name] = b;
-  return { mesh, B, sk, meta: data.meta, mat };
+  const restPos = {}; for (const [n, , x, y, z] of data.meta.bones) restPos[n] = [x, y, z];
+  return { mesh, B, sk, meta: data.meta, mat, restPos };
+}
+
+// One group of a many-things file, as its own geometry (the arrays are shared).
+export function slices(data) {
+  const g = geometry(data), o = {}, p = g.attributes.position, ix = g.index.array;
+  for (const [i, start, count] of data.meta.parts) {
+    const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+    q.setIndex(g.index); q.setDrawRange(start, count);
+    const b = new THREE.Box3(), v = new THREE.Vector3(); for (let j = start; j < start + count; j++) b.expandByPoint(v.fromBufferAttribute(p, ix[j]));
+    q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); q.userData.team = g.userData.team; o[data.meta.groups[i]] = q;
+  }
+  return o;
+}
+// Where a weapon ends, seen from the bone that carries it.
+export function tipOf(data, geo, name) {
+  const i = data.meta.bones.findIndex((b) => b[0] === name); if (i < 0) return null;
+  const [, , bx, by, bz] = data.meta.bones[i], p = geo.attributes.position, ji = geo.attributes.skinIndex, jw = geo.attributes.skinWeight; let far = 0, t = null;
+  for (let k = 0; k < p.count; k++) { if (ji.getX(k) !== i || jw.getX(k) < 0.9) continue; const x = p.getX(k) - bx, y = p.getY(k) - by, z = p.getZ(k) - bz, d = x * x + y * y + z * z; if (d > far) { far = d; t = [x, y, z]; } }
+  return t;
 }
