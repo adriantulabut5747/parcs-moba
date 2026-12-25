@@ -22,9 +22,10 @@ Sources: [1] lapakgaming.com, Mobile Legends 1v1 mode. [2] sportsdunia.com, new 
 
 - No guns. The man in black keeps his patience and his long shot, with a war bow. The game calls him Onyx.
 - Nobody wins by shoving someone off an edge. It is HP, damage, control and gold.
-- Big round heads. Faces with eyes only, unless Parcade's own rework gave the hero more.
+- Heroes are people now, drawn the way big phone MOBAs draw them: real proportions, a stylised face, layered clothes, one bright color each. Kalpe is the first; the other heroes still wear the old big round heads until each is redrawn. Everyone is an adult. Bourbon stays a stone giant.
 - Quiet black and gold for everything you press.
-- Every texture, model, picture, sound and piece of music is made by the scripts in `tools/`. Nothing is downloaded and nothing comes from a public library.
+- Every texture, picture, sound and piece of music is made by the scripts in `tools/`, and so is every model but for one starting point: the bare human body under the redrawn heroes begins as the MakeHuman base mesh, which its makers gave to everyone (CC0 1.0, github.com/makehumancommunity/makehuman, LICENSE.md section C). We reshape that body and make the face, hair, hands, clothes, armor, weapon, textures and moves ourselves. No other game's models, pictures or names are in here.
+- The scripts that made the redrawn Kalpe are in `tools/art/person/kalpe`. They keep the paths of the machine they ran on and want the base mesh beside them, so read them as the record of how he was made.
 - Bots get no extra gold, damage or sight. Harder ones only think faster and miss less.
 
 ## A match

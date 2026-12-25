@@ -17,7 +17,7 @@ function matte() { const px = [0, 1].map((w) => { sc.background = new THREE.Colo
 // cam: [turn of the body, eye height, distance, field of view, look height, look across, roll]
 const JOBS = {
   f: { cam: [0.40, 1.42, 3.4, 5.9, 1.598, 0.012], key: [1.8, 1.2, 4.4], look: -10, k: 3.2 },
-  c: { cam: [0.25, 0.45, 6.2, 18.5, 0.80, 0.0], clip: 'sk2', at: 0.4, look: -6 },
+  c: { cam: [0.1, 0.4, 6.2, 19, 0.9, 0], clip: 'atk1', at: 0.2, look: -4 },
   hawk: { cam: [0.22, 0.75, 6.2, 15, 1.72, -0.05], clip: 'sk3', at: 0.42, look: 0 },
   throw: { cam: [0.5, 0.6, 6.2, 21, 0.85, 0.0], clip: 'sk1', at: 0.34, look: 0 },
   win: { cam: [0.2, 0.6, 6.2, 21, 0.95, 0.0], clip: 'WIN', at: 0.6, look: -6 },

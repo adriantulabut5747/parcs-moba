@@ -95,10 +95,11 @@ export function figureMaterial(tex, o = {}) {
           outgoingLight += uRim.rgb * k * uRim.a;
           outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a * (.2 + .7 * f));
           outgoingLight = gEdge < 0. ? outgoingLight * (1. + gEdge) : outgoingLight + vec3(3.2, 1.25, .3) * gEdge; }
+        ${o.human ? '{ float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), li = 1.15 + .35 * step(.05, dot(totalEmissiveRadiance, vec3(1.))); if (mx > li) outgoingLight *= (li + (mx - li) * .12) / mx; }' : ''}
         #include <opaque_fragment>`);
     if (o.human) human(s, o.fine);
   };
-  m.customProgramCacheKey = () => (o.human ? 'fig10i' + (o.fine ? 'f' : '') : 'fig6');
+  m.customProgramCacheKey = () => (o.human ? 'fig10m' + (o.fine ? 'f' : '') : 'fig6');
   return m;
 }
 
@@ -118,7 +119,7 @@ function human(s, fine) {
       if (hr < .99) { vec3 sp = BRDF_GGX(L.direction, V, N, M); if (sk > .01) { float a = M.roughness; float d1 = D_GGX(max(.2, a * .9) * max(.2, a * .9), nh), d2 = D_GGX(a * a * 2.2, nh); float f = .028 + .972 * pow(1. - vh, 5.); sp = mix(sp, vec3((d1 * .45 + d2 * .55) * f * .25 / max(.18, mix(nv, 1., .3))), sk); } R.directSpecular += irr * sp * mix(1., gAo, .6) * (1. - hr); }
       if (vEx.w > .01) R.directDiffuse += irr * M.diffuseContribution * pow(1. - nv, 3.) * .55 * vEx.w;
       if (hr > .01) { vec3 t1 = normalize(gStr + N * (gShift * 1.15 - .12)), t2 = normalize(gStr + N * (gShift * 1.35 + .16)); float a1 = dot(t1, H), a2 = dot(t2, H); float s1 = pow(max(0., 1. - a1 * a1), 90.), s2 = pow(max(0., 1. - a2 * a2), 16.); float g = (1. - .6 * gFar) * smoothstep(-.35, .55, nl) * smoothstep(.02, .42, abs(dot(gFlat, V))) * hr * gAo * (gl_FrontFacing ? 1. : mix(.12, 1., gFar));
-        R.directSpecular += li * g * (vec3(.075, .070, .064) * s1 + (M.diffuseContribution * .9 + .010) * s2 * .42); }
+        vec3 hs = li * g * (vec3(.046, .052, .062) * s1 + (M.diffuseContribution * .9 + .008) * s2 * .36); R.directSpecular += hs / (1. + 24. * max(hs.r, max(hs.g, hs.b))); }
     }
     #undef RE_Direct
     #define RE_Direct RE_Direct_Human`)
@@ -128,8 +129,8 @@ function human(s, fine) {
     // from the play camera a lock of hair is a pixel or two: fill it in and calm its shine, or it sparkles
     .replace('#include <map_fragment>', '#include <map_fragment>\n { float px = min(length(dFdx(vWp)), length(dFdy(vWp))); float fr = smoothstep(.0035, .0075, px); gFar = fr * smoothstep(.2, .6, vEx.z); gAo = mix(vEx.x, .82, gFar); diffuseColor.rgb *= mix(vec3(1.), vec3(1.20, 1.02, .90), vEx.y * fr); { float l = dot(diffuseColor.rgb, vec3(.3, .6, .1)); vec3 up = max(vec3(0.), mix(vec3(l), diffuseColor.rgb, mix(.62, 1.36, smoothstep(.012, .075, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))))) * pow(max(l, .006), -.36) * .86 * mix(.62, 1., smoothstep(.25, .85, vEx.x)) + vec3(.004, .008, .018); diffuseColor.rgb = mix(diffuseColor.rgb, up, fr * (1. - vEx.y)); } vec4 sf = texture2D(map, vMapUv, 2.); diffuseColor.rgb = mix(diffuseColor.rgb, sf.rgb * 1.15, gFar); diffuseColor.a = mix(diffuseColor.a, smoothstep(.04, .5, sf.a), gFar); }')
     .replace('float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11));', 'float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11)); gShift = lumT * 5. - .5;')
-    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n { float q = 1. - .78 * vEx.w * (1. - metalnessFactor); material.specularColor *= q; material.specularColorBlended *= q; material.specularF90 *= q; }')
-    .replace('pow(1. - saturate(dot(normal, geometryViewDir)), 3.2) * (1. - gGem)', 'pow(1. - min(1., abs(dot(normalize(mix(normal, gFlat, .8)), geometryViewDir))), 3.2) * (1. - .7 * smoothstep(.2, .6, vEx.z)) * (.4 + .6 * gAo)')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n { float q = 1. - .78 * vEx.w * (1. - metalnessFactor); material.specularColor *= q; material.specularColorBlended *= q; material.specularF90 *= q * .38; }')
+    .replace('pow(1. - saturate(dot(normal, geometryViewDir)), 3.2) * (1. - gGem)', 'pow(1. - min(1., abs(dot(normalize(mix(normal, gFlat, .8)), geometryViewDir))), 4.4) * (1. - .7 * smoothstep(.2, .6, vEx.z)) * (.4 + .6 * gAo)')
     .replace('reflectedLight.indirectDiffuse *= uAmb;', 'reflectedLight.indirectDiffuse *= 1.28 * gAo * mix(vec3(1.), vec3(1.08, .99, .95), vEx.y); reflectedLight.indirectSpecular *= (.25 + .75 * gAo) * (1. - .72 * smoothstep(.2, .6, vEx.z)) * (1. - .7 * gFar); reflectedLight.indirectDiffuse *= uAmb;');
   if (fine) weave(s);
 }

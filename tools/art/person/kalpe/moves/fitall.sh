@@ -1,0 +1,1 @@
+cd /tmp/work/q; ( node fit.mjs idle,run,atk1 > f1.txt 2>&1 ) & ( node fit.mjs atk2,atk3,sk1 > f2.txt 2>&1 ) & ( node fit.mjs sk2,sk3,STUDY > f3.txt 2>&1 ) & ( node fit.mjs STUN,RECALL,WIN,DASH,AIR,STAND,DEATH > f4.txt 2>&1 ) & wait; python3 patch.py
