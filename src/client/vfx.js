@@ -2,11 +2,14 @@
 import * as THREE from 'three';
 import { Fx, C, F, MK, rr } from './fx.js';
 import { SH } from './shapes.js';
-import { figureMaterial } from './figure.js';
+import { figureMaterial, loose } from './figure.js';
+import { figOf } from './who.js';
 import { Body, HERO_MOVES, CREEP_MOVES } from './rig.js';
 import { K, MON } from '../sim/sim.js';
 import { HERO } from '../sim/registry.js';
 import { TRAIL2, QUIET, ELEC, more } from './vfx2.js';
+// the thing in flight: whose hand it left, which of their bones, how big, how far up from the grip its middle is
+const OWN = { umbrella: ['mae', /^(weapR|umb)/, 1.6, 0.95] };
 
 const WAKE = [0.16, 0.44, 1.25];
 const PI = Math.PI, TAU = PI * 2, V3 = THREE.Vector3, R = Math.random, cos = Math.cos, sin = Math.sin;
@@ -39,7 +42,12 @@ export class Vfx {
   constructor(v) { this.v = v; this.fx = v.fx; this.pool = {}; this.live = []; this.acc = new Map(); this.reset(); this.team = [0, 1, 2].map((t) => { const m = figureMaterial(v.bit.t, { U: v.U, rim: 0.3 }); return m; }); const L = v.w?.loose; this.loose = L ? { g: L.g, m: figureMaterial(L.t, { U: v.U, rim: 0.12, env: 0.8 }) } : null; this.loose?.m.color.setRGB(0.60, 0.53, 0.44); this.team2 = v.bit2 ? [0, 1, 2].map(() => figureMaterial(v.bit2.t, { U: v.U, rim: 0.3 })) : null; }
   reset() { this.reset2(); for (const m of this.live || []) this.free(m); this.live = []; this.acc?.clear(); this.pops = []; this.stroke = new Map(); this.walls = new Map(); this.mechs?.forEach((m) => (m.o.visible = false)); this.mechs = this.mechs || new Map(); }
   // ---- small models
-  bit(name, t = 2) { const p = this.pool[name] || (this.pool[name] = []); let m = p.pop(); if (!m) { const L = name === 'boulder' && this.loose; m = new THREE.Mesh(L ? L.g : this.v.bit.p[name], this.team[0]); m.userData.m = L ? L.m : null; m.castShadow = this.v.q.shadow > 0; m.frustumCulled = true; m.userData.n = name; m.rotation.order = 'YXZ'; this.v.scene.add(m); } m.material = m.userData.m || (m.geometry.userData.s ? this.team2 : this.team)[t]; m.visible = true; m.scale.setScalar(1); m.rotation.set(0, 0, 0); return m; }
+  // a hero's own weapon in flight, when the hero is one of the real people
+  own(name) {
+    const o = OWN[name], k = o && this.v.kit.get(figOf(o[0])); if (!k || k.d.meta.rig !== 'human') return null;
+    if (!k.loose) { k.loose = loose(k.d, k.g, o[1], o[2], o[3]); k.loose.userData.m = [0, 1, 2].map((t) => figureMaterial(k.t, { U: this.v.U, rim: 0.3, human: 1 })); (this.owns ||= []).push(k.loose.userData.m); } return k.loose;
+  }
+  bit(name, t = 2) { const p = this.pool[name] || (this.pool[name] = []); let m = p.pop(); if (!m) { const O = this.own(name), L = O ? { g: O, m: null } : name === 'boulder' && this.loose; m = new THREE.Mesh(L ? L.g : this.v.bit.p[name], this.team[0]); m.userData.m = L ? L.m : null; m.castShadow = this.v.q.shadow > 0; m.frustumCulled = true; m.userData.n = name; m.rotation.order = 'YXZ'; this.v.scene.add(m); } m.material = m.userData.m || (m.geometry.userData.m || (m.geometry.userData.s ? this.team2 : this.team))[t]; m.visible = true; m.scale.setScalar(1); m.rotation.set(0, 0, 0); return m; }
   free(m) { m.visible = false; this.pool[m.userData.n].push(m); }
   use(name, t, x, h, y, a = 0, s = 1, p = 0, r = 0) { const m = this.bit(name, t); m.position.set(x, h, y); m.rotation.set(p, PI / 2 - a, r); m.scale.setScalar(s); this.live.push(m); return m; }
   // something thrown that falls on its own
@@ -275,6 +283,7 @@ export class Vfx {
     const v = this.v, S = v.S, fx = this.fx, mk = fx.mk, tm = v.time; for (const m of this.live) this.free(m); this.live.length = 0;
     this.team.forEach((m, i) => { m.userData.u.uTeam.value.set(v.team(i)); m.userData.u.uVis.value = 1; });
     this.team2?.forEach((m, i) => { m.userData.u.uTeam.value.set(v.team(i)); m.userData.u.uVis.value = 1; });
+    this.owns?.forEach((o) => o.forEach((m, i) => { m.userData.u.uTeam.value.set(v.team(i)); m.userData.u.uVis.value = 1; }));
     // thrown things
     this.pops = this.pops.filter((p) => {
       p.t += dt; const m = p.m, t = p.t / p.life; if (t >= 1) { p.end?.(); this.free(m); return false; }

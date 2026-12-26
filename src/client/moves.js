@@ -7,7 +7,9 @@ const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin;
 const mono = (k) => { const n = k.length, x = k.map((q) => q[0]), y = k.map((q) => q[1]), h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h.push(x[i + 1] - x[i]); s.push((y[i + 1] - y[i]) / h[i]); } const at = (a, b, ha, hb) => (a * b <= 0 ? 0 : (3 * (ha + hb)) / ((2 * hb + ha) / a + (hb + 2 * ha) / b)); for (let i = 1; i < n - 1; i++) m[i] = at(s[i - 1], s[i], h[i - 1], h[i]); m[0] = m[n - 1] = at(s[n - 2], s[0], h[n - 2], h[0]);
   return (t) => { t -= Math.floor(t); let i = 0; while (i < n - 2 && t > x[i + 1]) i++; const H = h[i], u = (t - x[i]) / H, v = 1 - u; return y[i] * (1 + 2 * u) * v * v + y[i + 1] * u * u * (3 - 2 * u) + H * u * v * (m[i] * v - m[i + 1] * u); }; };
 
+import { mae } from './moves/mae.js';
 export const MOVES = {
+  mae,
   kalpe(move, AT, NC, meta) {
     const pose = (o, b) => { const p = b ? new Float32Array(b) : new Float32Array(NC); for (const k in o) [].concat(o[k]).forEach((v, i) => (p[AT[k] + i] = v)); return p; };
     // weight low and a little back, the blade trailing, one hand steadying the scabbard

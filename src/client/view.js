@@ -78,12 +78,12 @@ export class View {
   spawn(u) {
     const name = u.k === K.CREEP && u.n === 4 ? 'beasts/boss' : this.key(u); let e = this.pool.get(name)?.pop();
     if (!e) {
-      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0, leaf: this.L.leafy, hewn: this.L.hewn, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
+      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0, leaf: this.L.leafy, hewn: this.L.hewn, human: k.d.meta.rig === 'human' ? 1 : 0, toon: k.d.meta.toon }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
       const r = LOOK[this.map].rim; mat.userData.u.uRim.value.set(r[0], r[1], r[2], 0.34);
       let body = null;
       if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig === 'human') body = new Person(f, HERO[u.h].key); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);
       e = { o: f.mesh, f, mat, u: mat.userData.u, body, rig, name, q: b, B: f.B };
-      if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = rig === 'human' ? 0.60 : 0.62; }
+      if (u.k === K.HERO) { this.arm(e, k, u.h); body.gaze = 0.34; mat.userData.u.uRim.value.w = (rig === 'human' ? 0.60 : 0.62) * (this.L.edge || 1); }
       this.scene.add(e.o);
     }
     e.id = u.id; e.k = u.k; e.n = u.n; e.h = u.h; e.t = u.t; e.team = this.team(u.t); e.u.uTeam.value.set(e.team); e.u.uGone.value = 0; e.u.uCut.value = 99; e.u.uFlash.value.w = 0; e.u.uTint.value.w = 0; e.u.uFade.value = 1;
@@ -92,7 +92,7 @@ export class View {
     if (e.body) { e.body.dead = 0; e.body.a = null; e.body.act = null; e.body.flinch = 0; e.body.sp?.reset(); }
     e.o.visible = true; e.o.castShadow = this.q.shadow > 0; e.o.rotation.set(0, e.a, 0); this.ents.set(u.id, e); return e;
   }
-  figure2(k, t) { const mat = figureMaterial(k.t, { team: this.team(t), U: this.U, rim: 0.32, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g); this.scene.add(f.mesh); f.mesh.castShadow = this.q.shadow > 0; return { o: f.mesh, f, u: mat.userData.u, B: f.B }; }
+  figure2(k, t) { const mat = figureMaterial(k.t, { team: this.team(t), U: this.U, rim: 0.32, human: k.d.meta.rig === 'human' ? 1 : 0, toon: k.d.meta.toon }), f = figure(k.d, mat, k.g); this.scene.add(f.mesh); f.mesh.castShadow = this.q.shadow > 0; return { o: f.mesh, f, u: mat.userData.u, B: f.B }; }
   // Which bones carry the steel, and how far it reaches: the trails follow these.
   arm(e, k, h) {
     e.arms = []; for (const n of ['weapR', 'weapL']) if (e.B[n]) { const t = tipOf(k.d, k.g, n); if (t) e.arms.push({ b: e.B[n], t: new V3(...t) }); }
@@ -152,8 +152,9 @@ export class View {
     }
     if (u.dash && u.dash.h === 'bolt') hid = 1;
     if (u.h === 13 || u.h === 20) for (const p of this.S.pr) if (p.src === u.id && (p.h === 'cane' || p.h === 'blade')) bare = u.h === 13 ? 1 : 2;
+    if (u.h === 7 && e.rig === 'human') { for (const p of this.S.pr) if (p.src === u.id && p.h === 'wind') bare = 1; for (const z of this.S.zn) if (z.src === u.id && z.h === 'brolly' && z.on) bare = 1; }
     if (u.h === 20 && !bare) for (const o of this.S.u) if (o.k === K.HERO && o.t !== u.t && o.st.some((s) => s.k === 'marked')) bare = 2;
-    if (u.h >= 11) { const r = e.B.weapR, l = e.B.weapL; if (r) r.scale.setScalar(bare === 1 ? 0.001 : 1); if (l && u.h === 20) l.scale.setScalar(bare === 2 ? 0.001 : 1); }
+    if (u.h >= 11 || u.h === 7) { const r = e.B.weapR, l = e.B.weapL; if (r) r.scale.setScalar(bare === 1 ? 0.001 : e.rig === 'human' ? 1.15 : 1); if (l && u.h === 20) l.scale.setScalar(bare === 2 ? 0.001 : 1); }
     e.big += (big - e.big) * Math.min(1, dt * 12); e.lift += (lift - e.lift) * Math.min(1, dt * 14); e.hid = hid; e.riding = ride;
     const w = e.u.uTint.value; if (ice || w.w > 0.003) { w.x = 0.42; w.y = 0.8; w.z = 1.1; w.w += (ice - w.w) * Math.min(1, dt * 10); }
   }
