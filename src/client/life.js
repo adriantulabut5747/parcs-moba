@@ -78,7 +78,7 @@ export class Life {
           float w=texture2D(uNoise,vP.xz*.30+uTime*vec2(.012,.05)).g, r=abs(texture2D(uNoise,vP.xz*.42-uTime*vec2(.03,.018)).r-.5); c=mix(c*vec3(.62,.92,.82),vec3(.035,.175,.150),.40); c*=.80+.75*smoothstep(.045,.0,r); float a=vA.y*(1.-smoothstep(.55,1.,abs(vK.x)))*mix(1.,.5,step(.86,vK.y))*mix(.34,.80,smoothstep(.38,.62,w)); c=look(c)*.80; gl_FragColor=vec4(done(c,vP,0.).rgb,a); ${END} }` }), 2.5); }
     // the flocks
     this.birds = []; this.perch = this.spots(260, 0.35, 2.6, 0); const fl = Math.floor((N - 5) / 3); for (let k = 0; k < fl; k++) { const p = this.perch[(R() * this.perch.length) | 0], col = COLS[k % COLS.length]; for (let i = 0; i < 3; i++) this.birds.push({ fk: k, m: 0, x: p[0] + rr(-0.7, 0.7), y: 0, z: p[1] + rr(-0.7, 0.7), a: R() * TAU, t: R() * 3, ph: R() * 9, s: rr(0.58, 0.70), c: col, roll: 0, pit: 0, hop: 0 }); }
-    this.flocks = Array.from({ length: fl }, () => ({ p: null, wait: 0 })); this.over = { t: -rr(4, 9), n: 0 }; this.high = Array.from({ length: 5 }, (_, i) => ({ c: WHITE, s: rr(1.15, 1.35), ph: i * 1.3, i }));
+    this.flocks = Array.from({ length: fl }, () => ({ p: null, wait: 0 })); this.over = { t: -rr(18, 40), n: 0 }; this.high = Array.from({ length: 5 }, (_, i) => ({ c: WHITE, s: rr(0.62, 0.74), ph: i * 1.3, i }));
   }
   // art place → what the painted map says: depth of water, how far inside the walls
   look(x, z) { const { M } = this, i = (((x * this.s + 54) / 108) * 540) | 0, j = (((z * this.s + 20) / 40) * 200) | 0; if (i < 0 || j < 0 || i > 539 || j > 199) return [-2, -5, 0]; const o = (j * 540 + i) * 4; return [(M[o] / 255 - 0.5) * 4, (M[o + 2] / 255 - 0.5) * 10, M[o + 1] / 255]; }
@@ -121,8 +121,8 @@ export class Life {
       const pk = b.peck && b.t < 0.7 ? max(0, sin(b.t * 18)) : 0; b.roll = 0; b.pit += (-(pk * 0.85) + 0.18 - b.pit) * min(1, dt * 18); out(b, b.x, 0.12 * b.s + max(0, sin(max(0, b.hop) / 0.24 * PI)) * 0.13, b.z, 1);
     }
     // the white ones that only pass over
-    const H = this.over; H.t += dt; if (H.t > 7) { H.t = -rr(12, 24); } else if (H.t > 0 && !H.on) { H.on = 1; H.a = R() * TAU; H.y = rr(6, 8.5); H.x = cx - sin(H.a) * 24 + rr(-4, 4); H.z = cz - cos(H.a) * 24 + rr(-4, 4); } if (H.t < 0) H.on = 0;
-    if (H.on) for (const b of this.high) { const k = b.i, sd = k % 2 ? 1 : -1, r = Math.ceil(k / 2), f = H.t * 7.2 - r * 1.5, x = H.x + sin(H.a) * f + cos(H.a) * sd * r * 1.25, z = H.z + cos(H.a) * f - sin(H.a) * sd * r * 1.25; b.a = H.a; b.ph += dt * (sin(H.t * 1.1 + k) > -0.35 ? 7.5 : 1.2); b.roll = sin(H.t * 0.7 + k) * 0.12; b.pit = 0; out(b, x, H.y + sin(H.t * 1.7 + k) * 0.25, z, 0); }
+    const H = this.over; H.t += dt; if (H.t > 7) { H.t = -rr(28, 55); } else if (H.t > 0 && !H.on) { H.on = 1; H.a = R() * TAU; H.y = rr(6, 8.5); H.x = cx - sin(H.a) * 24 + rr(-4, 4); H.z = cz - cos(H.a) * 24 + rr(-4, 4); } if (H.t < 0) H.on = 0;
+    if (H.on) for (const b of this.high) { const k = b.i, sd = k % 2 ? 1 : -1, r = Math.ceil(k / 2), f = H.t * 7.2 - r * 0.95, x = H.x + sin(H.a) * f + cos(H.a) * sd * r * 0.8, z = H.z + cos(H.a) * f - sin(H.a) * sd * r * 0.8; b.a = H.a; b.ph += dt * (sin(H.t * 1.1 + k) > -0.35 ? 7.5 : 1.2); b.roll = sin(H.t * 0.7 + k) * 0.12; b.pit = 0; out(b, x, H.y + sin(H.t * 1.7 + k) * 0.25, z, 0); }
     this.bg.instanceCount = n; this.bb.needsUpdate = true;
     // fish keep to deep water and shoot off from feet
     const q = this.fb.array; let m = 0; for (const f of this.fish) {

@@ -1,11 +1,12 @@
 // What each blow, skill, shot and mark looks like. Things that last are drawn from the match itself; things that happen once from its events.
 import * as THREE from 'three';
 import { Fx, C, F, MK, rr } from './fx.js';
+import { SH } from './shapes.js';
 import { figureMaterial } from './figure.js';
 import { Body, HERO_MOVES, CREEP_MOVES } from './rig.js';
 import { K, MON } from '../sim/sim.js';
 import { HERO } from '../sim/registry.js';
-import { TRAIL2, QUIET, more } from './vfx2.js';
+import { TRAIL2, QUIET, ELEC, more } from './vfx2.js';
 
 const WAKE = [0.16, 0.44, 1.25];
 const PI = Math.PI, TAU = PI * 2, V3 = THREE.Vector3, R = Math.random, cos = Math.cos, sin = Math.sin;
@@ -20,11 +21,25 @@ export const TRAIL = [
 ];
 const GOLD = C.gold;
 
+// the darker, fuller side of a colour
+const deep = (c, k = 0.55) => {
+  const lo = Math.min(c[0], c[1], c[2]), h = Math.max(c[0], c[1], c[2]);
+  if (h - lo < 0.24 * h && h > 0.35) return c[0] > c[2] + 0.02 ? [h * k * 0.8, h * k * 0.36, h * k * 0.06] : [h * k * 0.1, h * k * 0.2, h * k * 0.75];
+  const m = lo * 0.8, q = h / Math.max(0.02, h - m); return [(c[0] - m) * q * k, (c[1] - m) * q * k, (c[2] - m) * q * k];
+};
+const full = (c, k = 0.45) => {
+  const lo = Math.min(c[0], c[1], c[2]), h = Math.max(c[0], c[1], c[2]);
+  if (h - lo < 0.24 * h && h > 0.35) return c[0] > c[2] + 0.02 ? [h * 0.95, h * 0.6, h * 0.2] : [h * 0.26, h * 0.42, h * 0.95]; // whites and silvers: warm or cool body, the heat stays white
+  const m = lo * k, q = h / Math.max(0.02, h - m); return [(c[0] - m) * q, (c[1] - m) * q, (c[2] - m) * q];
+};
+const SOFT = new Set([C.sea, C.foam, WATER, C.ink, C.inkb, C.petal, C.smoke, C.dark, C.crow, TRAIL[4].a, TRAIL[12].a, TRAIL[12].b, TRAIL[18].a, TRAIL[18].b]); // water, ink, jelly and petals burst in soft rolls, not in rays
+// how long and how wide a thing's wake is, and its colour if not the hero's; 0 for things that roll, crawl or flow
+const WAKES = { slide: 0, lash: 0, greg: 0, tide: 0, surge: 0, net: [1.2, 0.3, [0.8, 0.7, 0.45]], reel: [1.6, 0.28], tower: 0, creep: [1.2, 0.16, C.amber], long: [6.5, 0.62], rico: [3.4, 0.4], rico2: [2.8, 0.34], star: [3.6, 0.72, WAKE], wind: [2.6, 0.7, C.petal], snuff: [2.6, 0.42] };
 export class Vfx {
-  constructor(v) { this.v = v; this.fx = v.fx; this.pool = {}; this.live = []; this.acc = new Map(); this.reset(); this.team = [0, 1, 2].map((t) => { const m = figureMaterial(v.bit.t, { U: v.U, rim: 0.3 }); return m; }); this.team2 = v.bit2 ? [0, 1, 2].map(() => figureMaterial(v.bit2.t, { U: v.U, rim: 0.3 })) : null; }
+  constructor(v) { this.v = v; this.fx = v.fx; this.pool = {}; this.live = []; this.acc = new Map(); this.reset(); this.team = [0, 1, 2].map((t) => { const m = figureMaterial(v.bit.t, { U: v.U, rim: 0.3 }); return m; }); const L = v.w?.loose; this.loose = L ? { g: L.g, m: figureMaterial(L.t, { U: v.U, rim: 0.12, env: 0.8 }) } : null; this.loose?.m.color.setRGB(0.60, 0.53, 0.44); this.team2 = v.bit2 ? [0, 1, 2].map(() => figureMaterial(v.bit2.t, { U: v.U, rim: 0.3 })) : null; }
   reset() { this.reset2(); for (const m of this.live || []) this.free(m); this.live = []; this.acc?.clear(); this.pops = []; this.stroke = new Map(); this.walls = new Map(); this.mechs?.forEach((m) => (m.o.visible = false)); this.mechs = this.mechs || new Map(); }
   // ---- small models
-  bit(name, t = 2) { const p = this.pool[name] || (this.pool[name] = []); let m = p.pop(); if (!m) { m = new THREE.Mesh(this.v.bit.p[name], this.team[0]); m.castShadow = this.v.q.shadow > 0; m.frustumCulled = true; m.userData.n = name; m.rotation.order = 'YXZ'; this.v.scene.add(m); } m.material = (m.geometry.userData.s ? this.team2 : this.team)[t]; m.visible = true; m.scale.setScalar(1); m.rotation.set(0, 0, 0); return m; }
+  bit(name, t = 2) { const p = this.pool[name] || (this.pool[name] = []); let m = p.pop(); if (!m) { const L = name === 'boulder' && this.loose; m = new THREE.Mesh(L ? L.g : this.v.bit.p[name], this.team[0]); m.userData.m = L ? L.m : null; m.castShadow = this.v.q.shadow > 0; m.frustumCulled = true; m.userData.n = name; m.rotation.order = 'YXZ'; this.v.scene.add(m); } m.material = m.userData.m || (m.geometry.userData.s ? this.team2 : this.team)[t]; m.visible = true; m.scale.setScalar(1); m.rotation.set(0, 0, 0); return m; }
   free(m) { m.visible = false; this.pool[m.userData.n].push(m); }
   use(name, t, x, h, y, a = 0, s = 1, p = 0, r = 0) { const m = this.bit(name, t); m.position.set(x, h, y); m.rotation.set(p, PI / 2 - a, r); m.scale.setScalar(s); this.live.push(m); return m; }
   // something thrown that falls on its own
@@ -38,17 +53,36 @@ export class Vfx {
   sparks(x, h, y, c, n = 8, o = {}) { const fx = this.fx, sp = o.sp || 6; fx.many(n, () => { const a = o.a != null ? o.a + rr(-1, 1) * (o.w ?? 0.6) : R() * TAU, s = rr(0.35, 1) * sp; return { x, y: h, z: y, vx: cos(a) * s, vz: sin(a) * s, vy: rr(-0.2, 1) * sp * (o.up ?? 0.7), g: o.g ?? 11, dr: 2.2, f: F.spark, m: 2, s: [rr(0.16, 0.34) * (o.s || 1), 0.05], h: 0.22, c, k: o.k ?? 1.5, life: rr(0.18, 0.42) * (o.life || 1), heat: 1 }; }); }
   dust(x, y, n = 5, o = {}) { const c = o.c || this.dustC(); this.fx.many(n, () => { const a = R() * TAU, s = rr(0.4, 1.6) * (o.k || 1); return { x: x + cos(a) * (o.r || 0.2), y: rr(0.1, 0.35), z: y + sin(a) * (o.r || 0.2), vx: cos(a) * s, vz: sin(a) * s, vy: rr(0.2, 0.7), dr: 3, f: R() < 0.5 ? F.smoke : F.dust, s: [0.2 * (o.s || 1), rr(0.45, 0.8) * (o.s || 1)], r: R() * TAU, vr: rr(-1, 1), c, a: o.a ?? 0.42, add: 0, heat: 0, ero: 1, life: rr(0.45, 0.85) * (o.life || 1), out: 0.6 }; }); }
   dustC() { return [hex('#c9ab8c'), hex('#6d7f86'), hex('#7a7458')][this.v.map] || C.dust; }
-  ring(x, y, r, c, life = 0.4, o = {}) { this.fx.put({ x, y: o.h ?? 0.06, z: y, f: o.f ?? F.wave, m: 1, s: [r * (o.from ?? 0.25), r * 1.05], se: 2, c, k: o.k ?? 1.4, a: o.a ?? 0.9, life, in: 0.02, out: 0.7, r: R() * TAU, wait: o.wait, add: o.add ?? (this.v.map ? 1 : 0.42), heat: o.heat ?? 0.45, z0: 0.02 }); }
-  flash(x, h, y, c, s = 0.8, life = 0.14, o = {}) { this.fx.put({ x, y: h, z: y, f: o.f ?? F.glow, s: [s, s * 1.3], c, k: o.k ?? 1.6, life, in: 0.01, out: 0.8, r: R() * TAU, z0: 0.6, a: o.a ?? 1 }); }
+  ring(x, y, r, c, life = 0.4, o = {}) {
+    if (o.f != null || (o.from ?? 0.25) >= 1) return void this.fx.put({ x, y: o.h ?? 0.06, z: y, f: o.f ?? F.wave, m: 1, s: [r * (o.from ?? 0.25), r * 1.05], se: 2, c, k: o.k ?? 1.4, a: o.a ?? 0.9, life, in: 0.02, out: 0.7, r: R() * TAU, wait: o.wait, add: o.add ?? (this.v.map ? 1 : 0.42), heat: o.heat ?? 0.45, z0: 0.02 });
+    const a = o.a ?? 0.9; this.burst(x, y, r * 1.04, c, { life: life * 1.35, a, wait: o.wait, ex: o.from, heat: o.heat != null ? 0.4 + o.heat : 1, h: o.h }); if (r > 1.35 && !o.flat) this.wall(x, y, r * 0.98, 0.35 + r * 0.24, c, { life: life * 1.15, a: a * 0.75, wait: o.wait });
+  }
+  // ---- shapes with body: c the colour, c2 its dark side
+  cut(x, h, y, a, r, c, o = {}) { return this.fx.sh.put(SH.cut, { x, h, y, way: a, lean: o.lean ?? 0, r, w: o.w ?? r * 0.44, span: (o.span ?? 2.5) * (o.side ?? 1), c: full(c), c2: o.c2 || deep(c), a: o.a ?? 1, life: o.life ?? 0.32, ex: o.up ?? 0, heat: o.heat ?? 1, wait: o.wait, fol: o.fol }); }
+  burst(x, y, r, c, o = {}) { return this.fx.sh.put(SH.burst, { x, h: o.h ?? 0.05, y, way: o.way ?? R() * TAU, lean: o.face || 0, r, span: o.span ?? TAU, c: full(c), c2: o.c2 || deep(c), a: o.a ?? 0.9, life: o.life ?? 0.55, ex: o.ex ?? 0.22, heat: (o.heat ?? 1) * (SOFT.has(c) || o.soft ? -1 : 1), wait: o.wait, fol: o.fol }); }
+  wall(x, y, r, h, c, o = {}) { return this.fx.sh.put(SH.wall, { x, h: 0.03, y, r, w: h, c: full(c), c2: o.c2 || deep(c), a: o.a ?? 0.8, life: o.life ?? 0.45, ex: o.ex ?? 0.25, heat: o.heat ?? 1, wait: o.wait, fol: o.fol }); }
+  pillar(x, y, r, h, c, o = {}) { return this.fx.sh.put(SH.pillar, { x, h: 0.03, y, r, w: h, c: full(c), c2: o.c2 || deep(c), a: o.a ?? 0.9, life: o.life ?? 0.6, heat: o.heat ?? 1, wait: o.wait, fol: o.fol }); }
+  coil(x, y, r, h, c, o = {}) { return this.fx.sh.put(SH.coil, { x, h: o.h ?? 0.1, y, r, w: h, ex: o.w ?? 0.5, span: o.span ?? 9, c: full(c), c2: o.c2 || deep(c), a: o.a ?? 0.9, life: o.life ?? 0.6, heat: o.heat ?? 1, wait: o.wait, fol: o.fol }); }
+  beam(x, h, y, a, len, w, c, o = {}) { return this.fx.sh.put(SH.beam, { x, h, y, way: a, lean: o.up ?? 0, r: len, w, c: full(c), c2: o.c2 || deep(c), a: o.a ?? 1, life: o.life ?? 0.3, heat: o.heat ?? 1, wait: o.wait }); }
+  // for this frame only: the light a thing drags behind it
+  tail(x, h, y, a, len, w, c, o = {}) { this.fx.sh.now(SH.tail, x, h, y, a, o.up ?? 0, len, w, full(c), o.a ?? 1, o.c2 || deep(c), (o.id || 0) * 1.37 % 7, 0.2, 1, 0, o.heat ?? 1); }
+  at(n) { return { get x() { return n.sx ?? n.x; }, get z() { return n.sy ?? n.y; }, get y() { return n.gh || 0; } }; }
+  flash(x, h, y, c, s = 0.8, life = 0.14, o = {}) { this.fx.put({ x, y: h, z: y, f: o.f ?? F.glow, s: [s, s * 1.3], c, k: o.k ?? 1.6, life, in: 0.01, out: 0.8, r: R() * TAU, z0: 0.6, a: (o.a ?? 1) * (s > 1.2 ? 0.62 : 0.85) }); }
   mark(x, y, r, f, c, life, o = {}) { this.fx.put({ x, y: 0.035, z: y, f, m: 1, s: [r * (o.from ?? 1), r], se: 2, c, k: o.k ?? 1, a: o.a ?? 0.8, life, in: 0.02, out: o.out ?? 0.5, r: o.r ?? R() * TAU, add: o.add ?? 0, heat: o.heat ?? 0, ero: o.ero ?? 0, z0: 0.01 }); }
   puff(x, y, c, n = 10, o = {}) { this.fx.many(n, () => { const a = R() * TAU, s = rr(0.6, 2.6) * (o.k || 1); return { x: x + cos(a) * 0.3, y: rr(0.2, 1.4), z: y + sin(a) * 0.3, vx: cos(a) * s, vz: sin(a) * s, vy: rr(0.1, 1.2), dr: 3.4, f: [F.smoke, F.smoke2, F.wisp][(R() * 3) | 0], s: [0.45 * (o.s || 1), rr(0.8, 1.35) * (o.s || 1)], r: R() * TAU, vr: rr(-1.4, 1.4), c, a: o.a ?? 0.75, add: 0, heat: 0.1, ero: 0.9, life: rr(0.5, 1.0) * (o.life || 1), out: 0.5, in: 0.04 }; }); }
   petals(x, y, r, n = 14, o = {}) { this.fx.many(n, () => { const a = R() * TAU, s = rr(1, 3.4) * Math.sqrt(r); return { x: x + cos(a) * 0.2, y: rr(0.4, 1.4), z: y + sin(a) * 0.2, vx: cos(a) * s, vz: sin(a) * s, vy: rr(0.5, 2.6), g: 2.4, dr: 2.4, f: o.f ?? F.petal, s: [rr(0.09, 0.17), rr(0.08, 0.15)], r: R() * TAU, vr: rr(-7, 7), c: o.c || (R() < 0.6 ? C.petal : C.paper), k: 1.1, a: 1, add: 0.05, heat: 0.2, life: rr(0.6, 1.25), out: 0.3 }; }); }
   drops(x, h, y, c, n = 8, o = {}) { this.fx.many(n, () => { const a = o.a != null ? o.a + rr(-1, 1) * 0.7 : R() * TAU, s = rr(1, 4) * (o.k || 1); return { x, y: h, z: y, vx: cos(a) * s, vz: sin(a) * s, vy: rr(1.4, 4.6) * (o.k || 1), g: 13, dr: 0.8, f: F.drop, m: 2, s: [rr(0.08, 0.17) * (o.s || 1), 0.05], h: 0.6, c, k: o.gl ?? 1.1, add: o.add ?? 0.25, heat: 0.6, life: rr(0.35, 0.7), out: 0.3 }; }); }
   splash(x, y, r, o = {}) { const c = o.c || C.foam; this.fx.put({ x, y: 0.05, z: y, f: F.foam, m: 1, s: [r * 0.3, r], se: 2, c, k: 0.9, a: 0.9, add: 0, heat: 0.3, life: 0.6, in: 0.02, out: 0.6, r: R() * TAU, z0: 0.02 }); this.fx.many(4, (t, i) => ({ x: x + cos(t * TAU) * r * 0.35, y: 0.45 * r * 0.5, z: y + sin(t * TAU) * r * 0.35, f: F.crown, m: 3, s: [r * 0.22, r * 0.52], w: 1, c, k: 0.95, a: 0.8, add: 0, heat: 0.3, life: 0.42, se: 2, out: 0.6, in: 0.02 })); this.drops(x, 0.4, y, c, 10 * (o.n || 1), { k: 0.9 + r * 0.15 }); }
-  crack(x, y, r, c = GOLD, life = 1.6) { const f = R() < 0.5 ? F.crack : F.crack2, a = R() * TAU; this.mark(x, y, r, f, [0.02, 0.015, 0.02], life * 1.5, { r: a, a: 0.85, from: 0.6 }); this.fx.put({ x, y: 0.045, z: y, f, m: 1, s: [r * 0.6, r], se: 2, c, k: this.v.map ? 2.4 : 1.35, a: 1, life: life * 0.7, in: 0.01, out: 0.9, r: a, heat: this.v.map ? 1 : 0.55, add: this.v.map ? 1 : 0.6, z0: 0.02 }); }
-  slashAt(x, h, y, a, c, r = 1, o = {}) { this.fx.put({ x: x + cos(a) * 0.1, y: h, z: y + sin(a) * 0.1, f: o.f ?? F.arc2, m: o.m ?? 0, s: [r * 0.8, r * 1.15], se: 2, c, k: o.k ?? 1.7, life: o.life ?? 0.2, in: 0.02, out: 0.7, r: o.r ?? R() * TAU, add: o.add ?? 1, z0: 0.7, ero: 0.6 }); }
+  crack(x, y, r, c = GOLD, life = 1.6) { // split ground: white hot for a blink, then its own colour cooling in a dark cut
+    const f = R() < 0.5 ? F.crack : F.crack2, a = R() * TAU, m = this.v.map; this.mark(x, y, r, f, [0.02, 0.015, 0.02], life * 1.7, { r: a, a: 0.9, from: 0.6 }); const o = { x, y: 0.045, z: y, f, m: 1, s: [r * 0.6, r], se: 2, in: 0.01, r: a, z0: 0.02 };
+    this.fx.put({ ...o, c: full(c), k: m ? 1.5 : 1.1, a: 0.95, life: life * 0.62, out: 0.95, heat: m ? 0.5 : 0.4, add: m ? 0.75 : 0.6 }); this.fx.put({ ...o, y: 0.047, c, k: m ? 2.2 : 1.35, a: 0.9, life: life * 0.2, out: 0.9, heat: 1, add: 1 });
+  }
+  slashAt(x, h, y, a, c, r = 1, o = {}) {
+    if (o.m === 1) return void this.cut(x - cos(a) * r * 0.5, h, y - sin(a) * r * 0.5, a, r * 1.5, c, { life: (o.life ?? 0.2) * 1.5, span: 3.4 });
+    const q = r * 1.75, lean = o.lean ?? rr(0.35, 1.05) * (R() < 0.5 ? -1 : 1), dark = o.add === 0; this.cut(x - cos(a) * q * 0.72, h - 0.1, y - sin(a) * q * 0.72, a, q, c, { life: (o.life ?? 0.2) * 1.55, lean, side: R() < 0.5 ? -1 : 1, span: 2.3, heat: dark ? 0.1 : 1, a: dark ? 0.9 : 1, wait: o.wait });
+  }
   // the small star of a hit landing
-  hit(x, h, y, c, k = 1, dark = 0) { this.fx.put({ x, y: h, z: y, f: F.burst, s: [0.25 * k, 0.75 * k], se: 2, c, k: 1.7, life: 0.17, in: 0.01, out: 0.7, r: R() * TAU, z0: 0.7 }); this.flash(x, h, y, c, 0.4 * k, 0.1); this.sparks(x, h, y, c, 6 * k, { sp: 5 * Math.sqrt(k) }); }
+  hit(x, h, y, c, k = 1, dark = 0) { const f = full(c); this.burst(x, y, 1.05 * k, c, { h, face: 1, life: 0.26, ex: 0.35 }); this.fx.put({ x, y: h, z: y, f: F.star, s: [0.5 * k, 1.5 * k], se: 2, c: f, k: 1.8, life: 0.16, in: 0.01, out: 0.75, r: R() * TAU, z0: 0.7 }); this.flash(x, h, y, f, 0.8 * k, 0.15); this.sparks(x, h, y, c, 9 * k, { sp: 7 * Math.sqrt(k), s: 1.45, life: 1.3 }); }
 
   // ---- once
   on(e) {
@@ -68,7 +102,7 @@ export class Vfx {
   swing(n, e, T) {
     const id = n.id, side = e.n & 1 ? -1 : 1; this.fx.after(Math.max(0, T - 0.045), () => {
       const m = this.E(id), t = this.E(e.tg); if (!m || m.dead || !m.on) return; const x = m.sx ?? m.x, y = m.sy ?? m.y, a = t ? Math.atan2(t.y - y, t.x - x) : m.f ?? 0, C1 = TRAIL[m.h], fx = this.fx, dx = cos(a), dy = sin(a);
-      const arc = (r, h, o = {}) => fx.put({ x: x + dx * (o.d ?? 0.12), y: h, z: y + dy * (o.d ?? 0.12), f: o.f ?? F.arc2, m: 1, s: [r * 0.82, r], se: 2, w: 1, h: (o.side ?? side) * (o.h ?? 1), r: -a + (o.r ?? 0), vr: -(o.side ?? side) * (o.v ?? 5), c: o.c || C1.a, k: o.k ?? 1.5, a: o.a ?? 0.95, life: o.life ?? 0.22, in: 0.02, out: 0.75, add: o.add ?? 1, heat: o.heat ?? 0.9, ero: o.ero ?? 0.9, z0: 0.5, wait: o.wait });
+      const arc = (r, h, o = {}) => { const thin = o.f === F.arc, q = r * 1.42, sd = o.side ?? side, dark = o.add === 0; this.cut(x + dx * (o.d ?? 0.0), h + 0.18, y + dy * (o.d ?? 0.0), a + (o.r ?? 0), q, o.c || C1.a, { w: q * (thin ? 0.34 : 0.5), side: sd, span: o.span ?? 2.7, lean: o.lean ?? sd * 0.16, a: (o.a ?? 1) * (dark ? 0.9 : 1), life: (o.life ?? 0.22) * 1.5, wait: o.wait, heat: dark ? 0.12 : 1, c2: o.c2 || (o.c ? null : deep(C1.k === 3 ? C1.b : mix(C1.a, C1.b, 0.7), 0.75)) }); };
       switch (m.h) {
         case 2: arc(1.9, 0.75); arc(1.75, 0.7, { c: C.blood, add: 0, k: 1, a: 0.8, wait: 0.03 }); break; // a felling axe: wide and heavy
         case 3: fx.put({ x: x + dx * 1.15, y: 0.75, z: y + dy * 1.15, f: F.wave, s: [0.35, 0.95], se: 2, c: C1.a, k: 1.4, life: 0.2, r: R() * 6, z0: 0.7 }); this.dust(x + dx * 1.2, y + dy * 1.2, 3, { k: 1.3 }); break; // stone fists: a blunt knock
@@ -94,7 +128,9 @@ export class Vfx {
     const T = e.T; n.body.play(c, { r: T <= 2 ? 1.25 : (c.hit * c.d * 30) / T, solid: true, blend: 0.05 }); if (T <= 2) n.body.act.t = c.hit * c.d * 0.75; n.mode = '';
     if ([2, 5, 6, 8, 10, 7, 12, 14, 17, 19, 20].includes(n.h)) this.sweep(n, Math.max(0, T / 30 - 0.14), T / 30 + 0.16);
     const t = TRAIL[n.h]; if (T > 3) { const y = 1.0; fx.many(5, () => { const a = R() * TAU, r = rr(0.6, 1.1); return { x: e.x + cos(a) * r, y: rr(0.3, 1.6), z: e.y + sin(a) * r, vx: -cos(a) * r * 3.4, vz: -sin(a) * r * 3.4, vy: 0.3, f: F.ember, s: [0.05, 0.02], c: t.k === 3 ? t.b : t.a, k: 1.6, life: 0.24 }; }); }
-    if (e.s === 3 && T > 8) { this.ring(e.x, e.y, 1.6, t.k === 3 ? t.b : t.a, T / 30, { from: 1.3, a: 0.5 }); fx.light(e.x, 1.4, e.y, t.k === 3 ? t.b : t.a, 5, 6, T / 30 + 0.1); }
+    const cc = t.k === 3 ? t.b : t.a, me = this.at(n);
+    if (e.s === 2) { const L = Math.max(0.55, T / 30 + 0.25); this.pillar(0, 0, 0.95, 4.2, cc, { life: L, fol: me, a: 0.75, heat: 0.6 }); this.coil(0, 0, 0.95, 2.3, cc, { life: L, fol: me, w: 0.6, span: 11 }); this.burst(e.x, e.y, 2.3, cc, { life: L, a: 0.7, ex: 0.1, heat: 0.55 }); fx.put({ x: 0, y: 0.06, z: 0, fol: me, f: F.rune, m: 1, s: [1.1, 1.75], se: 2, c: full(cc), k: 1.5, a: 0.9, life: L, vr: 1.6, out: 0.4 }); fx.light(e.x, 1.4, e.y, cc, 8, 8, L); }
+    else { this.burst(e.x, e.y, 1.25, cc, { life: 0.4, a: 0.55 }); this.coil(0, 0, 0.72, 1.5, cc, { life: 0.42, fol: me, w: 0.42, span: 8, a: 0.8 }); }
   }
   e_halt(e) { const n = this.E(e.u); if (n && n.body instanceof Body && !n.dead) { n.trN = (n.trN || 0) + 1; n.body.stop(0.12); } }
   e_hit(e, v, fx) { // steel meets something
@@ -108,14 +144,36 @@ export class Vfx {
       if (by.id === v.my || t.id === v.my) { fx.kick(0.2 + (by.h === 3 || by.h === 10 || by.h === 2 ? 0.12 : 0), cos(a), sin(a)); if (t.k === K.HERO) v.stop = 0.045; }
     } else { this.flash(x, h, y, C.white, 0.35, 0.09); this.sparks(x, h, y, C.white, 3, { sp: 3.4, s: 0.7 }); }
   }
+  // a skill landing on someone: every hero's weapon leaves its own kind of blow
+  blow(h, x, z, y, a, T, k) {
+    const fx = this.fx, X = (r, c, o = {}) => { this.cut(x - cos(a) * r * 0.75, z - 0.1, y - sin(a) * r * 0.75, a, r, c, { span: 2.4, lean: 0.75, life: 0.36, ...o }); };
+    switch (h) {
+      case 2: X(2.2 * k, T.a, { lean: 1.15, w: 1.15 * k }); this.hit(x, z, y, T.a, 0.9 * k); this.chips(x, y, 5, { h: 0.8, k: 0.9 }); break; // an axe: one heavy bite
+      case 5: X(1.9 * k, C.silver, { lean: 0.8 }); X(2.1 * k, C.ink, { lean: -0.8, side: -1, wait: 0.05, heat: 0.1, c2: [0.02, 0.015, 0.04] }); fx.many(6, () => ({ x, y: z, z: y, vx: rr(-3, 3), vz: rr(-3, 3), vy: rr(0.5, 3), g: 3, dr: 2, f: F.feather, s: [0.18, 0.14], r: R() * TAU, vr: rr(-5, 5), c: C.crow, add: 0, heat: 0.05, life: rr(0.5, 0.9) })); this.flash(x, z, y, C.silver, 0.8 * k, 0.14); break;
+      case 8: X(2.0 * k, T.a, { lean: 0.95, w: 0.7 }); X(2.0 * k, T.a, { lean: -0.55, side: -1, wait: 0.06, w: 0.7 }); this.flash(x, z, y, T.a, 1.0 * k, 0.15); this.sparks(x, z, y, C.silver, 8, { a, w: 1, sp: 9, s: 1.3 }); break;
+      case 14: fx.sh.put(SH.beam, { x: x - cos(a) * 1.5, h: z, y: y - sin(a) * 1.5, way: a, r: 3.6 * k, w: 0.42 * k, c: full(T.a), c2: deep(T.b), life: 0.26 }); this.hit(x, z, y, T.a, k); break; // a spear goes through
+      case 17: for (let i = -1; i < 2; i++) X((1.75 + i * 0.34) * k, T.a, { lean: 0.9, w: 0.3, wait: 0.02 * (i + 1) }); this.flash(x, z, y, T.b, 0.9 * k, 0.15); this.sparks(x, z, y, T.b, 8, { sp: 7, s: 1.2 }); break; // claws
+      case 20: X(1.8 * k, C.red, { lean: 1.2, w: 0.42 }); X(1.8 * k, C.red, { lean: 0.2, side: -1, wait: 0.05, w: 0.42 }); this.drops(x, z, y, C.blood, 8, { a, s: 1.1, add: 0, gl: 1 }); this.flash(x, z, y, C.red, 0.8 * k, 0.14); break;
+      case 3: case 10: this.hit(x, z, y, T.a, k); this.burst(x, y, 1.7 * k, h === 3 ? C.amber : T.b, { life: 0.5 }); this.chips(x, y, 6, { k: 1.1 }); this.dust(x, y, 7, { k: 1.6 }); break; // stone and maul shake the ground
+      case 6: case 11: { const c = h === 6 ? C.volt : ELEC; this.hit(x, z, y, c, 0.9 * k); for (let i = 0; i < 4; i++) { const b = R() * TAU, r = rr(0.8, 1.5) * k; this.zap(x, z, y, x + cos(b) * r, rr(0.05, 1.7), y + sin(b) * r, c, 0.2, 0.07); } break; }
+      case 0: case 1: fx.sh.put(SH.beam, { x: x - cos(a) * 0.9, h: z, y: y - sin(a) * 0.9, way: a, r: 2.6 * k, w: 0.3 * k, c: full(T.a), c2: deep(T.b), life: 0.24 }); this.land(h, x, z, y, a, T, 0.95 * k); break;
+      case 7: this.land(h, x, z, y, a, T, 0.8 * k); this.petals(x, y, 1.1, 12); this.burst(x, y, 1.6 * k, C.petal, { life: 0.55 }); break;
+      case 4: case 12: case 18: this.splash(x, y, 1.0 * k); this.burst(x, y, 1.6 * k, T.a, { life: 0.5, soft: 1 }); this.flash(x, z, y, T.a, 0.9 * k, 0.15); this.drops(x, z, y, T.a, 10, { a, k: 1.1 }); break;
+      case 9: this.land(h, x, z, y, a, T, 0.8 * k); X(1.7 * k, C.ink, { lean: 0.5, w: 0.9, heat: 0.05, c2: [0.02, 0.02, 0.05] }); break; // a wet brush across them
+      case 16: case 21: this.land(h, x, z, y, a, T, 0.95 * k); this.shards(x, z, y, 8, T.a, { k: 1.15, s: 1.4 }); break;
+      default: this.land(h, x, z, y, a, T, k);
+    }
+  }
   // a shot arriving: it breaks into whatever it was made of
-  land(h, x, z, y, a, T) {
-    const fx = this.fx; this.hit(x, z, y, T.a, 0.8); fx.put({ x, y: z, z: y, f: F.wave, s: [0.16, 0.62], se: 2, c: T.b, k: 1.3, a: 0.75, life: 0.2, in: 0.01, out: 0.75, r: R() * TAU, z0: 0.65 });
+  land(h, x, z, y, a, T, k = 0.8) {
+    const fx = this.fx; this.hit(x, z, y, T.k === 3 ? mix(T.b, C.silver, 0.3) : T.a, k);
     if (h === 7) this.petals(x, y, 0.8, 6); else if (h === 9) { this.drops(x, z, y, C.inkb, 7, { a, add: 0, gl: 0.6, s: 1.1 }); this.mark(x + cos(a) * 0.4, y + sin(a) * 0.4, 0.42, R() < 0.5 ? F.ink : F.ink2, C.ink, 1.1, { a: 0.8, from: 0.4, ero: 0.9 }); }
     else if (h === 13) { this.snow(x, y, 0.3, 7); this.ribbons(x, y, 4); } else if (h === 15) fx.many(5, () => ({ x, y: z, z: y, vx: cos(a) * rr(0.5, 3) + rr(-1.4, 1.4), vz: sin(a) * rr(0.5, 3) + rr(-1.4, 1.4), vy: rr(0.8, 3), g: 6, dr: 1.6, f: F.paper, s: [rr(0.08, 0.14), 0.06], r: R() * TAU, vr: rr(-12, 12), c: T.a, k: 1.1, add: 0.05, heat: 0.2, life: rr(0.4, 0.7) }));
     else if (h === 16 || h === 21) { this.shards(x, z, y, 7, T.a, { a, k: 0.8 }); h === 16 && this.snow(x, y, 0.3, 4); } else if (h === 18) this.drops(x, z, y, T.a, 9, { a, k: 0.9 }); else { this.streak(x, z, y, a, T.a, 1.3); this.sparks(x, z, y, T.a, 5, { a, w: 0.5, sp: 8 }); if (h === 1) this.chips(x, y, 2, { h: z, k: 0.6, s: 0.7 }); }
   }
-  e_dmg(e, v) { const n = this.E(e.u); if (!n) return; if (!e.d) { n.flash = Math.max(n.flash, n.k === K.HERO ? 0.55 : n.k === K.TOWER || n.k === K.CORE ? 0.16 : 0.75); if (n.body) n.body.flinch = 1; } if (e.c && this.seen(e.x, e.y)) { this.fx.put({ x: e.x, y: 1.2, z: e.y, f: F.star, s: [0.3, 1.2], se: 2, c: GOLD, k: 1.8, life: 0.2, r: R(), z0: 0.8 }); this.sparks(e.x, 1.0, e.y, GOLD, 6, { sp: 7 }); } v.num(e, n); }
+  e_dmg(e, v) { const n = this.E(e.u); if (!n) return;
+    if (!e.b && !e.d && e.by && this.seen(e.x, e.y)) { const by = this.E(e.by), t = v.time; if (by && by.k === K.HERO && !(t - n.blown < 0.14)) { n.blown = t; const a = Math.atan2(e.y - by.y, e.x - by.x), k = n.k === K.HERO ? Math.min(1.45, 0.85 + e.v / 1100) : 0.7; this.blow(by.h, e.x - cos(a) * 0.15, n.k === K.HERO ? 1 : 0.7, e.y - sin(a) * 0.15, a, TRAIL[by.h], k); } }
+    if (!e.d) { n.flash = Math.max(n.flash, n.k === K.HERO ? 0.55 : n.k === K.TOWER || n.k === K.CORE ? 0.16 : 0.75); if (n.body) n.body.flinch = 1; } if (e.c && this.seen(e.x, e.y)) { this.fx.put({ x: e.x, y: 1.2, z: e.y, f: F.star, s: [0.3, 1.2], se: 2, c: GOLD, k: 1.8, life: 0.2, r: R(), z0: 0.8 }); this.sparks(e.x, 1.0, e.y, GOLD, 6, { sp: 7 }); } v.num(e, n); }
   e_fire() {}
   e_die(e, v, fx) { const n = this.E(e.u); const x = e.x, y = e.y; if (e.kk === K.HERO) { fx.light(x, 1.5, y, C.white, 8, 7, 0.5); this.ring(x, y, 2.6, [1, 0.35, 0.25], 0.7); this.puff(x, y, C.dark, 8, { a: 0.5 }); fx.many(16, () => { const a = R() * TAU, r = rr(0, 0.6); return { x: x + cos(a) * r, y: rr(0.2, 1), z: y + sin(a) * r, vy: rr(1, 3.2), vx: rr(-0.4, 0.4), vz: rr(-0.4, 0.4), f: F.ember, s: [rr(0.05, 0.1), 0.02], c: GOLD, k: 1.8, life: rr(0.8, 1.8), wait: rr(0.4, 1.2) }; }); if (n && n.id === v.my) fx.kick(0.6); } else if (e.kk !== K.TOWER && e.kk !== K.CORE) fx.many(8, () => ({ x: x + rr(-0.4, 0.4), y: rr(0.2, 0.8), z: y + rr(-0.4, 0.4), vy: rr(0.6, 1.8), f: F.ember, s: [0.06, 0.02], c: C.amber, k: 1.5, life: rr(0.5, 1), wait: rr(0.5, 0.9) })); }
   e_gold(e, v, fx) { if (e.u !== v.my || !e.l) return; for (let i = 0; i < 3; i++) this.pop('coin', e.x, 0.6, e.y, { vx: rr(-1.6, 1.6), vz: rr(-1.6, 1.6), vy: rr(3.4, 5.4), s: 0.95, life: 0.55 + i * 0.06, fn: () => {} }); v.num(e); this.fx.put({ x: e.x, y: 0.8, z: e.y, f: F.star, s: [0.15, 0.6], c: GOLD, k: 1.6, life: 0.25, z0: 0.5 }); }
@@ -165,7 +223,7 @@ export class Vfx {
   x_nethit(e) { this.dust(e.x, e.y, 4); this.sparks(e.x, 0.8, e.y, C.white, 5); }
   x_slidehit(e, v, fx) { this.hit(e.x, 0.9, e.y, C.amber, 1.5); this.chips(e.x, e.y, 6); this.dust(e.x, e.y, 6, { s: 1.4 }); fx.kick(0.4); }
   x_toss(e, v) { if (e.w === 'gift') return void this.lob('gift', e, e.T / 30, 2.2, 1.35, { rx: 6, ry: 4, t: this.near(e.x, e.y, 13)?.t ?? 2 }); const n = { trap: 'trap', gill: 'gillnet', pot: 'pot' }[e.w]; this.lob(n, e, e.T / 30, e.w === 'gill' ? 2.6 : 1.8, e.w === 'gill' ? 0.6 : 1, { rx: e.w === 'gill' ? 0 : 9, ry: e.w === 'gill' ? 6 : 2, grow: e.w === 'gill' ? 1.6 : 0 }); }
-  x_trapsnap(e, v, fx) { this.hit(e.x, 0.4, e.y, C.silver, 1.6); this.ring(e.x, e.y, 1.5, C.silver, 0.3); this.dust(e.x, e.y, 6); this.sparks(e.x, 0.3, e.y, GOLD, 12, { sp: 7 }); fx.kick(0.35); }
+  x_trapsnap(e, v, fx) { this.hit(e.x, 0.4, e.y, C.fire, 1.3); this.ring(e.x, e.y, 1.6, C.amber, 0.4); this.dust(e.x, e.y, 6); this.sparks(e.x, 0.3, e.y, GOLD, 12, { sp: 7 }); fx.kick(0.35); }
   x_bash(e, v, fx) { this.hit(e.x, 1, e.y, C.white, 1.9); this.ring(e.x, e.y, 1.7, C.amber, 0.35); this.dust(e.x, e.y, 6); fx.kick(0.55); v.stop = 0.05; }
   x_roar(e, v, fx) { for (let i = 0; i < 3; i++) this.ring(e.x, e.y, 2.4 + i * 0.8, C.amber, 0.5, { wait: i * 0.1, a: 0.7 }); this.puff(e.x, e.y, this.dustC(), 8, { a: 0.5 }); const n = { x: e.x, y: e.y }; this.chips(e.x, e.y, 5); fx.kick(0.5); }
   x_moss(e, v, fx) { this.mark(e.x, e.y, 1.3, F.moss, C.moss, 1.2, { a: 0.9 }); fx.many(10, () => { const a = R() * TAU, r = rr(0.4, 0.9); return { x: e.x + cos(a) * r, y: 0.1, z: e.y + sin(a) * r, vy: rr(0.6, 1.8), f: F.leaf, s: [0.1, 0.07], r: R() * TAU, vr: 3, c: C.leaf, add: 0.05, life: rr(0.6, 1.1) }; }); }
@@ -250,7 +308,7 @@ export class Vfx {
         case 'creep': { const c = C.amber; fx.sp.add(x, 0.85, y, 0, 0.24, 0.24, F.glow, 0, c[0] * 1.8, c[1] * 1.8, c[2] * 1.4, 1, 1, 0, 1, 0.2); this.every('b' + p.id, dt, 24, () => fx.put({ x, y: 0.85, z: y, f: F.ember, s: [0.1, 0.03], c, k: 1.4, life: 0.25 })); break; }
         case 'tower': { const c = hex(v.team(p.t)), t0 = this.E(p.src), t1 = this.E(p.tg); let h = 2; if (t0 && t1) { const d0 = Math.hypot(x - t0.x, y - t0.y), d1 = Math.hypot(t1.x - t0.x, t1.y - t0.y) || 1; h = 3.6 + (1 - 3.6) * Math.min(1, d0 / d1); } fx.sp.add(x, h, y, t * 7, 0.75, 0.75, F.star, 0, c[0] * 2, c[1] * 2, c[2] * 2, 1, 1, 0, 1, 0.3); fx.sp.add(x, h, y, 0, 0.62, 0.62, F.core, 0, c[0] * 1.6 + 0.4, c[1] * 1.6 + 0.4, c[2] * 1.6 + 0.4, 1, 1, 0, 1, 0.35); this.every('b' + p.id, dt, 60, () => fx.put({ x: x + rr(-0.1, 0.1), y: h + rr(-0.1, 0.1), z: y + rr(-0.1, 0.1), f: F.glow, s: [0.42, 0.1], c, k: 1.3, life: 0.28 })); break; }
         case 'rico': case 'rico2': this.use('longarrow', p.t, x, 1.05, y, a, p.h === 'rico' ? 0.85 : 0.7); tr(GOLD, 0.16, 1.2); this.every('b' + p.id, dt, 40, () => this.spark1(x, 1.05, y, GOLD)); break;
-        case 'long': { this.use('longarrow', p.t, x, 1.1, y, a, 1.35); fx.sp.add(x + dx * 0.8, 1.1, y + dy * 0.8, 0, 1.0, 1.0, F.glow, 0, 2.2, 1.5, 0.6, 1, 1, 0, 1, 0.5); fx.put({ x: x - dx * 1.4, y: 1.1, z: y - dy * 1.4, vx: dx * 0.01, vz: dy * 0.01, f: F.spark, m: 2, s: [2.6, 2], h: 0.15, c: GOLD, k: 1.8, life: 0.3, in: 0.01 }); fx.put({ x: x, y: 1.1, z: y, vx: dx * 0.01, vz: dy * 0.01, f: F.ring, m: 0, s: [0.2, 0.9], c: C.white, a: 0.7, life: 0.3 }); this.every('b' + p.id, dt, 90, () => this.spark1(x, 1.1, y, GOLD, 3)); if (q.new) { fx.kick(0.4); fx.light(x, 1.3, y, GOLD, 9, 7, 0.3); } q.new = 0; break; }
+        case 'long': { this.use('longarrow', p.t, x, 1.1, y, a, 1.35); fx.sp.add(x + dx * 0.8, 1.1, y + dy * 0.8, 0, 1.0, 1.0, F.glow, 0, 2.2, 1.5, 0.6, 1, 1, 0, 1, 0.5); fx.put({ x: x - dx * 1.4, y: 1.1, z: y - dy * 1.4, vx: dx * 0.01, vz: dy * 0.01, f: F.spark, m: 2, s: [2.6, 2], h: 0.15, c: GOLD, k: 1.8, life: 0.3, in: 0.01 }); this.every('b' + p.id, dt, 90, () => this.spark1(x, 1.1, y, GOLD, 3)); if (q.new) { fx.kick(0.4); fx.light(x, 1.3, y, GOLD, 9, 7, 0.3); } q.new = 0; break; }
         case 'net': this.use('net', p.t, x, 0.95, y, t * 9, Math.min(1, 0.4 + q.t * 3)); break;
         case 'slide': { const m = this.use('boulder', 2, x, 1.0, y, a, 1.42, (q.t * p.sp) / 1.05); this.every('b' + p.id, dt, 26, () => this.dust(x - dx * 0.8, y - dy * 0.8, 1, { s: 1.6 })); this.every('c' + p.id, dt, 7, () => this.chips(x - dx, y - dy, 1)); fx.kick(0.16); break; }
         case 'lash': { this.every('r' + p.id, dt / fx.dens, 14, () => { const s = rr(-0.45, 0.45); this.spike(x - dy * s, y + dx * s, a + rr(-0.6, 0.6), rr(0.75, 1.15), 1.1, 'root'); this.dust(x, y, 2, { s: 1.1 }); this.chips(x, y, 1); }); break; }
@@ -264,6 +322,9 @@ export class Vfx {
           tr(WAKE, 0.34, 1.5); fx.sp.add(x, 0.98, y, 0, 0.9, 0.9, F.glow, 0, 0.12 * b, 0.35 * b, 1.0 * b, 0.55, 1, 0, 0.6, 0.1); this.every('b' + p.id, dt, 34, () => fx.put({ x: x - dx * 0.3, y: 0.98 + rr(-0.1, 0.1), z: y - dy * 0.3, vx: -dx * 1.4 + rr(-0.6, 0.6), vz: -dy * 1.4 + rr(-0.6, 0.6), f: F.spark, m: 2, s: [0.34, 0.06], h: 0.35, c: C.silver, k: 1.2, life: 0.22 })); break; }
         case 'tide': case 'surge': { const r = p.r, ink = hn === 9, n = Math.round(r * 2.6); for (let i = 0; i < n; i++) { const o = ((i + 0.5) / n - 0.5) * 2 * r, b = Math.cos((o / r) * 1.2) * 0.5; const wx = x - dy * o + dx * b, wy = y + dx * o + dy * b, wob = sin(t * 9 + i * 1.7) * 0.12; const c = ink ? [0.05, 0.055, 0.13] : C.sea; fx.sp.add(wx, 0.62 + wob, wy, 0, 0.62, 0.72, F.crown, 3, c[0], c[1], c[2], 0.95, ink ? 0 : 0.2, 0, ink ? 0.45 : 0.6, 0.2); } fx.sp.add(x - dx * 0.4, 0.08, y - dy * 0.4, a, r * 0.9, r, F.surf, 1, ...(ink ? [0.04, 0.045, 0.1] : [0.3, 0.8, 0.85]), 0.95, ink ? 0 : 0.2, 0, 0.5, 0.05); this.every('b' + p.id, dt, 40, () => { const o = rr(-r, r); if (ink) fx.put({ x: x - dy * o - dx, y: 0.04, z: y + dx * o - dy, f: R() < 0.5 ? F.ink : F.ink2, m: 1, s: [0.4, 0.75], r: R() * 6, c: C.ink, a: 0.85, add: 0, ero: 1, life: 1.2, z0: 0.02 }); this.drops(x - dy * o, 0.7, y + dx * o, ink ? C.inkb : C.foam, 1, { add: ink ? 0 : 0.3, gl: ink ? 0.7 : 1 }); }); fx.kick(0.18); break; }
         default: if (!this.shot2(p, q, x, y, a, dx, dy, t, hn, src, tr, dt)) tr(C.white);
+      }
+      const W = WAKES[p.h]; if (W !== 0) { // every flying thing drags its own light, as long as the way it has come
+        const c = (W && W[2]) || T.a, bs = p.h === 'basic', far = q.t * (p.sp || 14) + 0.4, w = W ? W[1] : 0.30, ln = Math.min(far, W ? W[0] : 2.3); if (p.h !== 'tower' && (p.h !== 'creep' || !fx.low)) this.tail(x + dx * 0.25, (bs ? 1 : 0.98), y + dy * 0.25, a, ln, w, T.k === 3 && !W ? mix(T.b, C.silver, 0.4) : c, { id: p.id });
       }
       q.new = 0;
     }

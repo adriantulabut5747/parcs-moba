@@ -322,6 +322,12 @@ export class Wild {
         const L = []; for (let i = 0; i < mn; i++) L.push(D.subarray((m0 + i) * W, (m0 + i + 1) * W)); L.sort((a, c) => a[0] - a[2] - c[0] + c[2]); this.stones.push({ L, b, g, e: put(g, m, 0, name) });
       }
     };
+    { // the roundest of them, cut loose: what gets rolled and thrown here is a stone of this very place
+      const k = meta.stone[6]; if (k) { const [v0, vn, i0, ni] = k, g = new THREE.BufferGeometry(), P = new Float32Array(vn * 3), T = new Float32Array(vn * 2); for (let i = 0; i < vn * 3; i++) P[i] = A.rp.a[v0 * 3 + i] / 4000; for (let i = 0; i < vn * 2; i++) T[i] = A.ru.a[v0 * 2 + i] / 65535;
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('team', new THREE.BufferAttribute(new Float32Array(vn), 1)); g.setIndex(new THREE.BufferAttribute(A.ri.a.slice(i0, i0 + ni), 1)); g.center(); for (let i = 0; i < vn; i++) { const j = i * 3, l = Math.hypot(P[j], P[j + 1], P[j + 2]) || 1, k = 0.4 + 0.6 * 1.62 / l; P[j] *= k; P[j + 1] *= k; P[j + 2] *= k; } g.computeVertexNormals();
+        // corners that share a spot share a slope, so no seam shows where the picture is cut
+        { const N = g.attributes.normal, m = new Map(); for (let i = 0; i < vn; i++) { const q = `${P[i * 3].toFixed(2)},${P[i * 3 + 1].toFixed(2)},${P[i * 3 + 2].toFixed(2)}`, e = m.get(q) || m.set(q, [0, 0, 0, []]).get(q); e[0] += N.getX(i); e[1] += N.getY(i); e[2] += N.getZ(i); e[3].push(i); } for (const [x, y, z, l] of m.values()) { const k = 1 / (Math.hypot(x, y, z) || 1); for (const i of l) N.setXYZ(i, x * k, y * k, z * k); } }
+        g.scale(0.58, 0.58, 0.58); const r = new THREE.DataTexture(new Uint8Array([0, 225, 0, 255]), 1, 1); r.needsUpdate = true; this.loose = { g, t: { c: t.rc, r } }; } }
     lot(rockMaterial(U, t, q), A.rp, A.ru, A.ri, A.rm, meta.stone, 4000, 'stone'); if (A.gp) { lot(greatMaterial(U, t, q), A.gp, A.gu, A.gi, A.gm, meta.great, 3000, 'great'); this.falls(U, t, A, meta, put); }
   }
   // Every fall is the same sheet of water, set over its own stone, with foam and spray where it lands.

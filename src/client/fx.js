@@ -1,6 +1,7 @@
 // Everything that flashes, flies apart, smokes, glows or marks the ground. Four things are drawn, one call each:
 // sprites (from the painted sheet), ribbons (trails, ropes, lightning), marks (aim lines, danger circles) and real little models.
 import * as THREE from 'three';
+import { Shapes } from './shapes.js';
 
 const V3 = THREE.Vector3, PI = Math.PI, TAU = PI * 2;
 const R = Math.random;
@@ -146,13 +147,13 @@ const _a = new V3(), _b = new V3(), _c = new V3();
 export class Fx {
   constructor(A, U, q) {
     this.q = q; this.U = U; this.time = 0;
-    this.sp = new Sprites(A.fx, q.parts); this.rb = new Ribbons(A.fx); this.mk = new Marks();
+    this.sp = new Sprites(A.fx, q.parts); this.rb = new Ribbons(A.fx); this.mk = new Marks(); this.sh = new Shapes(q.dens < 0.6 ? 60 : 110, !!q.low);
     this.rb.m.uniforms.uNoise.value = this.mk.m.uniforms.uNoise.value = U.uNoise.value;
-    this.group = new THREE.Group(); this.group.add(this.mk.mesh, this.rb.mesh, this.sp.mesh);
+    this.group = new THREE.Group(); this.group.add(this.mk.mesh, this.sh.mesh, this.rb.mesh, this.sp.mesh);
     this.P = []; this.free = []; this.trails = []; this.lights = []; this.ropes = []; this.soon = []; this.shake = 0; this.shx = 0; this.shz = 0;
     this.dens = q.dens ?? 1;
   }
-  clear() { this.P.length = 0; this.trails.length = 0; this.lights.length = 0; this.ropes.length = 0; this.soon.length = 0; this.shake = 0; }
+  clear() { this.sh.clear(); this.P.length = 0; this.trails.length = 0; this.lights.length = 0; this.ropes.length = 0; this.soon.length = 0; this.shake = 0; }
   // One sprite. s: [start, end] size, c colour, a opacity, life seconds; the rest as needed.
   put(o) {
     if (this.P.length > this.q.parts * 1.2) return null;
@@ -166,7 +167,7 @@ export class Fx {
   }
   many(n, fn) { n = Math.max(1, Math.round(n * this.dens)); for (let i = 0; i < n; i++) this.put(fn(i / n, i)); }
   after(t, fn) { this.soon.push([t, fn]); }
-  light(x, y, z, c, k, r, life = 0.3, fol = null) { this.lights.push({ x, y, z, c, k, r, t: 0, life, fol }); }
+  light(x, y, z, c, k, r, life = 0.3, fol = null) { this.lights.push({ x, y, z, c, k: k > 5 ? 5 + (k - 5) * 0.4 : k, r, t: 0, life, fol }); }
   kick(k, x = 0, z = 0) { this.shake = Math.min(1.2, Math.max(this.shake, k)); this.shx = x; this.shz = z; }
   rope(o) { this.ropes.push(o); return o; }
   // A blade's path: src() fills two points; it lives while on, then runs out.
@@ -193,7 +194,7 @@ export class Fx {
     this.doTrails(dt, cam); this.doRopes(dt, cam); this.doLights(dt);
     this.shake = Math.max(0, this.shake - dt * 3.2 * (0.35 + this.shake));
     this.rb.m.uniforms.uT.value = this.mk.m.uniforms.uT.value = this.time;
-    this.sp.flush(); this.rb.flush(); this.mk.flush();
+    this.sp.flush(); this.rb.flush(); this.mk.flush(); this.sh.step(dt);
   }
   doTrails(dt) {
     const buf = this._t || (this._t = new Float32Array(10 * 48));
