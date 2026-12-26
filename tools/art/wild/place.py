@@ -1,6 +1,6 @@
 """Where the rocks of the wild map lie, and the land under them. Pure sums: no Blender here."""
 import math, numpy as np
-from lay import Fields, free_at, fbm, sstep, CAMF, MAP, RIVER, seg
+from lay import Fields, free_at, fbm, sstep, CAMF, MAP, RIVER, seg, TH
 from scipy import ndimage as ndi
 
 BX = (-66.0, 66.0, -34.0, 34.0); RES = 4
@@ -28,11 +28,8 @@ NEARSIDE = np.clip(NEARSIDE * 1.6 - 0.3, 0, 1) * OUT; FARSIDE = OUT * (1 - NEARS
 def hmax(x, z): return np.clip(samp(BEHIND, x, z) / 0.92 + 0.30, 0.42, 9.0)
 
 
-# the great old things, one by one (great.py sculpts them): shape (0 elder, 1 twins, 2 stump, 3 log, 4 knot, 5 the step of a fall), x, z, turn, size, height of its foot
-GREAT = [(0, -20.4, -18.3, 0.5, 1.0, 0.0), (1, -8.8, -18.2, 0.2, 0.95, 0.0), (0, 10.2, -18.7, -1.1, 1.05, 0.0), (1, 21.8, -18.0, -0.5, 1.0, 0.0), (0, -41.6, -12.2, 2.4, 1.0, 0.0), (1, 32.6, -11.6, 1.0, 0.95, 0.0), (0, 45.2, -11.2, -2.3, 0.95, 0.0),
-         (2, -15.8, -7.75, 0.3, 0.74, 0.0), (4, -7.0, -8.75, 1.2, 0.70, 0.0), (4, 9.2, -8.4, 2.6, 0.66, 0.0), (2, 17.2, -7.7, 2.2, 0.72, 0.0), (4, -27.3, -8.6, -0.6, 0.78, 0.0),
-         (3, -16.6, 7.75, 0.12, 0.78, 0.0), (4, -8.2, 8.9, 0.4, 0.66, 0.0), (2, 14.6, 8.0, 1.0, 0.72, 0.0), (3, 8.1, 8.95, 2.95, 0.62, 0.0),
-         (5, 1.55, -20.3, 0.42, 1.0, 0.0), (5, 4.55, -8.0, 1.25, 0.46, 0.0), (5, 4.45, 8.35, 1.15, 0.36, 0.0), (5, -1.85, 20.2, 0.30, 0.86, -3.72)]
+# the great old things, one by one (great.py sculpts them); where each stands is written in theme.py
+GREAT = TH.great
 ROOM = (2.5, 2.7, 1.7, 0, 1.6, 0)   # how far round each no other stone stands, at size 1
 
 
@@ -111,7 +108,7 @@ def rocks(seed=7, box=(-58, 58, -27, 27)):
     put(pick(inb & (FREE < 0.22) & (FREE > -0.55), 0.95, seed + 4), foot)
     for q in L: q['s'] %= NV[q['k']]
     for q in L:   # one stone turned so its split doesn't gape at the eye
-        if abs(q['x'] + 25.82) < .05 and abs(q['z'] + 6.82) < .05: q['yaw'] += math.pi
+        if any(abs(q['x'] - a) < .05 and abs(q['z'] - b) < .05 for a, b in TH.turned): q['yaw'] += math.pi
     D = room(np.array([q['x'] for q in L]), np.array([q['z'] for q in L]))[0]; L = [q for q, d in zip(L, D) if d < (-0.28 * min(q['sx'], q['sy']) if q['k'] != 4 else 0.75)]
     return L + [dict(k=5, s=s, x=x, z=z, y=y, yaw=a, sx=k, sy=k, sz=k, lean=0.0, f=float(free_at(x, z))) for s, x, z, a, k, y in GREAT]
 

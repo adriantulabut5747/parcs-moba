@@ -6,6 +6,7 @@ from mathutils import Vector, Matrix, Euler
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lay
 from lay import vnoise, fbm, sstep
+from theme import TH, KEY, hexed
 
 PI, TAU = math.pi, math.pi * 2
 T0 = time.time()
@@ -13,7 +14,7 @@ def say(*a): print('[%6.1f]' % (time.time() - T0), *a, flush=True)
 
 
 def srgb(h):
-    h = h.lstrip('#'); c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    h = hexed(h).lstrip('#'); c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 

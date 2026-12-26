@@ -49,7 +49,7 @@ export class Life {
         // the wing: small feathers on the shoulder, a bright bar, long dark ones with pale edges and a cut hem
         if(abs(vK.x)>.5&&abs(vK.x)<1.5){ float u=vK.y, v=vK.z, q=u*11.+v*u*1.6, f=fract(q), hem=abs(f-.5)*2.; if(v>1.-.20*hem*hem*(.35+u)||u>1.-.10*hem) discard; float sh=smoothstep(.60,.50,v+u*.34), bar=smoothstep(.72,.62,v+u*.34)*(1.-sh); vec3 fl=mix(vD,vD*.28,smoothstep(.25,.85,u*.8+v*.3))*(.72+.45*smoothstep(.0,.35,f)); fl=mix(fl,vD*1.7+.04,smoothstep(.12,.0,f)*.35); b=mix(fl,mix(vD,vec3(.80,.62,.16),.40),bar*.8); b=mix(b,vC*(.80+.32*step(.5,fract(q*.5+floor(v*9.)*.5))),sh); }
         if(vK.x>2.5){ float v=vK.y, x=abs(fract(vK.y*2.+.5)-.5); b=mix(vC*.8,vD*.7,smoothstep(.15,.8,v)); }
-        vec3 c=look(b)*.74*(vec3(1.,.86,.62)*1.55*saturate(dot(N,uSun))+mix(vec3(.16,.20,.12),vec3(.50,.66,.72),N.y*.5+.5)); c+=lamps(c,vP); gl_FragColor=vec4(done(c,vP,0.).rgb,1.); ${END} }` }), 3);
+        vec3 c=look(b)*.74*uFill*(vec3(1.,.86,.62)*1.55*saturate(dot(N,uSun))+mix(vec3(.16,.20,.12),vec3(.50,.66,.72),N.y*.5+.5)); c+=lamps(c,vP); gl_FragColor=vec4(done(c,vP,0.).rgb,1.); ${END} }` }), 3);
     put(g, mat({ u, side: THREE.DoubleSide, transparent: true, depthWrite: false, defines: { SHADE: 1 }, v: 'uniform vec3 uSun;' + BIRDV, f: 'varying vec3 vP,vC,vK,vD; void main(){ gl_FragColor=vec4(0.,.01,.015,vC.r); }' }), 4);
     // butterflies and dragonflies find their own way, no work for the processor
     const B = this.spots(hi ? 38 : 20, 0.1, 1.8, 0), D = this.spots(0, -99, 99, 1), A = [], c = []; B.forEach(([x, z], i) => { A.push(x, z, R(), 0); c.push(...WINGS[i % WINGS.length]); }); D.forEach(([x, z], i) => { A.push(x, z, R(), 1); c.push(...(i % 2 ? [0.10, 0.75, 0.85] : [0.95, 0.25, 0.12])); });
@@ -77,7 +77,7 @@ export class Life {
           // the water lies over them: green takes the red out, light nets slide across, ripples break the shape
           float w=texture2D(uNoise,vP.xz*.30+uTime*vec2(.012,.05)).g, r=abs(texture2D(uNoise,vP.xz*.42-uTime*vec2(.03,.018)).r-.5); c=mix(c*vec3(.62,.92,.82),vec3(.035,.175,.150),.40); c*=.80+.75*smoothstep(.045,.0,r); float a=vA.y*(1.-smoothstep(.55,1.,abs(vK.x)))*mix(1.,.5,step(.86,vK.y))*mix(.34,.80,smoothstep(.38,.62,w)); c=look(c)*.80; gl_FragColor=vec4(done(c,vP,0.).rgb,a); ${END} }` }), 2.5); }
     // the flocks
-    this.birds = []; this.perch = this.spots(260, 0.35, 2.6, 0); const fl = Math.floor((N - 5) / 3); for (let k = 0; k < fl; k++) { const p = this.perch[(R() * this.perch.length) | 0], col = COLS[k % COLS.length]; for (let i = 0; i < 3; i++) this.birds.push({ fk: k, m: 0, x: p[0] + rr(-0.7, 0.7), y: 0, z: p[1] + rr(-0.7, 0.7), a: R() * TAU, t: R() * 3, ph: R() * 9, s: rr(0.58, 0.70), c: col, roll: 0, pit: 0, hop: 0 }); }
+    this.birds = []; this.perch = this.spots(260, 0.35, 2.6, 0); const fl = Math.floor((N - 5) / 3); for (let k = 0; k < fl; k++) { const p = this.perch[(R() * this.perch.length) | 0], col = (w.look.birds || COLS)[k % COLS.length]; for (let i = 0; i < 3; i++) this.birds.push({ fk: k, m: 0, x: p[0] + rr(-0.7, 0.7), y: 0, z: p[1] + rr(-0.7, 0.7), a: R() * TAU, t: R() * 3, ph: R() * 9, s: rr(0.58, 0.70), c: col, roll: 0, pit: 0, hop: 0 }); }
     this.flocks = Array.from({ length: fl }, () => ({ p: null, wait: 0 })); this.over = { t: -rr(18, 40), n: 0 }; this.high = Array.from({ length: 5 }, (_, i) => ({ c: WHITE, s: rr(0.62, 0.74), ph: i * 1.3, i }));
   }
   // art place → what the painted map says: depth of water, how far inside the walls

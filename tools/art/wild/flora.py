@@ -253,6 +253,7 @@ def palm(seed, mat): return fern(seed, mat, n=15, L=1.75)
 
 def make(M):
     """Every kind and look of plant once: {(kind, v): object}."""
+    if TH.make: return __import__(TH.make).make(M)
     O = {}
     for v in range(6): O['crown', v] = crown(200 + v, M['crown'])
     for v in range(3): O['palm', v] = palm(300 + v, M['palm'])
@@ -307,12 +308,13 @@ def trunk(q, only=None):
 def leafmats():
     M = {}
     def leaf(name, dark, light, trans=0.35, rough=0.42, spec=0.4):
-        t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); n = t.noise(1.7, 3); c = t.mix(h, srgb(dark), srgb(light)); c = t.mix(1.0, c, v, 'MULTIPLY'); c = t.mix(t.ramp(n, 0.35, 0.65, 0, 0.35), c, t.mix(1.0, c, np.array([1.25, 1.1, 0.6]), 'MULTIPLY')); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.5, 1.5, 0.5]), 'MULTIPLY'), spec=spec)
+        dark, light = TH.leaf.get(name, (dark, light)); t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); n = t.noise(1.7, 3); c = t.mix(h, srgb(dark), srgb(light)); c = t.mix(1.0, c, v, 'MULTIPLY'); c = t.mix(t.ramp(n, 0.35, 0.65, 0, 0.35), c, t.mix(1.0, c, np.array([1.25, 1.1, 0.6]), 'MULTIPLY')); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.5, 1.5, 0.5]), 'MULTIPLY'), spec=spec)
     leaf('fern', '#1c4a2a', '#79a83c'); leaf('broad', '#2c6a40', '#5f9c50', 0.3, 0.3, 0.5); leaf('bush', '#12372a', '#4f8c45', 0.35, 0.45); leaf('teal', '#103a3a', '#3f8a72', 0.3, 0.38, 0.5); leaf('ivy', '#17402a', '#5b8f3a', 0.2, 0.35, 0.5); leaf('palm', '#1d4a30', '#6da046', 0.4, 0.4); leaf('crown', '#0f3327', '#5a9440', 0.4, 0.45); leaf('reed', '#143222', '#8aa845', 0.35, 0.45, 0.35)
     leaf('blue', '#2f5fae', '#9fd0ff', 0.3, 0.6, 0.2); leaf('white', '#c9b36a', '#f6f1e2', 0.3, 0.6, 0.2); leaf('sky', '#6f8fd0', '#e3ecff', 0.3, 0.6, 0.2); leaf('gold', '#b56a1c', '#ffd95e', 0.3, 0.6, 0.2); leaf('rose', '#d98aa0', '#fbe6ea', 0.3, 0.6, 0.2); leaf('stem', '#8c7f62', '#d8ccad', 0.1, 0.7, 0.2); leaf('cap', '#7d2415', '#d98a4a', 0.15, 0.35, 0.5); leaf('mons', '#12452f', '#4d9a4e', 0.3, 0.24, 0.6); leaf('bana', '#2f6e34', '#a4c653', 0.45, 0.3, 0.5);  leaf('coral', '#d8694f', '#ffd7bd', 0.3, 0.6, 0.2); leaf('glow', '#1c8f9c', '#c9fff2', 0.6, 0.3, 0.5); leaf('pale', '#7fb8b4', '#e6fff8', 0.4, 0.5, 0.3); leaf('pad', '#1f5a3c', '#5fa04c', 0.1, 0.35, 0.6)
     leaf('shag', '#1d140d', '#6b4d33', 0.05, 0.8, 0.15)
+    for n in set(TH.leaf) - set(M): leaf(n, *TH.leaf[n], *TH.leafk.get(n, ()))
     def ramp3(name, stops, rough=0.4, trans=0.35, spec=0.4):   # colours laid out from the heart of a petal to its rim
-        t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); c = srgb(stops[0][1])
+        stops = TH.petal.get(name, stops); t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); c = srgb(stops[0][1])
         for (a, _), (b, q) in zip(stops[:-1], stops[1:]): c = t.mix(t.ramp(h, a, b, 0, 1), c, srgb(q))
         c = t.mix(1.0, c, v, 'MULTIPLY'); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.4, 1.2, 0.8]), 'MULTIPLY'), spec=spec)
     ramp3('bract', [(0, '#b3201c'), (.35, '#dd4a22'), (.62, '#f2a531'), (.95, '#cfd45a')], 0.32, 0.3, 0.5)

@@ -8,8 +8,8 @@ import { HERO } from '../sim/registry.js';
 
 const V3 = THREE.Vector3, PI = Math.PI;
 const LIT = { // per place: key light, its strength, sky, floor, rim
-  crownfall: { key: '#ffdcae', k: 2.7, at: [2.6, 5, 4.2], rim: '#ffd9a0', rk: 2.6, rat: [-3.2, 3.4, -3.6], sky: [0.46, 0.50, 0.66], low: [0.34, 0.25, 0.20], env: 0.8 },
-  lanterndeep: { key: '#ffc98a', k: 2.2, at: [2.8, 3.6, 4.0], rim: '#7fc4ff', rk: 3.4, rat: [-3.2, 3.6, -3.4], sky: [0.18, 0.28, 0.46], low: [0.20, 0.13, 0.08], env: 0.75 },
+  crownfall: { key: '#ffdcae', k: 2.7, at: [2.6, 5, 4.2], rim: '#ffd9a0', rk: 2.6, rat: [-3.2, 3.4, -3.6], sky: [0.46, 0.50, 0.66], low: [0.30, 0.22, 0.09], env: 0.8 },
+  lanterndeep: { key: '#d6ecff', k: 2.3, at: [2.6, 4.6, 3.8], rim: '#6fe6ff', rk: 3.4, rat: [-3.2, 3.6, -3.4], sky: [0.20, 0.38, 0.48], low: [0.06, 0.18, 0.18], env: 0.75 },
   rootwild: { key: '#fff0c4', k: 2.4, at: [2.4, 5.4, 3.6], rim: '#c8ffb0', rk: 2.2, rat: [-3.2, 4.2, -3.4], sky: [0.42, 0.56, 0.46], low: [0.16, 0.18, 0.09], env: 0.75 },
 };
 export class Showroom {
@@ -18,7 +18,7 @@ export class Showroom {
     // the picture at the back, filling the screen whatever its shape
     this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, a: { value: new THREE.Vector4(1, 1, 0, 0) }, d: { value: 0 }, f: { value: 0 }, uL: { value: 0.75 }, bl: { value: 0 }, lin: { value: 0 } },
       vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,.9999,1.); }',
-      fragmentShader: `uniform sampler2D t; uniform vec4 a; uniform float d,f,uL,bl,lin; varying vec2 v; void main(){ vec2 u=(v-.5)*a.xy+.5+a.zw; u.y=1.-u.y; vec3 c=textureLod(t,u,bl).rgb; if(bl>.5){ c=c*.4+.15*(textureLod(t,u+vec2(.006,0.),bl).rgb+textureLod(t,u-vec2(.006,0.),bl).rgb+textureLod(t,u+vec2(0.,.01),bl).rgb+textureLod(t,u-vec2(0.,.01),bl).rgb); }
+      fragmentShader: `uniform sampler2D t; uniform vec4 a; uniform float d,f,uL,bl,lin; varying vec2 v; void main(){ vec2 u=(v-.5)*a.xy+.5+a.zw; u.y=1.-u.y; vec3 c=textureLod(t,u,bl).rgb; if(bl>.5){ c=vec3(0.); for(int i=0;i<16;i++){ float q=float(i)+.5, r=sqrt(q/16.)*.0048*bl, w=q*2.399963; c+=textureLod(t,u+vec2(cos(w),sin(w)*1.78)*r,max(0.,bl-1.2)).rgb; } c/=16.; }
         float l=smoothstep(.62,.0,v.x)*uL; c*=1.-l*.82; c*=1.-.55*smoothstep(.45,.0,v.y); vec2 q=v-.5; c*=1.-dot(q,q)*.75; c*=1.-d; c*=f; gl_FragColor=lin>.5?vec4(pow(c,vec3(2.2)),0.):vec4(c,1.); }` })); this.bg.frustumCulled = false; this.bg.renderOrder = -10; this.S.add(this.bg);
     this.key = new THREE.DirectionalLight('#fff', 2.6); this.key.castShadow = true; this.key.shadow.mapSize.set(q.high ? 2048 : 1024, q.high ? 2048 : 1024); this.key.shadow.bias = -0.0008; this.key.shadow.normalBias = 0.015; this.key.shadow.radius = 3; Object.assign(this.key.shadow.camera, { left: -1.8, right: 1.8, top: 2.6, bottom: -1.2, near: 0.5, far: 14 });
     this.rim = new THREE.DirectionalLight('#fff', 2); this.S.add(this.key, this.key.target, this.rim, this.rim.target); this.key.target.position.set(0, 0.8, 0); this.rim.target.position.set(0, 1, 0);

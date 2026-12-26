@@ -219,7 +219,7 @@ def card(ks, name, i0):
 def maps():
     o = Image.new('RGB', (1536, 288)); m = {}
     for i, k in enumerate(['crownfall', 'lanterndeep', 'rootwild']):
-        im = Image.open(ROOT + f'ui/bg_{k}.webp').convert('RGB'); w, h = im.size; q = [(.0, .30, 1., .95), (.10, .28, .90, .90), (.12, .25, .97, .95)][i]; im = im.crop((int(q[0] * w), int(q[1] * h), int(q[2] * w), int(q[1] * h) + int((q[2] - q[0]) * w * 288 / 512))).resize((512, 288), Image.LANCZOS); o.paste(im, (i * 512, 0)); m[k] = [i * 512, 0, 512, 288]
+        im = Image.open(ROOT + f'ui/bg_{k}.webp').convert('RGB'); w, h = im.size; q = [(.26, .02, .98, .95), (.24, .04, .98, .90), (.31, .0, .97, .66)][i]; im = im.crop((int(q[0] * w), int(q[1] * h), int(q[2] * w), int(q[1] * h) + int((q[2] - q[0]) * w * 288 / 512))).resize((512, 288), Image.LANCZOS); o.paste(im, (i * 512, 0)); m[k] = [i * 512, 0, 512, 288]
     o.save(ROOT + 'ui/maps.webp', quality=84, method=6); json.dump(m, open(ROOT + 'ui/maps.json', 'w'), separators=(',', ':'))
 def brand():
     a = np.asarray(Image.open('/tmp/work/logo.png').convert('RGBA')) / 255.; al = a[..., 3]; ys, xs = np.where(al > .02); a = a[max(0, ys.min() - 4):ys.max() + 5, max(0, xs.min() - 4):xs.max() + 5].copy(); a[..., :3] = np.clip(a[..., :3], 0, 1) ** .80 * 1.10; im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); im = im.resize((1100, round(1100 * im.height / im.width)), Image.LANCZOS); im.save(ROOT + 'ui/logo.webp', quality=90, method=6)

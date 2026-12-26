@@ -192,8 +192,8 @@ def litter(F, M, seed=2):
     # fallen leaves
     lv = []
     for i in range(6): V, Fc, T = leaflet(1.0, r.uniform(0.22, 0.34), i, curl=r.uniform(-0.15, 0.25), fold=r.uniform(0.1, 0.4), wav=0.3); V[:, 0] -= 0.5; lv.append(mesh('lv', V, Fc, M['leaf'], {'t': T}))
-    P = spread(F.box, 0.42, seed + 9); x, z = P[:, 0], P[:, 1]; fr = free_at(x, z); w = at(F, F.water, x, z); n = fbm(x, z, 0.5, 3, 81); k = (r.random(len(x)) < 0.05 + 0.55 * sstep(0.52, 0.7, n) * sstep(4.5, 0.5, fr)) & (fr > -1) & (w < 0.1); x, z = x[k], z[k]; s = r.uniform(0.10, 0.22, len(x)); h = at(F, F.height, x, z)
-    col = np.array([srgb(c) for c in ('#b8842f', '#8f5a26', '#a8a23c', '#6f7a2c', '#c2662c')])[r.choice(5, len(x), p=[.25, .25, .2, .22, .08])] * r.uniform(0.7, 1.1, (len(x), 1)); out.append(scatter('fall', np.stack([x, -z, h + 0.03 + 0.03 * r.random(len(x))], 1), lv, r.integers(0, 6, len(x)), np.stack([r.normal(0, .35, len(x)), r.normal(0, .35, len(x)), r.uniform(0, TAU, len(x))], 1), s, col)); say('leaves', len(x))
+    P = spread(F.box, 0.42, seed + 9); x, z = P[:, 0], P[:, 1]; fr = free_at(x, z); w = at(F, F.water, x, z); n = fbm(x, z, 0.5, 3, 81); k = (r.random(len(x)) < TH.litter[0] + TH.litter[1] * sstep(0.52, 0.7, n) * sstep(4.5, 0.5, fr)) & (fr > -1) & (w < 0.1); x, z = x[k], z[k]; s = r.uniform(0.10, 0.22, len(x)); h = at(F, F.height, x, z)
+    col = np.array([srgb(c) for c in TH.fallen[0]])[r.choice(5, len(x), p=TH.fallen[1])] * r.uniform(0.7, 1.1, (len(x), 1)); out.append(scatter('fall', np.stack([x, -z, h + 0.03 + 0.03 * r.random(len(x))], 1), lv, r.integers(0, 6, len(x)), np.stack([r.normal(0, .35, len(x)), r.normal(0, .35, len(x)), r.uniform(0, TAU, len(x))], 1), s, col)); say('leaves', len(x))
     # clover and broad little plants: rosettes
     ro = []
     for i in range(5):

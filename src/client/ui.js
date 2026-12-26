@@ -36,9 +36,10 @@ export class UI {
     const s = this.sc[id] || (this.sc[id] = { v: 0, vel: 0 }); s.max = Math.max(0, full - h); const held = this.press?.drag && this.press.s?.scroll === id;
     if (!held) { if (s.to != null) { s.v += (s.to - s.v) * 0.25; if (Math.abs(s.to - s.v) < 0.3) { s.v = s.to; s.to = null; } else this.moving = true; } else if (Math.abs(s.vel) > 0.2) { s.v += s.vel; s.vel *= 0.93; this.moving = true; } if (s.v < 0) { s.v *= 0.7; this.moving = s.v < -0.3 || this.moving; } if (s.v > s.max) { s.v += (s.max - s.v) * 0.3; if (s.v - s.max > 0.3) this.moving = true; } }
     this.zNew.push({ id: 'sc' + id, x, y, w, h, fn: null, scroll: id }); const g = this.g; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const old = this.clip; this.clip = [x, y, w, h]; fn(y - s.v); this.clip = old; g.restore();
-    if (s.max > 1) { const L = Math.max(20, (h * h) / full), q = clamp(s.v / s.max); g.fillStyle = 'rgba(232,195,108,.35)'; g.fillRect(x + w - 2, y + (h - L) * q, 1.6, L); if (s.v < s.max - 2) this.fadeEdge(x, y + h - 18, w, 18, 1); if (s.v > 2) this.fadeEdge(x, y, w, 14, 0); }
+    if (s.max > 1) { const L = Math.max(20, (h * h) / full), q = clamp(s.v / s.max); g.fillStyle = 'rgba(232,195,108,.35)'; g.fillRect(x + w - 2, y + (h - L) * q, 1.6, L); if (s.v < s.max - 2) this.fadeEdge(x, y + h - 18, w, 18, 1, id === 'grid'); if (s.v > 2) this.fadeEdge(x, y, w, 14, 0, id === 'grid'); }
   }
-  fadeEdge(x, y, w, h, dn) { const g = this.g, l = g.createLinearGradient(0, y, 0, y + h); l.addColorStop(dn ? 0 : 1, 'rgba(10,9,11,0)'); l.addColorStop(dn ? 1 : 0, 'rgba(10,9,11,.85)'); g.fillStyle = l; g.fillRect(x, y, w, h); }
+  // (over a panel the words sink into its stone; where the scene is behind, they thin out to nothing)
+  fadeEdge(x, y, w, h, dn, open) { const g = this.g, l = g.createLinearGradient(0, y, 0, y + h), c = '54,54,49'; l.addColorStop(dn ? 0 : 1, `rgba(${c},0)`); l.addColorStop(dn ? 1 : 0, `rgba(${c},1)`); g.save(); if (open) g.globalCompositeOperation = 'destination-out'; g.fillStyle = l; g.fillRect(x, y, w, h); g.restore(); }
   // a value that glides to where it should be
   ease(id, to, sp = 14, from) { const a = this.an; let v = a[id]; if (v == null) v = from ?? to; const k = 1 - Math.exp(-sp * (this.dt || 0.016)); v += (to - v) * k; if (Math.abs(to - v) < 0.002) v = to; else this.moving = true; a[id] = v; return v; }
   // ---- marks

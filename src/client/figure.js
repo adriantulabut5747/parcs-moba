@@ -48,7 +48,7 @@ export function figureMaterial(tex, o = {}) {
   if (o.human) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } else m.normalScale.set(1, -1);
   const u = m.userData.u = {
     uTeam: { value: new THREE.Color(o.team || '#ffffff') }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
-    uRim: { value: new THREE.Vector4(0.55, 0.72, 1.0, o.rim ?? 0.38) }, uGone: { value: 0 }, uGlow: { value: o.glow ?? 2.2 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) },
+    uRim: { value: new THREE.Vector4(0.55, 0.72, 1.0, o.rim ?? 0.38) }, uGone: { value: 0 }, uGlow: { value: o.glow ?? 2.2 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uLeaf: { value: new THREE.Vector4(...(o.leaf || [1, 1, 1, 0])) }, uHewn: { value: new THREE.Vector3(...(o.hewn || [1, 1, 1])) },
     uVis: { value: 1 }, uAmb: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: 99 }, uFade: { value: 1 }, uCarve: { value: o.carve ?? 0 },
   };
   const W = o.U; if (W) { u.uLP = W.uLP; u.uLC = W.uLC; } else { u.uLP = { value: [0, 0, 0, 0].map(() => new THREE.Vector4(0, -99, 0, 1)) }; u.uLC = { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }; }
@@ -59,7 +59,7 @@ export function figureMaterial(tex, o = {}) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vTeam; varying vec3 vObj, vWp;
-      uniform vec3 uTeam, uAmb; uniform vec4 uFlash, uRim, uTint; uniform float uGone, uGlow, uVis, uCut, uFade, uCarve; uniform vec4 uLP[4]; uniform vec3 uLC[4];
+      uniform vec3 uTeam, uAmb, uHewn; uniform vec4 uFlash, uRim, uTint, uLeaf; uniform float uGone, uGlow, uVis, uCut, uFade, uCarve; uniform vec4 uLP[4]; uniform vec3 uLC[4];
       float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noi3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
         return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
@@ -72,6 +72,7 @@ export function figureMaterial(tex, o = {}) {
         if (uGone > 0.) { float q = noi3(vObj * 9.) * .7 + noi3(vObj * 23.) * .3; float k = q - uGone * 1.12 + .06; if (k < 0.) discard; gEdge = smoothstep(.09, .0, k); }
         #include <map_fragment>
         float lumT = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        if (uCarve > .5) { float gr = smoothstep(.012, .075, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)); diffuseColor.rgb = mix(diffuseColor.rgb * mix(uHewn, vec3(1.), gr), uLeaf.rgb * (lumT * 1.5 + .01), gr * uLeaf.a); }   // each wood grows its own leaves over the same stones
         diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (lumT * 1.9 + .02), vTeam);
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * (lumT * .8 + .25), uTint.a);`)
       .replace('#include <emissivemap_fragment>', `
@@ -99,7 +100,7 @@ export function figureMaterial(tex, o = {}) {
         #include <opaque_fragment>`);
     if (o.human) human(s, o.fine);
   };
-  m.customProgramCacheKey = () => (o.human ? 'fig10m' + (o.fine ? 'f' : '') : 'fig6');
+  m.customProgramCacheKey = () => (o.human ? 'fig11m' + (o.fine ? 'f' : '') : 'fig7');
   return m;
 }
 

@@ -4,7 +4,7 @@ import { parse, geometry, figureMaterial, figure, slices, tipOf } from './figure
 import { Body, Beast, Cart, HERO_MOVES, CREEP_MOVES, CLIPS } from './rig.js';
 import { Person } from './person.js';
 import { figOf } from './who.js';
-import { World, LOOK } from './world.js';
+import { LOOK } from './world.js';
 import { Wild } from './wild.js';
 import { Fx, C, F, MK, ADD, KEEP } from './fx.js';
 import { Vfx, TRAIL } from './vfx.js';
@@ -38,14 +38,14 @@ export class View {
   async bits2(kit) { const s = this.q.tex; const [b, c, n, r] = await Promise.all([this.A.bin('bits2.bin'), this.A.tex('bits2_c' + s + '.webp', true), this.A.tex('bits2_n' + s + '.webp'), this.A.tex('bits2_r' + s + '.webp')]); const p = slices(parse(b)); for (const k in p) p[k].userData = { ...p[k].userData, s: 1 }; Object.assign(kit.p, p); return { t: { c, n, r } }; }
 
   async load(map, heroes) {
-    this.map = map; this.M = getMap(map); const L = this.L = LOOK[map], key = L.key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${key}_tower`, `maps/${key}_core`];
+    this.map = map; this.M = getMap(map); const L = this.L = LOOK[map], key = L.key, wk = L.wood || key, need = ['creeps/melee', 'creeps/ranged', 'creeps/siege', 'creeps/super', 'beasts/tide', 'beasts/ember', 'beasts/pack', 'beasts/lurk', 'beasts/boss', `maps/${wk}_tower`, `maps/${wk}_core`];
     for (const h of heroes) { const k = HERO[h].key; need.push(figOf(k)); if (k === 'emman') need.push('beasts/bear'); if (k === 'bourbon') need.push('beasts/little'); if (k === 'william') { need.push('beasts/greg', 'beasts/coil'); if (this.A.has('heroes/mech.bin')) need.push('heroes/mech'); } }
     const [w, bits, fx, lit, amb] = await Promise.all([
-      (L.wild ? Wild : World).load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens, aa: this.q.aa }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
+      Wild.load(map, this.R, this.A, { high: this.q.high, shadow: this.q.shadow, tile: this.q.tex, dens: this.q.dens, aa: this.q.aa }), this.bits(), this.A.tex('fx' + this.q.tex + '.webp', false, 'clamp'),
       this.A.pix(`maps/${key}_b.webp`, 416, 184), this.A.pix(`maps/${key}_l.webp`, 208, 92), ...need.map((n) => this.figs(n)),
     ]);
     this.w = w; this.U = w.U; this.bit = bits; this.lit = lit; this.amb = amb; this.scene = w.scene;
-    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group); if (heroes.some((h) => h > 10)) this.bit2 = await this.bits2(bits); ADD.value = this.fx.add = [0.38, 0.8, 0.6][map] ?? 0.6;
+    this.fx = new Fx({ fx }, this.U, this.q); this.scene.add(this.fx.group); if (heroes.some((h) => h > 10)) this.bit2 = await this.bits2(bits); ADD.value = this.fx.add = L.add ?? 0.6;
     this.blob = this.blobs(); this.scene.add(this.blob.mesh);
     // what the team can't see is dimmed
     this.fowN = [104, 46]; this.fowD = new Uint8Array(104 * 46 * 4).fill(255); this.fowT = new Float32Array(104 * 46).fill(1); this.fow = new THREE.DataTexture(this.fowD, 104, 46); this.fow.minFilter = this.fow.magFilter = THREE.LinearFilter; this.fow.needsUpdate = true; this.U.uFow.value = this.fow; this.U.uFowK.value = 0.55;
@@ -70,15 +70,15 @@ export class View {
   key(u) {
     if (u.k === K.HERO) return figOf(HERO[u.h].key);
     if (u.k === K.CREEP) return 'creeps/' + CREEP[u.n].replace('boss', 'super');
-    if (u.k === K.TOWER) return `maps/${LOOK[this.map].key}_tower`;
-    if (u.k === K.CORE) return `maps/${LOOK[this.map].key}_core`;
+    const L = LOOK[this.map]; if (u.k === K.TOWER) return `maps/${L.wood || L.key}_tower`;
+    if (u.k === K.CORE) return `maps/${L.wood || L.key}_core`;
     if (u.k === K.MON) return 'beasts/' + MONF[u.n];
     return u.n === 'double' ? 'heroes/euan' : 'beasts/' + u.n;
   }
   spawn(u) {
     const name = u.k === K.CREEP && u.n === 4 ? 'beasts/boss' : this.key(u); let e = this.pool.get(name)?.pop();
     if (!e) {
-      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
+      const k = this.kit.get(name), mat = figureMaterial(k.t, { team: this.team(u.t), U: this.U, rim: 0.32, carve: u.k === K.TOWER || u.k === K.CORE ? 1 : 0, leaf: this.L.leafy, hewn: this.L.hewn, human: k.d.meta.rig === 'human' ? 1 : 0 }), f = figure(k.d, mat, k.g), rig = k.d.meta.rig, b = name.split('/')[1];
       const r = LOOK[this.map].rim; mat.userData.u.uRim.value.set(r[0], r[1], r[2], 0.34);
       let body = null;
       if (rig === 'quad') body = new Beast(f, BEAST[b]); else if (rig === 'cart') body = new Cart(f); else if (rig === 'human') body = new Person(f, HERO[u.h].key); else if (rig !== 'still') body = new Body(f, u.k === K.HERO ? HERO_MOVES[u.h] : u.n === 'double' ? HERO_MOVES[15] : CREEP_MOVES[b]);

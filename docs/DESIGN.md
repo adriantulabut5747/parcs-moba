@@ -39,9 +39,9 @@ Sources: [1] lapakgaming.com, Mobile Legends 1v1 mode. [2] sportsdunia.com, new 
 
 All three share the same distances, so a match is equally fair on each; walls, brush, camps and pits differ.
 
-- **Crownfall:** a broken palace above the clouds at sunrise. White stone, mosaic medallions, gold rails.
-- **Lantern Deep:** a drowned temple town at night, lit by its lanterns. Blue tile, wet stone, still water.
-- **Rootwild:** an old fortress that giant trees took back, in the rain. Moss, carved spirals, roots over walls.
+- **Crownfall:** a golden autumn forest high in the hills. Copper crowns, warm low sun, grey cliffs, dry leaves on the wind.
+- **Lantern Deep:** a sunken forest under the moon that makes its own light. Glowing ferns, hanging lamps on the trees, a stream that lights up where it is stirred.
+- **Rootwild:** a deep green jungle at midday. Mossy cliffs, giant roots, sun shafts, a stream with a waterfall at each end.
 
 ## How it is made
 

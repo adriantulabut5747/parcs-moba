@@ -3,8 +3,9 @@ Game axes here: x along the lane, z across it (z < 0 is the far side of the pict
 import json, math, os
 import numpy as np
 from scipy import ndimage as ndi
+from theme import TH, KEY
 
-MAP = json.load(open(os.environ.get('MAPJSON', '/tmp/work/map2.json')))
+MAP = json.load(open(os.environ.get('MAPJSON', '/tmp/work/map%d.json' % ('crownfall', 'lanterndeep', 'rootwild').index(KEY))))
 X0, X1, Z0, Z1 = -54.0, 54.0, -20.0, 20.0
 CAMF = np.array([0.70710678, -0.70710678])  # away from the eye, on the ground (x, z)
 CAMR = np.array([0.70710678, 0.70710678])
@@ -65,7 +66,7 @@ def seg(x, z, pts):
 
 TOWERS = [(-13.4, 0), (-26.6, 0), (13.4, 0), (26.6, 0)]
 CORES = [(-40, 0), (40, 0)]
-RIVER = [(1.5, -19), (0.6, -14), (-0.9, -8), (0.6, -3), (0.0, 0.5), (-0.7, 4), (0.8, 9), (0.0, 13), (-1.5, 19)]
+RIVER = TH.river
 
 
 class Fields:
@@ -79,10 +80,9 @@ class Fields:
         n1 = s.n1 = fbm(X, Z, 0.16, 5, 3); n2 = s.n2 = fbm(X, Z, 0.55, 5, 11); n3 = s.n3 = fbm(X, Z, 1.9, 4, 23)
         wob = (n2 - 0.5) * 2.6 + (n3 - 0.5) * 0.9
         # the worn way: down the lane, bending a little, and thinner ones into the pockets
-        lane = np.abs(Z - 1.0 * np.sin(X * 0.17 + 0.6) - 0.5 * np.sin(X * 0.41)) - 2.55
-        ways = [([(-20.6, 0), (-21.0, -6), (-21.5, -10.5)], 1.1), ([(-21, -11), (-11, -12.4), (-4, -12.8)], 0.8), ([(-31.8, -2), (-31.4, -10)], 1.0), ([(-23, 0), (-23.6, 6), (-24.4, 10.6)], 1.1), ([(-24, 11.4), (-13, 12.4), (-4, 12.8)], 0.8)]
+        lane = np.abs(Z - TH.lane(np, X)) - 2.55
         way = np.full(X.shape, 99.0)
-        for p, r in ways:
+        for p, r in TH.ways:
             for sg in (1, -1): way = np.minimum(way, seg(X, Z, [(a * sg, b * sg) for a, b in p])[0] - r)
         rings = np.full(X.shape, 99.0)
         for a, b, r in [(*t, 2.7) for t in TOWERS] + [(*t, 5.2) for t in CORES]: rings = np.minimum(rings, np.hypot(X - a, Z - b) - r)
@@ -93,9 +93,9 @@ class Fields:
         s.dirt = sstep(0.55, -0.55, ed) * sstep(0.0, 0.7, F + (n3 - 0.5) * 0.8)
         s.dirtd = ed
         # the stream, wide in the pits
-        rd, _ = seg(X, Z, RIVER); rw = 1.9 + 0.5 * np.sin(Z * 0.9)
-        pool = np.minimum(np.hypot(X - 0.4, (Z + 14.0)) - 3.9, np.hypot(X + 0.3, Z - 14.2) - 3.3)
-        for a, b, r in ((3.15, -7.55, 1.15), (3.2, 8.75, 1.0)): pool = np.minimum(pool, np.hypot(X - a, Z - b) - r)   # where the little falls come down
+        rd, _ = seg(X, Z, RIVER); rw = TH.wide(np, Z)
+        pool = np.full(X.shape, 99.0)
+        for a, b, r in TH.pools: pool = np.minimum(pool, np.hypot(X - a, Z - b) - r)
         q = np.minimum(rd - rw, pool); q = q + (n2 - 0.5) * 1.3
         s.water = -q  # depth-ish: positive inside the stream, in units from the shore
         br = np.full(X.shape, 99.0)

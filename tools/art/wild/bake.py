@@ -38,7 +38,7 @@ def see(objs, on):
 if __name__ == '__main__':
     part = sys.argv[1]; spp = int(sys.argv[2]) if len(sys.argv) > 2 else 16; ppu = float(sys.argv[3]) if len(sys.argv) > 3 else 44; sc = reset(spp)
     if part == 'ground':
-        W = full(part); sky(k=0.9); sun(3.2); say('stood'); see(W['grove'], False); see(W['stand'], False); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
+        W = full(part); sky(**TH.sky); sun(*TH.sun); say('stood'); see(W['grove'], False); see(W['stand'], False); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
         sc.render.use_persistent_data = True; only = os.environ.get('ONLY'); T = tiles(REG[part])[::-1 if os.environ.get('REV') else 1]; print(len(T), 'pieces')
         for a, b, r, f in T:
             p = '%s/%s_%d_%d.png' % (OUT, part, a, b)
@@ -52,7 +52,7 @@ if __name__ == '__main__':
         for n in fm.values():  # alone here, so the tint comes from the mesh and not from a copy
             for q in n.node_tree.nodes:
                 if q.type == 'ATTRIBUTE' and q.attribute_name == 'tintc': q.attribute_type = 'GEOMETRY'
-        pl = mesh('dark', np.array([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], np.float32), np.array([[0, 1, 2, 3]]), None); m = NT('dk'); pl.data.materials.append(m.skin(srgb('#26331a'), 0.95)); pl.visible_camera = False; sky(k=0.9); sun(3.2); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
+        pl = mesh('dark', np.array([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], np.float32), np.array([[0, 1, 2, 3]]), None); m = NT('dk'); pl.data.materials.append(m.skin(srgb('#26331a'), 0.95)); pl.visible_camera = False; sky(**TH.sky); sun(*TH.sun); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
         only = os.environ.get('ONLY', '').split(',')
         for (k, v), o in O.items():
             if only != [''] and k not in only: continue
@@ -61,5 +61,12 @@ if __name__ == '__main__':
         W = full('scene'); see(W['grove'], False); see(W['floor'], False); see(W['stand'], False); [setattr(o, 'hide_render', True) for o in W['floor']]
         m = NT('white'); wm = m.skin(np.array([.8, .8, .8]), 1.0, spec=0.0); pl = mesh('plane', np.array([(-60, -27, 0.04), (60, -27, 0.04), (60, 27, 0.04), (-60, 27, 0.04)], np.float32), np.array([[0, 1, 2, 3]]), wm); sc.render.film_transparent = False
         c = bpy.data.objects.new('top', bpy.data.cameras.new('top')); sc.collection.objects.link(c); sc.camera = c; c.location = (0, 0, 60); c.data.type = 'ORTHO'; c.data.ortho_scale = 104; c.data.clip_end = 200; sc.render.resolution_x, sc.render.resolution_y = 1664, 736; b = sky(k=0.9); l = sun(3.2); s = sc.render.image_settings; s.file_format = 'PNG'; s.color_mode = 'RGB'
-        for n in ('sun', 'sky'): l.hide_render = n == 'sky'; b.inputs[1].default_value = 0.9 if n == 'sky' else 0.0; sc.cycles.max_bounces = 4 if n == 'sky' else 0; sc.render.filepath = '%s/light_%s.png' % (OUT, n); bpy.ops.render.render(write_still=True); say(n)
+        def dim():   # what shines by itself is counted apart
+            for q in TH.glow:
+                for n in bpy.data.materials[q].node_tree.nodes:
+                    if n.type == 'BSDF_PRINCIPLED': [bpy.data.materials[q].node_tree.links.remove(x) for x in list(n.inputs['Emission Strength'].links)]; n.inputs['Emission Strength'].default_value = 0
+        for n in (('glow',) if TH.glow else ()) + ('sun', 'sky'):
+            if n == 'sun': dim()
+            l.hide_render = n != 'sun'; b.inputs[1].default_value = 0.9 if n == 'sky' else 0.0; sc.cycles.max_bounces = 0 if n == 'sun' else 4;
+            sc.render.filepath = '%s/light_%s.png' % (OUT, n); bpy.ops.render.render(write_still=True); say(n)
     json.dump(dict(tile=TILE, pad=PADT, ppu=ppu, reg=REG), open('%s/%s.json' % (OUT, part), 'w'))

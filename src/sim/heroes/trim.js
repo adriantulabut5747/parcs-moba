@@ -1,28 +1,28 @@
 // Fine weights from thousands of test matches (tools/tune.mjs): how much HP and how much damage each hero has against what the kit file says.
 // Everything the player reads is worked out after this, so the numbers in the game are the real ones.
 export const TRIM = {
-  0: [1.041, 1.172], // Onyx
-  1: [1.104, 1.293], // Ken
-  2: [1.205, 1.294], // Emman
-  3: [0.784, 0.739], // Bourbon
-  4: [0.806, 0.772], // Harry
-  5: [1.396, 1.435], // Shade
-  6: [0.881, 0.888], // William
-  7: [1.002, 1.099], // Mae
-  8: [0.821, 0.789], // Kalpe
-  9: [0.971, 1.044], // Calli
-  10: [0.894, 0.911], // King Henry
-  11: [1.002, 0.985], // Allam
-  12: [1.194, 1.321], // Shifter
-  13: [1.172, 1.284], // Santa
-  14: [1.192, 1.311], // Aquilles
-  15: [0.917, 0.842], // Euan
-  16: [1.038, 1.046], // Rime
-  17: [1.226, 1.375], // Tether
-  18: [1.170, 1.278], // Seedea
-  19: [0.990, 0.961], // Cassio
-  20: [1.236, 1.387], // Dextar
-  21: [0.978, 0.945], // VI
+  0: [1.078, 1.242], // Onyx
+  1: [1.111, 1.306], // Ken
+  2: [1.201, 1.286], // Emman
+  3: [0.788, 0.751], // Bourbon
+  4: [0.818, 0.791], // Harry
+  5: [1.42, 1.465], // Shade
+  6: [0.908, 0.924], // William
+  7: [0.969, 1.039], // Mae
+  8: [0.846, 0.822], // Kalpe
+  9: [0.98, 1.06], // Calli
+  10: [0.877, 0.882], // King Henry
+  11: [0.945, 0.903], // Allam
+  12: [1.198, 1.327], // Shifter
+  13: [1.168, 1.277], // Santa
+  14: [1.187, 1.301], // Aquilles
+  15: [0.904, 0.822], // Euan
+  16: [1.035, 1.03], // Rime
+  17: [1.252, 1.424], // Tether
+  18: [1.169, 1.276], // Seedea
+  19: [0.97, 0.927], // Cassio
+  20: [1.25, 1.414], // Dextar
+  21: [0.981, 0.949], // VI
 };
 const raw = {};
 export function trim(HERO, T) {

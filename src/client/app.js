@@ -16,7 +16,7 @@ export const TIERS = {
 };
 const DEF = { music: 0.55, sfx: 0.85, btn: 1, cam: 1, tips: true, shake: true, quick: false, fps: false, quality: 'auto', auto: null, pick: { me: 8, foe: -1, spell: 6, map: 2, level: 1 } };
 // the maps on offer: the other two come back once they are rebuilt on the same diagonal lane
-export const OPEN = [2];
+export const OPEN = [2, 0, 1];
 const KEY = 'parcadia';
 export class App {
   // env: { R, cv (the 2D canvas over it), A, audio, touch, aa, store, el }

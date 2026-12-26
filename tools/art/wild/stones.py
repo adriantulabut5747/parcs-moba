@@ -30,6 +30,16 @@ def thin(V, F, n):
     o = mesh('d', V, F, smooth=False); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = n / len(F); g = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); g.calc_loop_triangles(); a = np.empty(len(g.vertices) * 3, np.float32); g.vertices.foreach_get('co', a); t = np.empty(len(g.loop_triangles) * 3, np.int32); g.loop_triangles.foreach_get('vertices', t); bpy.data.objects.remove(o); return a.reshape(-1, 3), t.reshape(-1, 3)
 
 
+def calm(ao, G, col):
+    """Where two chunks meet, the light finds no way in and leaves a black, toothed line. It becomes a soft crease."""
+    from scipy import ndimage as ndi
+    y, x = np.ogrid[-15:16, -15:16]; near = ndi.grey_closing(ao[::2, ::2], footprint=x * x + y * y <= 225); near = ndi.zoom(near, 2, order=1)[:ao.shape[0], :ao.shape[1]]
+    d = np.clip((near - ao - .10) / .35, 0, 1); s = np.clip(ndi.gaussian_filter(ndi.maximum_filter(d, 9), 5), 0, 1)[..., None]
+    soft = lambda a, k: a + (np.stack([ndi.gaussian_filter(a[..., i], k) for i in range(3)], -1) - a) * s
+    N = soft(G * 2 - 1, 7); N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-6
+    return (ao * (1 - s[..., 0]) + near * s[..., 0]) * (1 - .26 * ndi.gaussian_filter(d, 7)), N * .5 + .5, soft(col, 5)
+
+
 def crumbs(V, F):
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     m = len(V); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]]]); _, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (m, m)), directed=False); c = np.bincount(l); F = F[c[l[F[:, 0]]] > m * 0.04]; w = V - V.mean(0); vol = (np.cross(w[F[:, 0]], w[F[:, 1]]) * w[F[:, 2]]).sum(); return V, (F if vol > 0 else F[:, ::-1])
@@ -54,6 +64,7 @@ if __name__ == '__main__':
     ao = ndi.median_filter(img['a'][..., 0], 3); ao = ndi.gaussian_filter(ao, 0.8); np.savez(OUT + '/stones_tex.npz', **{k: v.astype(np.float16) for k, v in img.items()}); miss = img['c'].sum(2) < 1e-4; ix = ndi.distance_transform_edt(miss, return_distances=False, return_indices=True); img = {k: v[ix[0], ix[1]] for k, v in img.items()}; ao = ao[ix[0], ix[1]]; col = to_srgb(img['c']); N = img['n'] * 2 - 1; N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-6
     # normals: Blender's (x, y, z up) to the game's (x, y up, z = -y); two numbers are enough with the third's sign kept apart -> stored whole
     G = np.stack([N[..., 0], N[..., 2], -N[..., 1]], -1) * 0.5 + 0.5
+    ao, G, col = calm(ao, G, col)
     def out(a, n, size, q, alpha=None): im = Image.fromarray(np.clip(a * 255 + .5, 0, 255).astype(np.uint8)); im = im.resize((size, size), Image.LANCZOS); A = None if alpha is None else Image.fromarray(np.clip(alpha * 255 + .5, 0, 255).astype(np.uint8)).resize((size, size), Image.LANCZOS); (im.putalpha(A) if A else None); im.save(DEST + n, 'WEBP', quality=q, method=6, exact=True); return os.path.getsize(DEST + n)
     for sfx, z in (('', SIZE), ('_m', SIZE // 2)): print(sfx, out(col, '_rock_c%s.webp' % sfx, z, 86, ao), out(G, '_rock_n%s.webp' % sfx, z, 88))
     # shapes for the game: every corner with its own place on the sheet

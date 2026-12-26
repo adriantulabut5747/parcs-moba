@@ -221,16 +221,24 @@ def amb(k):
     d = 24; L = N(d); o = np.zeros((2, L + N(4))); n = o.shape[1]; t = np.arange(n) / SR; E = lambda f, p: .5 + .5 * np.sin(TAU * np.round(f * d) / d * t + p); fade = np.clip(t / 2, 0, 1) * np.clip((n / SR - t) / 4, 0, 1); fade = np.where(t < 4, np.sqrt(np.clip(t / 4, 0, 1)), np.where(t > d, np.sqrt(np.clip(1 - (t - d) / 4, 0, 1)), 1))
     def bird(f, m, q, w): x = np.concatenate([np.concatenate([tone(.07 * w, curve(.07 * w, (0, f * a), (.035 * w, f * b), (.07 * w, f * c))) * smooth(.07 * w, (0, 0), (.02 * w, 1), (.07 * w, 0)), np.zeros(N(q))]) for a, b, c in m]); return x
     for c in (0, 1):
-        if k == 0: o[c] += (air(n / SR, 380 + 260 * E(.09, c) + 160 * E(.21, 2 + c), .9, pink(n / SR)) * (.35 + .65 * E(.12, 1 + c * .7)) * 1.2 + air(n / SR, 1500 + 700 * E(.13, c * 2), .5) * .22 * E(.17, c)) * fade
-        if k == 1: o[c] += (air(n / SR, 420 + 120 * E(.2, c), .8, pink(n / SR)) * .55 + air(n / SR, 1700 + 500 * E(.33, c), .7) * .28 * (.5 + .5 * E(.42, c))) * fade
+        if k == 0: o[c] += (air(n / SR, 380 + 260 * E(.09, c) + 160 * E(.21, 2 + c), .9, pink(n / SR)) * (.35 + .65 * E(.12, 1 + c * .7)) * 1.2 + air(n / SR, 1500 + 700 * E(.13, c * 2), .5) * .22 * E(.17, c) + hp(noise(n / SR), 3200) * .10 * E(.12, 1 + c * .7) ** 3 * (.4 + .6 * E(.71, c * 3)) + crackle(n / SR, 26, (2600, 8000), (260, 800), .10) * E(.12, 1.6 + c * .7) ** 2) * fade   # wind, and dry leaves that rattle when it rises
+        if k == 1: o[c] += (air(n / SR, 300 + 90 * E(.08, c), .8, pink(n / SR)) * .55 + hp(noise(n / SR), 1500) * .055 * (.7 + .3 * E(.08, c))) * fade   # still air, water somewhere
         if k == 2: o[c] += (hp(noise(n / SR), 1400) * .13 * (.7 + .3 * E(.08, c)) + air(n / SR, 520 + 180 * E(.1, c), .9, pink(n / SR)) * .5 + crackle(n / SR, 60, (1500, 7000), (300, 900), .12)) * fade
     if k == 0:
         for i in range(9): x = bird(rr(3000, 4300), [(1, 1.2, .9)] * int(rr(2, 6)), rr(.03, .07), 1); put(o, spread(wet(x * .06, 'yard', .8), rr(-.8, .8)), rr(0, 22), rr(.3, .8))
-        for i in range(4): put(o, spread(flap(.5, 300, 5) * .05, rr(-.6, .6)), rr(1, 21))
+        for i in range(3): put(o, spread(flap(.5, 300, 5) * .05, rr(-.6, .6)), rr(1, 21))
+        for i in range(22): put(o, spread(bubble(rr(600, 1700), rr(26, 52), 1.4) * .05, rr(-.8, .8)), rr(0, 23), rr(.3, 1))   # the stream
+        for i in range(3): x = np.concatenate([np.concatenate([tone(.035, curve(.035, (0, 2100), (.012, 2600), (.035, 1700))) * perc(.035, .002, 60), np.zeros(N(.055))]) for _ in range(int(rr(7, 12)))]); put(o, spread(wet(x * .05, 'wood', 1.4), rr(-.9, .9)), rr(1, 21), rr(.4, .9))   # a woodpecker, far off
     if k == 1:
-        for i in range(26): put(o, spread(bubble(rr(500, 1300), rr(20, 40), 1.4) * .09, rr(-.8, .8)), rr(0, 23), rr(.3, 1))
-        for i in range(14): x = np.concatenate([np.concatenate([tone(.022, 4300 + 40 * i) * smooth(.022, (0, 0), (.011, 1), (.022, 0)), np.zeros(N(.016))]) for _ in range(9)]); put(o, spread(x * .035, rr(-.9, .9)), rr(0, 23))
-        for i in range(5): put(o, wet(modal(3., rr(900, 1500) * np.array([1, 2.76, 5.4]), [.5, .3, .1], [1.6, 3, 6], .003) * .05, 'temple', .7, True) * np.array([[rr(.4, 1)], [rr(.4, 1)]]), rr(0, 19))
+        for i in range(20): put(o, spread(wet(bubble(rr(900, 2200), rr(26, 60), 1.6) * .10, 'cave', .9), rr(-.9, .9)), rr(0, 21), rr(.3, 1))   # drops in a deep pool
+        for q in range(5):   # crickets, each with its own place, note and beat
+            f, p, w, a = rr(3900, 5200), rr(-.95, .95), rr(.55, .95), rr(.35, 1.); m = int(round(d / w)); w = d / m; at = rr(0, w)
+            x = np.concatenate([np.concatenate([tone(.016, f * rr(.996, 1.004)) * smooth(.016, (0, 0), (.006, 1), (.016, 0)), np.zeros(N(.012))]) for _ in range(5)])
+            for j in range(m):
+                if np.sin(j * .37 + q * 2) > -.35: put(o, spread(x * .020 * a, p), at + j * w)
+        for i, u in enumerate((3.4, 14.6)):   # an owl asks, a farther one answers
+            for g, l, h in ((0, .24, 1.), (.62, .16, .96), (.84, .42, 1.02)): x = tone(l, curve(l, (0, 330 * h), (l * .3, 372 * h), (l, 318 * h))) * smooth(l, (0, 0), (l * .25, 1), (l * .7, .8), (l, 0)); put(o, spread(wet(x * (.024 - .009 * i), 'wood', 2.2), .6 - 1.2 * i), u + g)
+        for i in range(4): put(o, wet(modal(3., rr(900, 1500) * np.array([1, 2.76, 5.4]), [.5, .3, .1], [1.6, 3, 6], .003) * .022, 'cave', .9, True) * np.array([[rr(.4, 1)], [rr(.4, 1)]]), rr(0, 19))   # the caps ring faintly when something brushes them
     if k == 2:
         for i in range(10): f = rr(1500, 2900); x = bird(f, [(1, 1.35, 1.1), (1.1, .8, .7)] * int(rr(1, 4)), rr(.05, .12), rr(1.2, 2.4)); put(o, spread(wet(x * .05, 'wood', 1.2), rr(-.9, .9)), rr(0, 21), rr(.3, .9))
         for i in range(30): put(o, spread(bubble(rr(700, 2100), rr(30, 60), 1.5) * .06, rr(-.8, .8)), rr(0, 23), rr(.3, 1))
