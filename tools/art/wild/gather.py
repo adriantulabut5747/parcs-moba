@@ -49,32 +49,80 @@ def grade(c, sat=1.0, gain=1.0, mid=1.0, toe=1.0):
     c = np.clip(c, 0, 1) ** mid * gain; l = (c @ np.array([.3, .59, .11], np.float32))[..., None]; c = l + (c - l) * sat; return np.clip(c + np.array([.040, .075, .076], np.float32) * toe * np.exp(-l * 9.0), 0, 1)
 
 
+def settle(c, k):
+    """The grass made one quiet green and set a little lower than the bare earth, so the way through shows at a glance. k: dots a unit."""
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]; l = c @ np.array([.3, .59, .11], np.float32); G = lambda a, u: ndi.gaussian_filter(a, u * k, mode='nearest'); s = lambda a, x, y: (lambda t: t * t * (3 - 2 * t))(np.clip((a - x) / (y - x), 0, 1))
+    # smooth faces are paving, however mossy: they keep their own colour, a little greyer; blades of grass are all fine light and dark
+    tx = G(np.abs(l - G(l, .06)), .10) / np.maximum(G(l, .10), .02); st = (1 - s(tx, .055, .13)) * s(l, .16, .26); c = c + (l[..., None] * np.array([1.01, 1.0, .97], np.float32) - c) * (.34 * st)[..., None]
+    m = s(g / np.maximum(r, 1e-3), 1.00, 1.16) * s(g / np.maximum(b, 1e-3), 1.16, 1.60) * s(l, .06, .12) * s(tx, .07, .15); f = s(G(m, .16), .34, .74); m = m * (.25 + .75 * f)      # grass blade by blade, and as a body
+    e = s(G(r - g, .10), .015, .06) * s(l, .10, .2) * (1 - f) * (1 - st)                                                                      # bare earth
+    # one hue: the yellow and the blue green both drawn toward a deep leaf green, light kept
+    q = l[..., None] * np.array([.66, 1.20, .52], np.float32); q = q * (l / np.maximum(q @ np.array([.3, .59, .11], np.float32), 1e-3))[..., None]; w = (m * (.30 + .30 * f))[..., None]; o = c + (q - c) * w
+    # broad patches closer to each other in light
+    L = G(l * f, 1.1) / np.maximum(G(f, 1.1), .05); t = .195; o = o * (1 + f * (np.clip((t + (L - t) * .55) / np.maximum(L, .04), .6, 1.5) * .93 - 1))[..., None]
+    # the turf stands over the earth: a dark line under its rim, a light one along its lip
+    near = G(f, .22); rim = f * s(near, .98, .62); low = (1 - f) * s(near, .06, .42); o = o * (1 + .20 * rim * m - .34 * low * (e > .02))[..., None]
+    # earth: crisper crumbs, warmer and lighter down the middle
+    d = l - G(l, .09); o = o + (e * d * .60)[..., None] + e[..., None] * o * np.array([.06, .075, .065], np.float32) * (1 - low)[..., None]; return np.clip(o, 0, 1)
+
+
 def ground(a):
-    i, w, sfx = a; A, m = flat('ground', w, PIECE[i]); C = bleed(A) if (A[..., 3] < 0.99).any() else A[..., :3]; return 'land%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_land%d%s.webp' % (i, sfx), 80), float((~m).mean())
+    i, w, sfx = a; A, m = flat('ground', w, PIECE[i]); C = bleed(A) if (A[..., 3] < 0.99).any() else A[..., :3]; C = settle(np.clip(C, 0, 1).astype(np.float32), w / (PIECE[i][1] - PIECE[i][0])); return 'land%d%s' % (i, sfx), A.shape, save(grade(C, **TONE), OUT + '_land%d%s.webp' % (i, sfx), 80), float((~m).mean())
 
 
 # the blue-leaved bush reads best as a quiet guest among the greens; white blossoms are held back so the sun does not burn them out
-TINT = {('teal', 0): (1.36, 1.06, .62), ('teal', 1): (1.12, 1.03, .84), ('snow', 0): (.90, .88, .80), ('snow', 1): (.98, .80, .80)}
+TINT = {('teal', 0): (1.36, 1.06, .62), ('teal', 1): (1.12, 1.03, .84), ('reed', 0): (.84, .92, .88), ('reed', 1): (.84, .92, .88), ('heli', 0): (.90, .92, .92), ('heli', 1): (.90, .92, .92), ('hibi', 0): (.94, .92, .90), ('hibi', 1): (.92, .92, .90), ('hart', 1): (.84, .88, .80), ('snow', 0): (.90, .88, .80), ('snow', 1): (.98, .80, .80)}
+
+
+FREE = None
+
+
+def hid(x, z):
+    """Tall things stand only where neither player's eye would lose the ground behind them."""
+    global FREE
+    if FREE is None: FREE = lay.Fields(2).free
+    at = lambda x, z: FREE[int(np.clip((z + 20) * 2, 0, FREE.shape[0] - 1)), int(np.clip((x + 54) * 2, 0, FREE.shape[1] - 1))]
+    return all(at(x + d * C45, z - d * C45) < -.35 for d in (-2.6, -1.8, -1, 0, 1, 1.8, 2.6))
+
+
+def fill(C, Q, sun, ix):
+    """Undergrowth for the bare dark places between the plants, only where nobody walks and nobody's sight is taken."""
+    g = np.random.default_rng(77); N = 24000; x, z = g.uniform(-56, 56, N), g.uniform(-24, 24, N); fr = np.array([place.free_at(a, b) for a, b in zip(x, z)], np.float32).ravel(); h = place.hmax(x, z); out = []; at = [(c[0], c[2]) for c in C if c[4] >= 0 and c[1] < float(place.land(c[0], c[2])) + .9]
+    for a, b, q, m in zip(x, z, fr, h):
+        if not -13 < q < -1.1 or m < .75 or ((Q[:, 1] - a) ** 2 + (Q[:, 3] - b) ** 2 < (.80 * np.maximum(Q[:, 5], Q[:, 7])) ** 2).any() or min((a - i) ** 2 + (b - j) ** 2 for i, j in at) < 1.55 ** 2: continue
+        d = 2 * fbm2(a, b); k = ('mons', int(g.integers(3))) if d < .8 else ('fern', int(g.integers(4))) if d < 1.0 else ('taro', int(g.integers(4))) if d < 1.2 else ('bush', int(g.integers(4))); s = min(g.uniform(.95, 1.35), m / .95); at.append((a, b)); v = .55 + .45 * float(sun[int(np.clip((b + 23) * 4, 0, 183)), int(np.clip((a + 52) * 4, 0, 415))]); out.append((a, float(place.land(a, b)) - .04, b, s, ix[k], g.normal(0, 1), .8, v * .55, v * .55, v, v))
+    print('fill', len(out)); return out
+
+
+fbm2 = lambda a, b: 0.5 + 0.25 * math.sin(a * .53 + b * .29 + .7) + 0.25 * math.sin(b * .47 - a * .31 + 2.2)
 
 
 def mixed(kind, x, z, y):
     """A richer jungle from the same planting: some of the common bushes give way to rarer plants, in small drifts, the same way every time."""
-    k, v = kind; q = lambda n: (math.sin(math.floor(x * 1.0 + n) * 127.1 + math.floor(z * 1.0 + n) * 311.7 + n * 74.7) * 43758.5453) % 1.0; d = 0.5 + 0.25 * math.sin(x * .41 + z * .23 + 1.3) + 0.25 * math.sin(z * .37 - x * .19 + 4.1); a = q(1); b = int(q(2) * 6)
-    if k == 'teal': return ('teal', v, 1) if a < .30 else ('mons', b % 3, 1.05) if a < .30 + .45 * d else ('snow', b % 3, .95) if a < .90 else ('crot', b % 2, .8)
-    if k == 'bush': return ('mons', b % 3, 1.1) if a < .26 * d else ('snow', b % 3, .95) if a < .26 * d + .12 * (1 - d) + .03 else ('crot', b % 2, .72) if a > .975 else ('bush', v, 1)
+    k, v = kind; q = lambda n: (math.sin(math.floor(x * 1.0 + n) * 127.1 + math.floor(z * 1.0 + n) * 311.7 + n * 74.7) * 43758.5453) % 1.0; w = lambda n, f: 0.5 + 0.25 * math.sin(x * .41 * f + z * .23 * f + 1.3 + n) + 0.25 * math.sin(z * .37 * f - x * .19 * f + 4.1 + 2 * n); d = w(0, 1); a = q(1); b = int(q(2) * 6)
+    if k in ('teal', 'bush'):
+        if q(5) < .16 and hid(x, z): return ('tfern', b % 2, 1.0)
+        if a < (.42 if k == 'teal' else .62): return (k, v, 1)
+        # what is rare comes in families: one kind rules each corner of the wood
+        F = sorted([(w(1, .9), 'heli', 3, .92), (w(2.1, 1.1), 'hibi', 3, .92), (w(3.3, .8), 'mons', 3, 1.08), (w(4.6, 1.2) * .97, 'crot', 2, .76), (w(5.4, .9) * .80, 'snow', 3, .86), (w(6.7, 1.0) * .98, 'hart', 3, 1.05)], reverse=True)
+        n = F[0 if q(3) < .72 else 1]; return (n[1], b % n[2], n[3])
     if k == 'palm': return ('bana', b % 2, 1.0) if a < .42 else ('palm', v, 1)
-    if k == 'taro': return ('mons', b % 3, .85) if a < .22 else ('taro', v, 1)
+    if k == 'taro': return ('mons', b % 3, .85) if a < .20 else ('hart', b % 3, .92) if a < .38 else ('taro', v, 1)
+    if k == 'fern': return ('hart', b % 3, .80) if a < .10 else (k, v, 1)
     if k == 'caps': return ('glow', b % 2, 1.0) if d > .56 else ('caps', v, .92)
     return (k, v, 1)
+
+
+FINE = ('reed', 'hart', 'hibi', 'heli', 'mons', 'bloom', 'glow', 'caps', 'lily')   # flowers and painted leaves near the lane, drawn finer than the green mass
 
 
 def cards(ppu=88.0):
     """Cuts every plant out, packs them on one sheet, twice: large and small."""
     import glob; L = []
     for p in sorted(glob.glob(IN + '/plant_*.png')):
-        k, v = os.path.basename(p)[6:-4].rsplit('_', 1); im = np.array(Image.open(p).convert('RGBA'), np.float32) / 255; im[..., :3] = np.clip(im[..., :3] * TINT.get((k, int(v) % 2), (1, 1, 1)), 0, 1); H, W = im.shape[:2]; ys, xs = np.nonzero(im[..., 3] > 0.05); x0, x1, y0, y1 = max(0, xs.min() - 3), min(W, xs.max() + 4), max(0, ys.min() - 3), min(H, ys.max() + 4); L.append((k, int(v), im[y0:y1, x0:x1], [(x0 - W / 2) / ppu, (x1 - W / 2) / ppu, (H / 2 - y1) / ppu, (H / 2 - y0) / ppu]))
+        k, v = os.path.basename(p)[6:-4].rsplit('_', 1); pp = 132.0 if k in FINE else ppu; im = np.array(Image.open(p).convert('RGBA'), np.float32) / 255; im[..., :3] = np.clip(im[..., :3] * TINT.get((k, int(v) % 2), (1, 1, 1)), 0, 1); H, W = im.shape[:2]; ys, xs = np.nonzero(im[..., 3] > 0.05); x0, x1, y0, y1 = max(0, xs.min() - 3), min(W, xs.max() + 4), max(0, ys.min() - 3), min(H, ys.max() + 4); L.append((k, int(v), im[y0:y1, x0:x1], [(x0 - W / 2) / pp, (x1 - W / 2) / pp, (H / 2 - y1) / pp, (H / 2 - y0) / pp]))
     S = {}; info = {}
-    for size, sc, sfx in ((2048, 1.0, ''), (1024, 0.5, '_m')):
+    for size, sc, sfx in ((2048, 1.0, ''), (1536, 0.66, '_m')):
         # shelves, tallest first
         O = sorted(range(len(L)), key=lambda i: -L[i][2].shape[0]); sheet = np.zeros((4096, size, 4), np.float32); x = y = sh = 0; pd = 6 if sc == 1 else 4
         for i in O:
@@ -155,6 +203,12 @@ def write(path, chunks, meta):
     open(path, 'wb').write(struct.pack('<I', len(js)) + js + blob)
 
 
+def calm(V, F):
+    """A single corner that stands up alone out of flat ground is a slip of the net, not a stone: lay it down again."""
+    top, sm, k = np.full(len(V), -9.0), np.zeros(len(V)), np.zeros(len(V)); E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); E = np.concatenate([E, E[:, ::-1]])
+    np.maximum.at(top, E[:, 0], V[E[:, 1], 1]); np.add.at(sm, E[:, 0], V[E[:, 1], 1]); np.add.at(k, E[:, 0], 1); bad = (V[:, 1] - top > .6) & (np.abs(V[:, 2]) < 25); V[bad, 1] = (sm / np.maximum(k, 1))[bad]; print('laid flat', int(bad.sum())); return V
+
+
 if __name__ == '__main__':
     what = sys.argv[2].split(',') if len(sys.argv) > 2 else ['ground', 'light', 'shape']
     W = [(int(os.environ.get('WIDE', 2880)), ''), (1792, '_m')]; jobs = [(ground, (i, *w)) for i in (0, 1, 2) for w in W] * ('ground' in what)
@@ -162,12 +216,13 @@ if __name__ == '__main__':
         with Pool(2) as P: [print(r.get()) for r in [P.apply_async(f, (a,)) for f, a in jobs]]
     if 'light' in what: t = lights(); json.dump(t, open(IN + '/lights.json', 'w')); print('light', t, masks())
     if 'shape' in what:
-        K, S = cards(); print('cards', S); Z = np.load(IN + '/shape.npz'); kinds = [tuple(k) for k in json.load(open(IN + '/shape.json'))['kinds']]; names = sorted(K); ix = {k: i for i, k in enumerate(names)}; V, F, C, vis = Z['V'], Z['F'], Z['C'], Z['vis']; g = np.random.default_rng(8); sc = float(np.abs(V).max()) * 1.0001
+        K, S = cards(); print('cards', S); Z = np.load(IN + '/shape.npz'); kinds = [tuple(k) for k in json.load(open(IN + '/shape.json'))['kinds']]; names = sorted(K); ix = {k: i for i, k in enumerate(names)}; V, F, C, vis = calm(Z['V'].copy(), Z['F']), Z['F'], Z['C'], Z['vis']; g = np.random.default_rng(8); sc = float(np.abs(V).max()) * 1.0001
         R = reeds(); rows = [(x, y, z, s * m[2], ix[m[:2]], h, d, *v) for (x, y, z, s, k, h, d), v in zip(C, vis) for m in [mixed(kinds[int(k)], x, z, y)]]; sun = np.asarray(Image.open(OUT + '_b.webp').convert('L').resize((416, 184)), np.float32) / 255
+        rows += fill(C, Z['Q'], sun, ix)
         for x, z, b in R: q = float(sun[int(np.clip((z + 23) * 4, 0, 183)), int(np.clip((x + 52) * 4, 0, 415))]); s = g.uniform(0.86, 1.2) * (0.82 + 0.25 * min(1, b / 0.6)); rows.append((x, 0, z, s, ix['reed', int(g.integers(4))], g.normal(0, 1), 1.0, q, q, min(1, q + .15), min(1, q + .15)))
         A = np.array(rows, np.float32); A = A[np.argsort(A[:, 0] - A[:, 2])]; cp = np.round(np.concatenate([A[:, :3] * 400, A[:, 3:4] * 8000], 1)).astype(np.int16); ck = np.stack([A[:, 4], np.clip(128 + A[:, 5] * 40, 0, 255), A[:, 6] * 255, g.integers(0, 256, len(A))], 1).astype(np.uint8); cv = np.clip(A[:, 7:] * 255, 0, 255).astype(np.uint8)
         # one row a sprite: where it lies on the sheet, how big it is, how it stands (0 on the ground, 1 up in a tree, 2 tall grass)
-        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm', 'bana') else 2 if k[0] == 'reed' else 3 if k[0] == 'vine' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
+        sp = [[*[round(v, 5) for v in K[k][1]['']], *[round(v, 4) for v in K[k][0]], 1 if k[0] in ('crown', 'palm', 'bana', 'tfern') else 2 if k[0] == 'reed' else 3 if k[0] == 'vine' else 0] for k in names]; spm = [[round(v, 5) for v in K[k][1]['_m']] for k in names]
         t = json.load(open(IN + '/lights.json')); st = stones(Z['Q']); sh = shades(Z); gr = great(Z['Q'])
         i16 = lambda a, k: np.round(a * k).astype(np.int16); arr = dict(pos=np.round(V / sc * 32767).astype(np.int16), idx=F.astype(np.uint16) if len(V) < 65536 else F.astype(np.uint32), cp=cp, ck=ck, cv=cv, wp=i16(Z['WV'], 400), wu=i16(Z['WU'], 1024), wn=np.round(np.pad(Z['WN'], ((0, 0), (0, 1))) * 127).astype(np.int8), wi=Z['WF'].astype(np.uint16) if len(Z['WV']) < 65536 else Z['WF'].astype(np.uint32), **st[0], **gr[0], sh=sh.reshape(-1, 4))
         write(OUT + '.bin', arr, dict(scale=sc, piece=[list(p) for p in PIECE], stone=st[1], great=gr[1], foot=gr[2], shw=sh.shape[1], mist=air()[0], rays=air()[1], sp=sp, spm=spm, tint=t[0], sky=t[2], full=t[1], sun=[-0.85, 1.18, -0.50], ik=t[3], wild=1)); print('shape', len(V), len(F), 'wood', len(Z['WF']), 'cards', len(A), 'reeds', len(R), os.path.getsize(OUT + '.bin'))

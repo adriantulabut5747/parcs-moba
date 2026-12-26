@@ -126,9 +126,9 @@ function rockMaterial(U, t, q) {
         vec3 c=a.rgb; float dk=smoothstep(.085,.012,dot(c,vec3(.33))); c=mix(c,vec3(.088,.090,.070),dk*.78); a.a=mix(a.a,1.,dk*.35); float g0=c.g-max(c.r,c.b), n1=texture2D(uNoise,vL.xz*.11+vL.y*.07).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.7)*.23+.3).g, up=vL.y-vH.y;
         c*=1.+vH.x*vec3(.075,.050,.030); c*=mix(vec3(.86,.98,1.10),vec3(1.16,1.03,.84),smoothstep(.35,.62,n1));
         // layers laid down one on another: sand, iron and blue clay, bent a little; paler and warmer toward the crown
-        float ht=saturate(vQ.w/max(vR.y,.1)), be=vL.y*1.55+n1*2.6+n2*.55+vH.x*1.7, bd=texture2D(uNoise,vec2(be*.115,.37+vH.x*.13)).r, bf=texture2D(uNoise,vec2(be*.52,.81)).g; c*=mix(vec3(.70,.80,.90),vec3(1.34,1.17,.92),smoothstep(.36,.62,bd))*(.86+.30*smoothstep(.36,.60,bf)); c*=mix(vec3(.72,.82,.92),vec3(1.34,1.24,1.06),ht*ht);
+        float ht=saturate(vQ.w/max(vR.y,.1)), be=vL.y*1.55+n1*2.6+n2*.55+vH.x*1.7, bd=texture2D(uNoise,vec2(be*.115,.37+vH.x*.13)).r, bf=texture2D(uNoise,vec2(be*.52,.81)).g; c*=mix(vec3(.70,.80,.90),vec3(1.34,1.17,.92),smoothstep(.36,.62,bd))*(.86+.30*smoothstep(.36,.60,bf)); c*=mix(vec3(.72,.82,.92),vec3(1.20,1.14,1.02),ht*ht);
         // moss on what looks up, wet dark and earth where it meets the ground
-        float mo=smoothstep(.46,.86,n.y+(n2-.5)*1.1+(n1-.5)*.7)*smoothstep(.36,.54,n1*.6+n2*.4); vec3 f1=texture2D(tF,vL.xz*.27+vL.y*vec2(.11,.07)).rgb, f2=texture2D(tF,vec2(vL.x*.8+vL.z*.6,vL.y*.95+vL.z*.18)*.24).rgb; float leafy=f1.r*f1.r*3.4+.12, had=smoothstep(.015,.055,g0); c*=mix(.56+f2.g*.88,1.,had); c=mix(c,vec3(.36,.38,.30)*(.6+f2.g*.7),f2.b*.34*(1.-had)*smoothstep(-.2,.5,n.y)); mo=max(smoothstep(.40,.60,mo+(f1.r-.5)*.55),had*.9); vec3 ms=mix(vec3(.062,.150,.040),vec3(.290,.355,.068),smoothstep(.30,.66,n2*.7+n1*.3))*(.75+.5*a.a)*leafy; c=mix(c,ms,mo*.92);
+        float mo=smoothstep(.46,.86,n.y+(n2-.5)*1.1+(n1-.5)*.7)*smoothstep(.36,.54,n1*.6+n2*.4); vec3 f1=texture2D(tF,vL.xz*.27+vL.y*vec2(.11,.07)).rgb, f2=texture2D(tF,vec2(vL.x*.8+vL.z*.6,vL.y*.95+vL.z*.18)*.24).rgb; float leafy=f1.r*f1.r*3.4+.12, had=smoothstep(.015,.055,g0); c*=mix(.56+f2.g*.88,1.,had); c=mix(c,vec3(.36,.38,.30)*(.6+f2.g*.7),f2.b*.34*(1.-had)*smoothstep(-.2,.5,n.y)); float m0=mo+(f1.r-.5)*.62+(f2.g-.5)*.40; mo=max(smoothstep(.36,.72,m0),had*.9); c*=1.-.46*smoothstep(.12,.44,m0)*(1.-mo); vec3 ms=mix(vec3(.050,.128,.042),vec3(.205,.318,.070),smoothstep(.30,.66,n2*.7+n1*.3))*(.75+.5*a.a)*leafy; c=mix(c,ms,mo*.92);
         float foot=smoothstep(.75+n2*.5,-.05,up); c=mix(c,mix(vec3(.050,.062,.040),vec3(.060,.085,.026),n1*1.2-.1),foot*.62);
         float wh=1.-smoothstep(.0,.55,up); float ao=a.a*a.a*mix(1.,.42,wh*wh);
         vec4 h=heights(vL.xz+n.xz*.55); float cl=drift(vP), v=lit(h,vL,n); float nl=saturate(dot(N,uSun)); vec3 V=normalize(cameraPosition-vP);
@@ -158,8 +158,13 @@ function greatMaterial(U, t, q) {
       ${COMMON} ${PAINT} ${SHADE}
       uniform sampler2D tC,tN,tM,tF; varying vec3 vP,vL; varying vec2 vT; varying vec4 vQ;
       void main(){ veil(vP);
-        vec4 a=texture2D(tC,vT), b=texture2D(tN,vT); vec3 n=normalize(b.xyz*2.-1.); n=vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z); vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
-        vec3 c=a.rgb; float n1=texture2D(uNoise,vL.xz*.12+vL.y*.06).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.3)*.21+.3).g; vec3 f1=texture2D(tF,vL.xz*.31+vL.y*vec2(.17,.11)).rgb;
+        vec4 a=texture2D(tC,vT), b=texture2D(tN,vT); vec3 n=normalize(b.xyz*2.-1.); n=vec3(vQ.x*n.x+vQ.y*n.z,n.y,-vQ.y*n.x+vQ.x*n.z);
+        // where the painted sheet is stretched thin, bark is grown on the spot: long furrows up the trunk, cracked across, from two sides
+        vec3 dx=dFdx(vL), dy=dFdy(vL); float dn=sqrt((dot(dFdx(vT),dFdx(vT))+dot(dFdy(vT),dFdy(vT)))/max(dot(dx,dx)+dot(dy,dy),1e-9)), need=1.-smoothstep(.018,.050,dn); vec2 wb=vec2(abs(n.z),abs(n.x))+.02; wb*=wb; wb/=wb.x+wb.y; float wv=texture2D(uNoise,vL.xz*.10+vL.y*.13).r*.34, yy=vL.y*.13;
+        float bk=(texture2D(uNoise,vec2(vL.x*.95+wv,yy)).g*wb.x+texture2D(uNoise,vec2(vL.z*.95+wv+.4,yy)).g*wb.y)*.62+(texture2D(uNoise,vec2(vL.x*2.5+wv*2.,yy*3.1)).b*wb.x+texture2D(uNoise,vec2(vL.z*2.5+wv*2.,yy*3.1)).b*wb.y)*.38; bk=smoothstep(.36,.62,bk);
+        { float hx=dFdx(bk), hy=dFdy(bk); vec3 r1=cross(dy,n), r2=cross(n,dx); float dt=dot(dx,r1); vec3 m=normalize(abs(dt)*n-sign(dt)*(hx*r1+hy*r2)*.055); n=normalize(mix(n,m,need)); }
+        vec3 N=vec3(n.x*vQ.z,n.y,n.z*vQ.z);
+        vec3 c=a.rgb; c*=mix(1.,.50+bk*1.15,need); float n1=texture2D(uNoise,vL.xz*.12+vL.y*.06).r, n2=texture2D(uNoise,vec2(vL.x+vL.z,vL.y*1.3)*.21+.3).g; vec3 f1=texture2D(tF,vL.xz*.31+vL.y*vec2(.17,.11)).rgb;
         float g0=c.g-max(c.r,c.b), had=smoothstep(.004,.030,g0); c*=mix(.72+f1.g*.62,.38+f1.r*1.35,had); c*=mix(vec3(.84,.97,1.08),vec3(1.18,1.04,.82),smoothstep(.35,.62,n1)); c*=1.+vQ.w*vec3(.05,.03,.01);
         c=mix(c,c*vec3(.50,.58,.46),smoothstep(.55+n2*.4,-.05,vL.y)*.8);
         float ao=smoothstep(.06,.82,a.a)*mix(.62,1.,smoothstep(-.1,.8,vL.y)); vec4 h=heights(vL.xz+n.xz*.6+uSun.xz*uTurn*.95); h.z=max(h.z,heights(vL.xz+n.xz*1.5).z); float cl=drift(vP), v=lit(h,vL,n), nl=saturate(dot(N,uSun)*1.08); vec3 V=normalize(cameraPosition-vP);

@@ -68,11 +68,17 @@ def crown(seed, mat, R=1.6, H=1.35):
     V, F, T = gather(B); return mesh('crown', V, F, mat, {'t': T})
 
 
-def reed(seed, mat, n=46, L=(0.95, 1.5), R=0.52):
-    """Tall grass to hide in: broad blades that stand and bow at the tip."""
+def reed(seed, mat, n=50, L=(0.95, 1.5), R=0.50):
+    """Tall grass to hide in: broad blades that stand and bow at the tip, thin where they leave the ground, with a skirt of short ones round the foot."""
     r = np.random.default_rng(seed); B = []
+    def thin(b, lift=0.0):   # a blade comes out of its sheath, it is not cut off square
+        V, F, T = b; V = [np.array(v, float) for v in V]; h = V[1].copy()
+        for i, k in ((0, .10), (1, .62)): m = V[i * 3 + 1].copy(); V[i * 3], V[i * 3 + 2] = m + (V[i * 3] - m) * k, m + (V[i * 3 + 2] - m) * k
+        return V, F, [min(1, lift + (1 - lift) * t) for t in T]
     for i in range(n):
-        a = r.uniform(0, TAU); q = R * math.sqrt(r.random()); l = r.uniform(*L) * (1 - 0.25 * q / R); aa = a + r.normal(0, 0.9); B.append(blade(l, r.uniform(0.028, 0.052), r.uniform(0.5, 1.5), aa, r.uniform(0.02, 0.32), 7, (math.cos(a) * q, math.sin(a) * q), fold=0.35))
+        a = r.uniform(0, TAU); q = R * math.sqrt(r.random()); l = r.uniform(*L) * (1 - 0.25 * q / R); aa = a + r.normal(0, 0.9); B.append(thin(blade(l, r.uniform(0.028, 0.052), r.uniform(0.5, 1.5), aa, r.uniform(0.02, 0.32), 7, (math.cos(a) * q, math.sin(a) * q), fold=0.35), .06))
+    for i in range(64):
+        a = TAU * (i + r.random()) / 64; q = R * r.uniform(.62, 1.08); B.append(thin(blade(r.uniform(.30, .62), r.uniform(0.018, 0.030), r.uniform(0.9, 1.9), a + r.normal(0, .5), r.uniform(0.25, 0.75), 6, (math.cos(a) * q, math.sin(a) * q), fold=0.35), .22))
     V, F, T = gather(B); return mesh('reed', V, F, mat, {'t': np.clip(T * 0.95 + 0.02, 0, 1)})
 
 
@@ -184,6 +190,64 @@ def umbels(seed, ma, mb, n=8, tall=(1.6, 2.8), wide=(0.09, 0.21), dots=7):
     return two('umbels', A, B, ma, mb)
 
 
+def heliconia(seed, mg, mr, n=8, spikes=4):
+    """Paddle leaves standing up, and between them the zigzag flower heads of the deep jungle: red boats stacked left and right, gold at the lip."""
+    r = np.random.default_rng(seed); A, B = [], []; o = stalks(seed, mg, n, 0.92, 0.17, (1.35, 1.95), 0.40, lobes=9, per=4, deep=0.08, curl=0.34, lean=0.5, torn=0.15, base=0.5); A.append(_take(o))
+    for i in range(spikes):
+        a = TAU * (i + r.uniform(-.25, .25)) / spikes + 0.6; q = r.uniform(0.16, 0.36); h = r.uniform(0.80, 1.20); c = np.array([math.cos(a) * q, math.sin(a) * q, 0]); lean = c * 0.7; m = int(r.integers(6, 9)); f = r.uniform(-0.5, 0.5) - PI / 4 + PI / 2; ax = np.array([math.cos(f), math.sin(f), 0])
+        P = np.array([c + lean * t + np.array([0, 0, h * t]) for t in np.linspace(0, 1, 7)]); V, F = tube(P, np.linspace(.022, .014, 7), 5, i); A.append((V, F, np.full(len(V), .6)))
+        for k in range(m):
+            t = k / (m - 1); s = 1 if k % 2 else -1; z = c + lean * (0.42 + .58 * t) + np.array([0, 0, h * (0.42 + 0.60 * t)]); L = 0.34 * (1 - 0.62 * t) * r.uniform(.92, 1.08); w = L * 0.36; V, F, T = [], [], []; g = 7
+            for j in range(g + 1):
+                u = j / g; ww = w * math.sin(PI * min(1, .30 + u * .70)) ** .8 + .003; y = L * (0.10 * u + 0.32 * u * u)
+                for e in (-1, -.55, 0, .55, 1): V.append((L * u, e * ww * .62, y - (1 - e * e) * ww * .95)); T.append(min(1, abs(e) ** 3 * .75 + max(0, u - .72) * 1.6))
+            F = [(j * 5 + b, j * 5 + b + 1, j * 5 + b + 6, j * 5 + b + 5) for j in range(g) for b in range(4)]; V = turn(np.array(V), 0, -0.32 - .45 * t, math.atan2(ax[1] * s, ax[0] * s)); B.append((V + z, F, np.array(T)))
+    return two('heliconia', A, B, mg, mr)
+
+
+def _take(o):
+    """The faces of a thing just made, and the thing taken away again."""
+    me = o.data; V = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', V); q = (V.reshape(-1, 3), [tuple(p.vertices) for p in me.polygons], np.array([d.value for d in me.attributes['t'].data], np.float32)); bpy.data.objects.remove(o); return q
+
+
+def heartleaf(seed, ma, mb, n=11):
+    """Low heart-shaped leaves painted from the middle: a rose heart that runs out along thin veins, crisp green at the rim."""
+    r = np.random.default_rng(seed); A, B = [], []; n = n * 2; m = 48; R_ = (0, .16, .30, .44, .58, .72, .86, .95, 1.0); vein = np.array([0, .62, 1.18, 1.86, 2.5])
+    for i in range(n):
+        a = TAU * i * 0.382 + r.normal(0, .2); g = i / (n - 1); l = 0.29 * r.uniform(.72, 1.15) * (1.12 - .25 * g); u = 0.34 + 0.92 * g; h = r.uniform(.42, .66) * (.80 + .35 * g); base = np.array([math.cos(u) * h, 0, math.sin(u) * h]); V, T = [], []; hot = r.uniform(.8, 1.15)
+        for q in R_:
+            for k in range(m):
+                f = TAU * k / m; f0 = abs((f + PI) % TAU - PI); e = l * .56 * (1 + .30 * max(0, math.cos(f)) ** 2 + .62 * math.exp(-(f0 / .22) ** 1.5) + .24 * math.exp(-((abs(f - PI) - .72) / .42) ** 2) - .62 * math.exp(-((f - PI) / .20) ** 2)) * q
+                V.append((math.cos(f) * e + l * .16, math.sin(f) * e * .92, .12 * l * abs(math.sin(f)) * q - .34 * l * max(0, math.cos(f)) ** 2 * q * q + .035 * l * math.sin(f * 6 + i) * q * q)); v = max(math.exp(-(np.min(np.abs(vein - f0)) * (q + .12) / .065) ** 2), 0); T.append(np.clip(q / hot + .06 * math.sin(f * 7 + i) - .46 * v * (1 - q ** 3), 0, 1))
+        F = [(j * m + k, j * m + (k + 1) % m, (j + 1) * m + (k + 1) % m, (j + 1) * m + k) for j in range(len(R_) - 1) for k in range(m)]; V = turn(np.array(V), r.normal(0, .25), .62 - .66 * g, 0) + base; B.append((turn(V, 0, 0, a), F, np.array(T)))
+        s = np.array([(0, -.008, 0), (0, .008, 0), (base[0], .006, base[2]), (base[0], -.006, base[2])]); A.append((turn(s, 0, 0, a), [(0, 1, 2, 3)], np.full(4, .5)))
+    return two('heart', A, B, ma, mb)
+
+
+def hibiscus(seed, ma, mb, heads=8):
+    """A loose dark bush with a few big open flowers, each of five wide petals round a long gold thread."""
+    r = np.random.default_rng(seed); A = [_take(clump(seed, ma, R=0.84, H=0.80, leaves=470, leaf=0.24, wide=0.46, lobes=6))]; V = A[0][0]; B, C = [], []
+    for i in range(500):
+        if len(C) >= heads: break
+        a, e = r.uniform(0, TAU), math.asin(r.uniform(0.18, 0.98)); d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]); q = np.linalg.norm(V - (V @ d)[:, None] * d, axis=1); near = V[q < .10]
+        if not len(near): continue
+        c = d * ((near @ d).max() + .01)
+        if any(np.linalg.norm(c - x) < .30 for x in C): continue
+        C.append(c); z = r.uniform(.15, .205); d = d + np.array([-.25, .25, .2]); d /= np.linalg.norm(d); yaw = math.atan2(d[1], d[0]); pit = math.acos(np.clip(d[2], -1, 1)); sp = r.uniform(0, TAU)
+        for j in range(5):
+            W_, F, T = leaflet(z, z * .52, i * 7 + j, curl=.42, nseg=6, tip=.62, fold=.10, wav=.16); u = np.repeat(np.linspace(0, 1, 7), 5); W_ = turn(W_, .22, -.42, sp + TAU * j / 5); B.append((turn(turn(W_, 0, pit, 0), 0, 0, yaw) + c, F, .10 + .90 * u))
+        P = np.array([d * t * z * .85 + np.array([0, 0, .02 * t]) for t in np.linspace(0, 1, 5)]) + c; W_, F = tube(P, [.010, .009, .009, .013, .017], 5, i); B.append((W_, F, np.full(len(W_), -1.0)))
+    return two('hibiscus', A, B, ma, mb)
+
+
+def treefern(seed, mat, ms):
+    """A fern on a shaggy stem, taller than a hero: a green wheel over dark air."""
+    r = np.random.default_rng(seed); h = r.uniform(1.35, 1.75); o = fern(seed, mat, n=15, L=1.35); V, F, T = _take(o); lean = r.normal(0, .16, 2); top = np.array([lean[0], lean[1], h]); P = np.array([top * np.array([t, t, t]) + np.array([.05 * math.sin(t * 5), 0, 0]) for t in np.linspace(0, 1, 14)]); W_, G = tube(P, np.linspace(.115, .075, 14), 12, seed, .35); B = [(W_, G, np.full(len(W_), .35))]
+    for i in range(150):  # old stalks and roots hang close round the stem
+        t = r.uniform(0.05, .98); a = r.uniform(0, TAU); l = r.uniform(.12, .30); L_, f, q = leaflet(l, .012, i, curl=.2, nseg=2, tip=1.2, fold=.1); p = P[int(t * 13)] + np.array([math.cos(a), math.sin(a), 0]) * .085; B.append((turn(L_, 0, 1.15 + r.normal(0, .2), a) + p, f, np.full(len(L_), r.uniform(.2, .9))))
+    return two('treefern', [(V + top - np.array([0, 0, .02]), F, T)], B, mat, ms)
+
+
 def palm(seed, mat): return fern(seed, mat, n=15, L=1.75)
 
 
@@ -203,6 +267,10 @@ def make(M):
     for v in range(2): O['bana', v] = stalks(1010 + v, M['bana'], 8 + v, 1.75, 0.27, (0.55, 1.30), 0.95, lobes=15, per=4, deep=0.12, curl=0.40, lean=0.55, torn=0.5, base=0.4)
     for v in range(3): O['snow', v] = snowball(1020 + v, M['bush'], M['white' if v == 0 else 'rose' if v == 1 else 'sky'], heads=13 + v)
     for v in range(2): O['crot', v] = clump(1030 + v, M['crot'], R=0.72, H=0.82, leaves=560, leaf=0.30, wide=0.36, spiky=0.25, lobes=4)
+    for v in range(3): O['heli', v] = heliconia(1040 + v, M['bana'], M['bract'], n=8 + v, spikes=4 + v % 2)
+    for v in range(3): O['hart', v] = heartleaf(1050 + v, M['stem'], M['heart' if v != 1 else 'frost'], n=11 + v)
+    for v in range(3): O['hibi', v] = hibiscus(1060 + v, M['bush'], M['hibw' if v == 1 else 'hibr'], heads=7 + v)
+    for v in range(2): O['tfern', v] = treefern(1070 + v, M['palm'], M['shag'])
     for v in range(2): O['lily', v] = lily(950 + v, M['pad'], M['white' if v else 'rose'])
     for (k, v), o in O.items(): o.name = '%s_%d' % (k, v)
     return O
@@ -242,6 +310,16 @@ def leafmats():
         t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); n = t.noise(1.7, 3); c = t.mix(h, srgb(dark), srgb(light)); c = t.mix(1.0, c, v, 'MULTIPLY'); c = t.mix(t.ramp(n, 0.35, 0.65, 0, 0.35), c, t.mix(1.0, c, np.array([1.25, 1.1, 0.6]), 'MULTIPLY')); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.5, 1.5, 0.5]), 'MULTIPLY'), spec=spec)
     leaf('fern', '#1c4a2a', '#79a83c'); leaf('broad', '#2c6a40', '#5f9c50', 0.3, 0.3, 0.5); leaf('bush', '#12372a', '#4f8c45', 0.35, 0.45); leaf('teal', '#103a3a', '#3f8a72', 0.3, 0.38, 0.5); leaf('ivy', '#17402a', '#5b8f3a', 0.2, 0.35, 0.5); leaf('palm', '#1d4a30', '#6da046', 0.4, 0.4); leaf('crown', '#0f3327', '#5a9440', 0.4, 0.45); leaf('reed', '#143222', '#8aa845', 0.35, 0.45, 0.35)
     leaf('blue', '#2f5fae', '#9fd0ff', 0.3, 0.6, 0.2); leaf('white', '#c9b36a', '#f6f1e2', 0.3, 0.6, 0.2); leaf('sky', '#6f8fd0', '#e3ecff', 0.3, 0.6, 0.2); leaf('gold', '#b56a1c', '#ffd95e', 0.3, 0.6, 0.2); leaf('rose', '#d98aa0', '#fbe6ea', 0.3, 0.6, 0.2); leaf('stem', '#8c7f62', '#d8ccad', 0.1, 0.7, 0.2); leaf('cap', '#7d2415', '#d98a4a', 0.15, 0.35, 0.5); leaf('mons', '#12452f', '#4d9a4e', 0.3, 0.24, 0.6); leaf('bana', '#2f6e34', '#a4c653', 0.45, 0.3, 0.5);  leaf('coral', '#d8694f', '#ffd7bd', 0.3, 0.6, 0.2); leaf('glow', '#1c8f9c', '#c9fff2', 0.6, 0.3, 0.5); leaf('pale', '#7fb8b4', '#e6fff8', 0.4, 0.5, 0.3); leaf('pad', '#1f5a3c', '#5fa04c', 0.1, 0.35, 0.6)
+    leaf('shag', '#1d140d', '#6b4d33', 0.05, 0.8, 0.15)
+    def ramp3(name, stops, rough=0.4, trans=0.35, spec=0.4):   # colours laid out from the heart of a petal to its rim
+        t = NT(name); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); c = srgb(stops[0][1])
+        for (a, _), (b, q) in zip(stops[:-1], stops[1:]): c = t.mix(t.ramp(h, a, b, 0, 1), c, srgb(q))
+        c = t.mix(1.0, c, v, 'MULTIPLY'); M[name] = t.skin(c, rough, trans=trans, tcol=t.mix(1.0, c, np.array([1.4, 1.2, 0.8]), 'MULTIPLY'), spec=spec)
+    ramp3('bract', [(0, '#b3201c'), (.35, '#dd4a22'), (.62, '#f2a531'), (.95, '#cfd45a')], 0.32, 0.3, 0.5)
+    ramp3('heart', [(0, '#f6cfc6'), (.24, '#dd6f7e'), (.42, '#a8425a'), (.50, '#4f9a50'), (.88, '#2f7a40'), (.97, '#8cc06a')], 0.36, 0.4, 0.45)
+    ramp3('frost', [(0, '#f3f7e4'), (.40, '#dcebc8'), (.50, '#8fc08a'), (.84, '#4f9355'), (.96, '#2d6b40')], 0.36, 0.4, 0.45)
+    ramp3('hibr', [(-1, '#ffd766'), (0, '#7a1016'), (.35, '#d8372e'), (.95, '#ff8a62')], 0.45, 0.45, 0.3)
+    ramp3('hibw', [(-1, '#ffd766'), (0, '#c23a4a'), (.36, '#f6ddd0'), (.95, '#fffaf0')], 0.45, 0.45, 0.3)
     # the painted bush: young leaves green and gold, old ones wine red, mixed leaf by leaf
     t = NT('crot'); v = t.at('tintc', 'INSTANCER'); h = t.at('t', out='Fac'); a = t.mix(h, srgb('#173f28'), srgb('#a9b843')); b = t.mix(h, srgb('#4a1420'), srgb('#c2573a')); c = t.mix(t.ramp(t.noise(5.5, 2), 0.50, 0.60, 0, 1), a, b); c = t.mix(1.0, c, v, 'MULTIPLY'); M['crot'] = t.skin(c, 0.3, trans=0.35, tcol=t.mix(1.0, c, np.array([1.5, 1.4, 0.5]), 'MULTIPLY'), spec=0.5)
     return M
